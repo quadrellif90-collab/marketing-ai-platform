@@ -30,7 +30,7 @@ const local = live ? null : createServer(async (req,res) => {
       assert.deepEqual(JSON.parse(raw),{email,password});
       response = Response.json({access_token:'test-session'});
     } else if (path === '/auth/v1/verify') {
-      assert.deepEqual(JSON.parse(raw),{token_hash:'a'.repeat(64),type:'magiclink'});
+      assert.deepEqual(JSON.parse(raw),{token_hash:'a'.repeat(56),type:'recovery'});
       response = Response.json({access_token:'invite-test-token'});
     } else if (path === '/auth/v1/user') {
       if (req.headers.authorization === 'Bearer invite-test-token') {
@@ -174,10 +174,10 @@ try {
     await pasted.goto(url);
     await pasted.getByRole('button',{name:'Attiva da email'}).click();
     const input = pasted.getByLabel('Link ricevuto per email',{exact:true});
-    await input.fill('https://different.example/verify?token=' + 'a'.repeat(64) + '&type=magiclink');
+    await input.fill('https://different.example/verify?token=' + 'a'.repeat(56) + '&type=recovery');
     await pasted.getByRole('button',{name:'Verifica link'}).click();
     await pasted.getByText('Usa il link originale di Supabase per questa piattaforma.',{exact:true}).waitFor();
-    await input.fill(url + '/auth/v1/verify?token=' + 'a'.repeat(64) + '&type=magiclink');
+    await input.fill(url + '/auth/v1/verify?token=' + 'a'.repeat(56) + '&type=recovery');
     await pasted.getByRole('button',{name:'Verifica link'}).click();
     await pasted.getByRole('heading',{name:'Attiva il tuo account'}).waitFor();
 

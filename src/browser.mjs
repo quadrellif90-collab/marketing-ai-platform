@@ -415,7 +415,7 @@ export function browser() {
       const hash = link.searchParams.get('token') || link.searchParams.get('token_hash');
       if (link.origin !== new URL(config.url).origin || link.pathname !== '/auth/v1/verify' ||
           link.username || link.password || !['invite','magiclink','signup','recovery'].includes(type) ||
-          !/^[a-f0-9]{64}$/i.test(hash ?? '')) {
+          !/^[a-f0-9]{56}$/i.test(hash ?? '')) {
         throw Error('Usa il link originale di Supabase per questa piattaforma.');
       }
       const session = await api('/auth/v1/verify','POST',{token_hash:hash,type});
