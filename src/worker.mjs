@@ -1,4 +1,5 @@
-const tables={catalog_items:['name','description','price_cents','currency'],campaigns:['title','body','channel','status'],prompts:['title','body'],roadmap_tasks:['title','completed'],contacts:['name','email','phone'],consent_events:['contact_id','channel','decision','evidence']};
+import { appShell, appStyles, pwaAsset, publicPage } from './presentation.mjs';
+
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','x-frame-options':'DENY'};
 const reply=(body,status=200,type='application/json',extra={})=>new Response(type==='application/json'?JSON.stringify(body):body,{status,headers:{...headers,'content-type':type,...extra}});
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -26,8 +27,6 @@ async function mcp(request,env){
  const r=await fetch(env.SUPABASE_URL+'/rest/v1/'+path,{headers:h});if(!r.ok)return rpc(b.id,{isError:true,content:[{type:'text',text:'Data access failed'}]});
  return rpc(b.id,{content:[{type:'text',text:JSON.stringify(await r.json())}]});
 }
-const html='<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Marketing AI Platform</title><link rel="stylesheet" href="/style.css"><main><header><small>STUDIO / MARKETING</small><h1>Marketing AI Platform</h1><p>Campagne, contenuti e cataloghi per ogni azienda.</p></header><div id="app" aria-live="polite">Caricamento...</div><p id="message" role="status"></p></main><script src="/app.js" defer></script></html>';
-const css='*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#14243b;font:16px system-ui}main{max-width:1000px;margin:auto;padding:20px}header{background:#102b46;color:white;border-radius:20px;padding:24px;margin-bottom:20px}small{letter-spacing:.15em}h1{font-size:clamp(25px,5vw,40px);margin:8px 0}section,article,form{background:white;border:1px solid #dfe5ec;border-radius:12px;padding:16px;margin:12px 0}label{display:block;margin:10px 0}input,select,textarea,button{font:inherit;padding:10px;border:1px solid #aebaca;border-radius:8px;max-width:100%}input,textarea,select{width:100%;margin-top:5px}textarea{min-height:90px}button{background:#126e73;color:white;border:none;cursor:pointer;margin:5px}button:disabled{opacity:.5;cursor:default}pre{white-space:pre-wrap;overflow-wrap:anywhere}#message{font-weight:600}nav{display:flex;flex-wrap:wrap;gap:4px}a{color:#126e73}';
 // Browser stores the access token in memory only. Reload requires a new sign-in.
 function browser(){
  const root=document.querySelector('#app'),msg=document.querySelector('#message');let cfg,token='',wid='',table='campaigns';const defs={catalog_items:['name','description','price_cents','currency'],campaigns:['title','body','channel','status'],prompts:['title','body'],roadmap_tasks:['title','completed'],contacts:['name','email','phone'],consent_events:['contact_id','channel','decision','evidence']};const names={catalog_items:'Catalogo',campaigns:'Campagne',prompts:'Prompt',roadmap_tasks:'Roadmap',contacts:'CRM',consent_events:'Consensi'};
@@ -39,7 +38,35 @@ function browser(){
  function login(){clear();el('h2','Accesso amministrazione');form(['email','password'],{},async d=>{const s=await api('/auth/v1/token?grant_type=password','POST',d);token=s.access_token;await workspaces()},'Accedi');el('p','Account creati dal gestore. La sessione resta solo in memoria.');}
  async function workspaces(){clear();el('h2','Le tue aziende');button('Esci',async()=>{try{await api('/auth/v1/logout','POST')}finally{token='';wid='';login()}});const rows=await rest('workspaces?select=id,name,slug,sector&limit=100');for(const w of rows){const a=el('article');el('h3',w.name,a);el('p',w.sector,a);button('Apri',()=>{wid=w.id;return dashboard()},a);const link=el('a','Pagina pubblica',a);link.href='/p/'+encodeURIComponent(w.slug)}el('h3','Nuova azienda');form(['name','slug','sector'],{},async d=>{await rest('workspaces','POST',d);await workspaces()},'Crea azienda')}
  async function dashboard(){clear();button('Tutte le aziende',workspaces);const nav=el('nav');for(const k of Object.keys(defs))button(names[k],()=>{table=k;return dashboard()},nav);el('h2',names[table]);const rows=await rest(table+'?workspace_id=eq.'+wid+'&limit=100');for(const row of rows){const a=el('article');el('h3',row.title||row.name||row.decision||row.id,a);el('pre',defs[table].map(k=>k+': '+String(row[k]??'')).join('\n'),a);if(table!=='consent_events'){button('Modifica',()=>{form(defs[table],row,async d=>{if(table==='campaigns'&&d.status==='published'&&!confirm('Pubblicare o aggiornare questa campagna pubblica?'))return;await rest(table+'?id=eq.'+row.id+'&workspace_id=eq.'+wid,'PATCH',d);await dashboard()},'Salva')},a);button('Elimina',async()=>{if(confirm('Eliminare questo elemento?')){await rest(table+'?id=eq.'+row.id+'&workspace_id=eq.'+wid,'DELETE');await dashboard()}},a)}}el('h3','Nuovo elemento');form(defs[table],{status:'draft',currency:'EUR',completed:false},async d=>{if(table==='campaigns'&&d.status==='published'&&!confirm('Pubblicare questa campagna sulla pagina pubblica?'))return;await rest(table,'POST',{...d,workspace_id:wid});await dashboard()},'Salva');if(table==='campaigns')button('Crea prompt marketing',()=>{const f=el('textarea');f.value='Crea una campagna per questa azienda. Usa solo prezzi e disponibilita verificati, senza sconti fittizi. Proponi testo, CTA e metrica. Non pubblicare automaticamente.';f.focus()});}
- async function publicPage(slug){clear();el('h2','Campagne attive');const rows=await rest('public_campaigns?workspace_slug=eq.'+encodeURIComponent(slug)+'&select=title,body&limit=100');if(!rows.length)el('p','Nessuna campagna attiva.');for(const r of rows){const a=el('article');el('h3',r.title,a);el('p',r.body,a)}}
- run(async()=>{cfg=await fetch('/config',{cache:'no-store'}).then(r=>r.json());if(location.pathname.startsWith('/p/'))await publicPage(decodeURIComponent(location.pathname.slice(3)));else login()});
+ run(async()=>{
+  cfg=await fetch('/config',{cache:'no-store'}).then(response=>{
+   if(!response.ok)throw Error('Configurazione non disponibile');
+   return response.json();
+  });
+  login();
+ });
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 }
-export default {async fetch(request,env){try{const p=new URL(request.url).pathname;if(p==='/mcp')return await mcp(request,env);if(request.method!=='GET')return reply({error:'Method not allowed'},405);if(p==='/health')return reply({status:'ok',version:'0.1.0'});if(p==='/config')return reply({url:env.SUPABASE_URL,key:env.SUPABASE_PUBLISHABLE_KEY});if(p==='/app.js')return reply('('+browser.toString()+')();',200,'application/javascript; charset=utf-8');if(p==='/style.css')return reply(css,200,'text/css; charset=utf-8');if(p==='/'||/^\/p\/[a-z0-9][a-z0-9-]{2,62}$/.test(p)){const origin=new URL(env.SUPABASE_URL).origin;return reply(html,200,'text/html; charset=utf-8',{'content-security-policy':"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' "+origin+"; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"})}return reply({error:'Not found'},404)}catch{return reply({error:'Service unavailable'},503)}}};
+
+export default {
+ async fetch(request,env){
+  try{
+   const path=new URL(request.url).pathname;
+   if(path==='/mcp')return await mcp(request,env);
+   if(request.method!=='GET')return reply({error:'Method not allowed'},405);
+   if(path==='/health')return reply({status:'ok',version:'0.2.0',revision:env.APP_REVISION??'local'});
+   if(path==='/config'){
+    if(!env.SUPABASE_URL||!env.SUPABASE_PUBLISHABLE_KEY)return reply({error:'Missing database configuration'},503);
+    return reply({url:env.SUPABASE_URL,key:env.SUPABASE_PUBLISHABLE_KEY});
+   }
+   if(path==='/app.js')return reply('('+browser.toString()+')();',200,'application/javascript; charset=utf-8');
+   if(path==='/style.css')return reply(appStyles,200,'text/css; charset=utf-8');
+   const asset=pwaAsset(path);
+   if(asset)return asset;
+   if(path==='/')return appShell(env.SUPABASE_URL,headers);
+   const slug=/^\/p\/([a-z0-9][a-z0-9-]{2,62})$/.exec(path)?.[1];
+   if(slug)return await publicPage(slug,env,headers);
+   return reply({error:'Not found'},404);
+  }catch{return reply({error:'Service unavailable'},503)}
+ }
+};
