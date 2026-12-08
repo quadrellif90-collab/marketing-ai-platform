@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { once } from 'node:events';
+import { readFile } from 'node:fs/promises';
 import worker from '../src/worker.mjs';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const live = Boolean(process.env.E2E_URL);
-const prefix = process.env.E2E_WORKSPACE || 'qa-operations-e2e';
+const prefix = live ? process.env.E2E_WORKSPACE : 'spiaggia-55-bellaria';
 const email = process.env.E2E_EMAIL || 'owner@example.invalid';
 const password = process.env.E2E_PASSWORD || 'local test only';
 if (live && (!process.env.E2E_EMAIL || !process.env.E2E_PASSWORD || !process.env.E2E_WORKSPACE?.startsWith('qa-'))) {
@@ -68,7 +69,8 @@ const local = live ? null : createServer(async (req,res) => {
           Object.assign(row,JSON.parse(raw));
           response = Response.json([row]);
         } else {
-          response = Response.json(rows);
+          const id = target.searchParams.get('id');
+          response = Response.json(id ? rows.filter(row=>'eq.' + row.id === id) : rows);
         }
       }
     } else {
@@ -108,9 +110,48 @@ try {
   await page.getByLabel('Indirizzo pubblico').fill(prefix);
   await page.getByLabel('Settore').fill('Turismo');
   await page.getByRole('button',{name:'Crea azienda'}).click();
+  if (!live) {
+    records.set('catalog_items',[
+      {id:crypto.randomUUID(),name:'Bassa stagione · C2 · 1 giorno',description:'Tariffa massima',price_cents:3000,currency:'EUR',
+        attributes:{season:'low',code:'C2',days:1,unit:'total'}},
+      {id:crypto.randomUUID(),name:'Bassa stagione · C2 · 7 giorni',description:'Tariffa massima',price_cents:14000,currency:'EUR',
+        attributes:{season:'low',code:'C2',days:7,unit:'total'}}
+    ]);
+    records.set('campaigns',[
+      {id:crypto.randomUUID(),title:'Bozza del calendario',body:'Testo della bozza.',channel:'instagram',
+        editorial_date:'2027-01-15',status:'archived',workspace_id:workspaceId}
+    ]);
+  }
   await page.getByRole('article').filter({hasText:'QA Studio'}).getByRole('button',{name:'Apri'}).click();
 
   if (!live) {
+    await page.getByRole('heading',{name:'Studio operativo'}).waitFor();
+    await page.getByRole('button',{name:'Calendario',exact:true}).click();
+    await page.getByRole('heading',{name:'Bozza del calendario'}).waitFor();
+    await page.getByRole('button',{name:'Apri campagna',exact:true}).click();
+    await page.getByRole('heading',{name:'Bozza del calendario'}).waitFor();
+    await page.getByRole('button',{name:'Mostra tutte le campagne'}).waitFor();
+    await page.getByRole('button',{name:'Studio',exact:true}).click();
+    await page.getByRole('button',{name:'Preventivo',exact:true}).click();
+    await page.getByLabel('Primo giorno del soggiorno').fill('2027-07-01');
+    await page.getByRole('button',{name:'Calcola',exact:true}).click();
+    await page.getByRole('heading',{name:/Totale.*140/}).waitFor();
+    await page.getByLabel('Primo giorno del soggiorno').fill('2027-07-30');
+    await page.getByRole('button',{name:'Calcola',exact:true}).click();
+    await page.getByText('Soggiorno tra due stagioni: serve un preventivo manuale.').waitFor();
+    await page.getByRole('button',{name:'Grafiche',exact:true}).click();
+    await page.getByLabel('Formato',{exact:true}).selectOption('story');
+    const pendingDownload = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Scarica PNG',exact:true}).click();
+    const png = await readFile(await (await pendingDownload).path());
+    assert.equal(png.readUInt32BE(16),1080);
+    assert.equal(png.readUInt32BE(20),1920);
+    await page.getByRole('button',{name:'Archivio',exact:true}).click();
+    const pendingArchive = page.waitForEvent('download');
+    await page.getByRole('button',{name:'Esporta archivio JSON'}).click();
+    const archive = JSON.parse(await readFile(await (await pendingArchive).path(),'utf8'));
+    assert.equal(archive.campaigns[0].title,'Bozza del calendario');
+
     records.set('catalog_items',[
       {id:crypto.randomUUID(),name:'Bassa stagione · C2 · 7 giorni',description:'Tariffa massima',price_cents:14000,currency:'EUR'},
       {id:crypto.randomUUID(),name:'Alta stagione · A1 · 7 giorni',description:'Tariffa massima',price_cents:15500,currency:'EUR'}

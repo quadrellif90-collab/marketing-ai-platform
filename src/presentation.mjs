@@ -16,6 +16,20 @@ nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}nav button[aria-curren
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:var(--muted)}
 @media print{body{background:white}main{padding:0}header,nav,button,form,#message{display:none!important}article{break-inside:avoid;border:0;padding:0}}
 a{color:var(--accent);text-underline-offset:.2em}#message{font-weight:600}p{overflow-wrap:anywhere}.campaign-copy{white-space:pre-wrap}
+
+.studio{--studio-ink:#172a58;--studio-blue:#1638b8;color:var(--studio-ink);padding-block:1rem}
+.studio-intro{padding:1.2rem;background:#e8efff;border:1px solid #cbd9ff;border-radius:.75rem}
+.studio-intro h4{margin:0;font-size:clamp(1.3rem,3vw,2rem)}
+.studio-intro p{margin:.65rem 0 0}
+.studio-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:1rem;align-items:start}
+.studio-grid article{margin-block:1rem 0}
+.studio h4,.studio h5{margin-block:.65rem}
+.studio h5{font-size:1.1rem}
+.studio-grid ul{padding-inline-start:1.15rem}
+.studio-grid li{margin-block:.35rem}
+.studio-canvas{display:block;width:min(100%,25rem);height:auto;margin:1.25rem 0;border-radius:.5rem}
+.studio button{background:var(--studio-blue)}
+.studio nav button[aria-current]{background:var(--studio-ink)}
 `;
 
 function html(title, content, assets, responseHeaders, policy = documentPolicy, status = 200) {

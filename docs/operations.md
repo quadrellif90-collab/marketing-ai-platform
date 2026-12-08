@@ -63,3 +63,10 @@ Il workspace Spiaggia 55 Bellaria usa la base originale dal commit Sites `e74ab8
 La base contiene 30 bozze con date editoriali e note, 32 attività, 372 prezzi complessivi, 12 tariffe giornaliere estese, 4 contenuti e 1 prompt. Le date editoriali sono distinte dalle finestre di pubblicazione. Le tariffe provengono dal PDF delle tariffe massime. Il PDF, il calendario e le grafiche restano raggiungibili dai collegamenti in Contenuti.
 
 La PWA originale salva le modifiche del proprietario in IndexedDB. Per migrare anche quelle modifiche, usa il backup JSON esportato dalla sezione Archivio sul dispositivo originale e confronta i record con l’importazione già eseguita prima di aggiornare Supabase.
+
+
+## Studio operativo
+
+Aprendo Spiaggia 55 Bellaria si entra nello Studio operativo. **Oggi** mostra attività aperte e suggerimenti dal workspace. **Calendario** filtra le campagne per mese e canale, mostra il testo e apre la scheda della singola campagna. **Preventivo** calcola dalle voci del catalogo 2027 applicando le regole del motore originale. In caso di soggiorno a cavallo fra le stagioni richiede un preventivo manuale. **Grafiche** esporta PNG in quattro formati con titolo, palette e foto facoltativa elaborata nel browser. **Archivio** esporta campagne, attività e tariffe in JSON e collega il kit originale.
+
+Studio e amministrazione usano gli stessi record Supabase. Il calcolo e la grafica avvengono nel browser dopo il caricamento dei record. L’apertura del workspace e la persistenza delle modifiche richiedono rete. La PWA originale conserva i suoi strumenti di lavoro offline e il suo formato di backup.

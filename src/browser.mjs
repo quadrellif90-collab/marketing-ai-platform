@@ -1,5 +1,5 @@
 // Serialized as an independent browser script by the Worker.
-export function browser() {
+export function browser(studio,studioPricing) {
   const root = document.querySelector('#app');
   const message = document.querySelector('#message');
   const authOnly = ['contacts', 'consent_events'];
@@ -24,6 +24,8 @@ export function browser() {
   };
   const dates = ['due_at', 'starts_at', 'ends_at'];
   let config, token, activeWorkspace, activeSection = 'campaigns';
+  let selectedCampaign;
+  const studioSlug = 'spiaggia-55-bellaria';
   let renderId = 0;
   let fieldId = 0;
 
@@ -180,7 +182,8 @@ export function browser() {
       if (workspace.sector) element('p',workspace.sector,row);
       button('Apri', () => {
         activeWorkspace = workspace;
-        activeSection = 'campaigns';
+        selectedCampaign = undefined;
+        activeSection = workspace.slug === studioSlug ? 'studio' : 'campaigns';
         return dashboard();
       }, row);
       element('a','Pagina pubblica',row).href = '/p/' + encodeURIComponent(workspace.slug);
@@ -206,31 +209,38 @@ export function browser() {
     const write = manage || role === 'editor';
     const tabs = Object.keys(sections).filter(key => manage || !authOnly.includes(key));
     if (role === 'owner') tabs.push('settings');
+    if (workspace.slug === studioSlug) tabs.unshift('studio');
     const view = element('div');
     button('Tutte le aziende', workspaces, view);
     element('h2', workspace.name, view);
     element('p', [workspace.sector, labels[role]].filter(Boolean).join(' · '), view);
     const nav = element('nav',undefined,view);
     nav.setAttribute('aria-label','Aree di lavoro');
+    async function openSection(key,recordId) {
+      const previous = activeSection;
+      const previousCampaign = selectedCampaign;
+      activeSection = key;
+      selectedCampaign = recordId;
+      view.inert = true;
+      try {
+        await dashboard();
+      } catch (error) {
+        activeSection = previous;
+        selectedCampaign = previousCampaign;
+        throw error;
+      } finally {
+        view.inert = false;
+      }
+    }
     for (const key of tabs) {
-      const tab = button(sections[key]?.[0] ?? 'Azienda e membri', async () => {
-        const previous = activeSection;
-        activeSection = key;
-        view.inert = true;
-        try {
-          await dashboard();
-        } catch (error) {
-          activeSection = previous;
-          throw error;
-        } finally {
-          view.inert = false;
-        }
-      }, nav);
+      const label = key === 'studio' ? 'Studio' : sections[key]?.[0] ?? 'Azienda e membri';
+      const tab = button(label, () => openSection(key), nav);
       if (key === section) tab.setAttribute('aria-current','page');
     }
     if (tabs.includes(section)) {
-      if (section === 'settings') await settings(view,workspace);
-      else await records(view,workspace,section,manage,write);
+      if (section === 'studio') await studio(view,workspace,{element,button,rest,run,openSection},studioPricing);
+      else if (section === 'settings') await settings(view,workspace);
+      else await records(view,workspace,section,manage,write,openSection);
     }
     if (id === renderId) root.replaceChildren(view);
   }
@@ -265,7 +275,7 @@ export function browser() {
     },'Aggiungi membro',options);
   }
 
-  async function records(view, workspace, section, manage, write) {
+  async function records(view, workspace, section, manage, write, openSection) {
     const [title, fields] = sections[section];
     element('h3',title,view);
     const tenant = filter('workspace_id',workspace.id);
@@ -273,7 +283,9 @@ export function browser() {
     const campaigns = section === 'campaigns';
     const catalog = section === 'catalog_items';
     const order = campaigns ? 'editorial_date.asc.nullslast,created_at.desc' : consent ? 'recorded_at.desc' : 'created_at.desc';
-    const rows = await rest(section + '?' + tenant + '&order=' + order + ',id.asc');
+    const focused = campaigns && selectedCampaign;
+    if (focused) button('Mostra tutte le campagne',() => openSection('campaigns'),view);
+    const rows = await rest(section + '?' + tenant + '&order=' + order + ',id.asc' + (focused ? '&' + filter('id',focused) : ''));
     const contacts = consent ? await rest('contacts?select=id,name&' + tenant + '&order=name.asc,id.asc') : [];
     const contactNames = new Map(contacts.map(contact => [contact.id,contact.name]));
     const options = {
@@ -343,7 +355,7 @@ export function browser() {
       const terms = catalogSearch.value.toLowerCase().trim().split(/\s+/);
       for (const [card,text] of catalogCards) card.hidden = !terms.every(term=>text.includes(term));
     });
-    if (write && (!consent || contacts.length)) {
+    if (!focused && write && (!consent || contacts.length)) {
       element('h3','Nuovo elemento',view);
       form(view,fields,{currency:'EUR',completed:false,channel:consent ? 'email' : '',decision:'granted'},async values => {
         await rest(section,'POST',{...values,workspace_id:workspace.id});

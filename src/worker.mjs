@@ -1,3 +1,5 @@
+import { studio } from './studio.mjs';
+import { studioPricing } from './studio-pricing.mjs';
 import { replicate } from './replication.mjs';
 import { browser } from './browser.mjs';
 import { aiGateway } from './ai.mjs';
@@ -47,7 +49,7 @@ export default {
     if(!env.SUPABASE_URL||!env.SUPABASE_PUBLISHABLE_KEY)return reply({error:'Missing database configuration'},503);
     return reply({url:env.SUPABASE_URL,key:env.SUPABASE_PUBLISHABLE_KEY});
    }
-   if(path==='/app.js')return reply('('+browser.toString()+')();',200,'application/javascript; charset=utf-8');
+   if(path==='/app.js')return reply(`(${browser.toString()})(${studio.toString()},(${studioPricing.toString()})());`,200,'application/javascript; charset=utf-8');
    if(path==='/style.css')return reply(appStyles,200,'text/css; charset=utf-8');
    const asset=pwaAsset(path);
    if(asset)return asset;

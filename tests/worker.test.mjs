@@ -187,3 +187,18 @@ test('Appwrite export follows cursor pagination and rejects a changing journal',
   journalChanges = true;
   await assert.rejects(Array.fromAsync(readAppwrite(variables)),/changed during export/);
 });
+
+test('Studio uses catalog totals, charges extended rates for every day, and rejects mixed stays', async () => {
+  const {studioPricing} = await import('../src/studio-pricing.mjs');
+  const {fromCatalog,quote} = studioPricing();
+  const catalog = [
+    {currency:'EUR',price_cents:3000,attributes:{season:'low',code:'C2',days:1,unit:'total'}},
+    {currency:'EUR',price_cents:14000,attributes:{season:'low',code:'C2',days:7,unit:'total'}},
+    {currency:'EUR',price_cents:1600,attributes:{season:'low',code:'C2',days:null,unit:'daily'}}
+  ];
+  const rates = fromCatalog(catalog);
+  assert.equal(quote(rates,{code:'C2',days:7,startDate:'2027-07-01'}).total,140);
+  assert.equal(quote(rates,{code:'C2',days:32,startDate:'2027-05-01'}).total,512);
+  assert.throws(()=>quote(rates,{code:'C2',days:7,startDate:'2027-07-28'}),/preventivo manuale/);
+  assert.throws(()=>quote(rates,{code:'C2',days:8,startDate:'2027-06-01'}),/Importo del listino non valido/);
+});
