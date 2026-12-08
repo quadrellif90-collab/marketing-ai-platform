@@ -25,6 +25,7 @@ export function browser() {
   const dates = ['due_at', 'starts_at', 'ends_at'];
   let config, token, activeWorkspace, activeSection = 'campaigns';
   let renderId = 0;
+  let fieldId = 0;
 
   function element(tag, text, parent) {
     const node = document.createElement(tag);
@@ -78,15 +79,17 @@ export function browser() {
   }
 
   function field(form, key, value, options) {
-    const label = element('label', labels[key] ?? key, form);
+    const group = element('div', undefined, form);
+    group.className = 'field';
+    const label = element('label', labels[key] ?? key, group);
     let input;
     if (options) {
-      input = element('select', undefined, label);
+      input = element('select', undefined, group);
       for (const [option, text] of options) element('option', text, input).value = option;
     } else if (['body','description','evidence','brief'].includes(key)) {
-      input = element('textarea', undefined, label);
+      input = element('textarea', undefined, group);
     } else {
-      input = element('input', undefined, label);
+      input = element('input', undefined, group);
       if (['password','email'].includes(key)) {
         input.type = key;
         input.autocomplete = key === 'password' ? 'current-password' : 'email';
@@ -100,8 +103,10 @@ export function browser() {
       if (dates.includes(key)) input.type = 'datetime-local';
     }
     input.name = key;
+    input.id = 'field-' + ++fieldId;
+    label.htmlFor = input.id;
     input.value = String(value ?? '');
-    input.required = ['name','title','email','password','slug','user_id','evidence','contact_id','currency','brief'].includes(key);
+    input.required = ['name','title','password','slug','user_id','evidence','contact_id','currency','brief'].includes(key);
     if (key === 'brief') input.maxLength = 2000;
     if (key === 'slug') input.pattern = '[a-z0-9][a-z0-9\\-]{2,62}';
     return input;
@@ -124,6 +129,10 @@ export function browser() {
         save.disabled = true;
         try {
           const values = Object.fromEntries(new FormData(node));
+          if (fields.includes('phone')) {
+            values.phone = values.phone.trim() || null;
+            values.email = values.email.trim() || null;
+          }
           if ('price_cents' in values) values.price_cents = values.price_cents === '' ? null : Number(values.price_cents);
           if ('completed' in values) values.completed = values.completed === 'true';
           for (const key of dates) if (key in values) values[key] = values[key] ? new Date(values[key]).toISOString() : null;
@@ -140,10 +149,11 @@ export function browser() {
     activeWorkspace = undefined;
     root.replaceChildren();
     element('h2','Accesso amministrazione',root);
-    form(root, ['email','password'], {}, async credentials => {
+    const login = form(root, ['email','password'], {}, async credentials => {
       token = (await api('/auth/v1/token?grant_type=password','POST',credentials)).access_token;
       await workspaces();
     }, 'Accedi');
+    login.elements.email.required = true;
   }
 
   async function workspaces() {
@@ -194,9 +204,18 @@ export function browser() {
     const nav = element('nav',undefined,view);
     nav.setAttribute('aria-label','Aree di lavoro');
     for (const key of tabs) {
-      const tab = button(sections[key]?.[0] ?? 'Azienda e membri', () => {
+      const tab = button(sections[key]?.[0] ?? 'Azienda e membri', async () => {
+        const previous = activeSection;
         activeSection = key;
-        return dashboard();
+        view.inert = true;
+        try {
+          await dashboard();
+        } catch (error) {
+          activeSection = previous;
+          throw error;
+        } finally {
+          view.inert = false;
+        }
       }, nav);
       if (key === section) tab.setAttribute('aria-current','page');
     }
@@ -275,7 +294,10 @@ export function browser() {
         await rest(path,'DELETE');
         await dashboard();
       },card);
-      if (manage && campaigns) campaignActions(card,row,path);
+      if (manage && campaigns) {
+        campaignActions(card,row,path);
+        if (row.status === 'published') socialLinks(card,row,workspace.slug);
+      }
     }
     if (write && (!consent || contacts.length)) {
       element('h3','Nuovo elemento',view);
@@ -299,6 +321,28 @@ export function browser() {
       await rest(path + '&' + filter('status',row.status),'PATCH',{status});
       await dashboard();
     },card);
+  }
+
+  function socialLinks(card, row, slug) {
+    const now = Date.now();
+    if ((row.starts_at && Date.parse(row.starts_at) > now) || (row.ends_at && Date.parse(row.ends_at) <= now)) return;
+    const url = new URL('/p/' + encodeURIComponent(slug) + '#campagna-' + row.id, location.origin);
+    const links = [
+      ['Apri pagina pubblica',url.href],
+      ['Prepara post su Bluesky','https://bsky.app/intent/compose?' + new URLSearchParams({text:row.title.slice(0,180) + ' ' + url.href})],
+      ['Condividi su LinkedIn','https://www.linkedin.com/sharing/share-offsite/?' + new URLSearchParams({url:url.href})]
+    ];
+    const nav = element('nav',undefined,card);
+    nav.setAttribute('aria-label','Condivisione campagna');
+    for (const [label, href] of links) {
+      const link = element('a',label,nav);
+      link.href = href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      if (href !== url.href) link.addEventListener('click', event => {
+        if (!confirm('Aprire il canale social per rivedere la condivisione?')) event.preventDefault();
+      });
+    }
   }
 
   function addExports(view, rows) {

@@ -10,3 +10,11 @@ Multi-tenant owner/admin/editor/viewer roles; catalog and PDF/CSV/JSON tariffs (
 
 ## Engineering
 Use least privilege and RLS, never expose service credentials. Test isolation, escalation, consent, publication and quota behavior. No secret/customer data in Git. Small commits, no force push, update status and roadmap. Original private PWA remains separate: https://spiaggia55-marketing-studio-2027.area-di-lavo-3477.chatgpt.site/ . Source import still pending.
+
+## Stato operativo e ripresa
+
+La nuova applicazione ha un Worker dedicato su `marketing-ai-platform.quadrellif90.workers.dev`. Usa il riferimento reso da `/health` per identificare la revisione live. Il database è Studio55 Platform (`aaqawcgyallmpecwavpw`); confronta sempre i numeri delle migrazioni locali con quelli applicati prima di rilasciare. README, [operazioni](docs/operations.md) e [roadmap](docs/roadmap.md) riportano istruzioni e verifiche.
+
+La registrazione dei ruoli è gestita dal titolare per utenti Supabase esistenti. Per pubblicare, passa da bozza ad approvata e conferma la pubblicazione. Le date controllano la visibilità pubblica anche quando il Worker non esegue Cron. Il flusso social apre la revisione sul canale. L’AI opera sul brief fornito dall’utente tramite limite atomico globale, aziendale e personale. Mantieni i provider opzionali disattivati finché l’account specifico offre un limite gratuito verificabile.
+
+Il mirror Appwrite e i backup restano soggetti al collaudo con risorse e accessi reali. Il feed del mirror è ristretto a `service_role`; verifica integrità, ritardo e ripristino prima di abilitare la replica o usare Appwrite durante un incidente. Usa soltanto dati sintetici per i collaudi e rimuovili al termine.

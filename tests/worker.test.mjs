@@ -90,3 +90,40 @@ test('a provider runs only after a successful reservation and returns a bounded 
   assert.deepEqual(await (await request()).json(),{provider:'openrouter',draft:'Bozza verificata'});
   assert.equal(providerCalls,1);
 });
+
+test('replication encrypts snapshots and acknowledges verified retries with decimal sequence strings', async t => {
+  const {replicate} = await import('../src/replication.mjs');
+  const event = {
+    sequence:'9007199254740993',entity:'contacts',entity_key:{id:workspace},workspace_id:workspace,
+    operation:'INSERT',payload:{email:'test-contact@example.invalid'}
+  };
+  const variables = {
+    ...env,SUPABASE_REPLICATION_KEY:'test-replica-key',APPWRITE_ENDPOINT:'https://appwrite.example/v1',
+    APPWRITE_PROJECT_ID:'test',APPWRITE_DATABASE_ID:'test',APPWRITE_COLLECTION_ID:'events',
+    APPWRITE_API_KEY:'test-key',REPLICATION_AES_KEY:Buffer.alloc(32,7).toString('base64')
+  };
+  let saved;
+  let acknowledgements = 0;
+  t.mock.method(globalThis,'fetch',async (url, init) => {
+    if (url.endsWith('pending_replication_events')) return Response.json([event]);
+    if (url.endsWith('acknowledge_replication_event')) {
+      assert.deepEqual(JSON.parse(init.body),{target:event.sequence});
+      acknowledgements++;
+      return new Response(null,{status:204});
+    }
+    if (init.method === 'POST') {
+      const payload = JSON.parse(init.body);
+      assert.equal(payload.documentId,'seq-' + event.sequence);
+      assert.deepEqual(payload.permissions,[]);
+      assert.doesNotMatch(init.body,/test-contact|contacts/);
+      if (saved) return Response.json({}, {status:409});
+      saved = payload.data;
+      return Response.json({}, {status:201});
+    }
+    return Response.json(saved);
+  });
+  assert.equal(await replicate(variables),1);
+  assert.equal(await replicate(variables),1);
+  assert.equal(acknowledgements,2);
+  assert.equal(await replicate(env),0);
+});

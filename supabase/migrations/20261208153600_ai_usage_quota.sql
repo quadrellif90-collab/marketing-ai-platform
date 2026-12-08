@@ -13,9 +13,9 @@ language plpgsql security definer set search_path = '' as $$
 declare
   user_id uuid := auth.uid();
   utc_day date := (now() at time zone 'UTC')::date;
-  member_role text := private.workspace_role(target);
+  current_role text := private.workspace_role(target);
 begin
-  if user_id is null or member_role is null or member_role not in ('owner','admin','editor') then
+  if user_id is null or current_role is null or current_role not in ('owner','admin','editor') then
     raise exception 'AI access denied' using errcode = '42501';
   end if;
   perform pg_catalog.pg_advisory_xact_lock(64633, utc_day - date '2000-01-01');

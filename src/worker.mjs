@@ -1,3 +1,4 @@
+import { replicate } from './replication.mjs';
 import { browser } from './browser.mjs';
 import { aiGateway } from './ai.mjs';
 import { boundedText } from './request-body.mjs';
@@ -32,6 +33,9 @@ async function mcp(request,env){
  return rpc(b.id,{content:[{type:'text',text:JSON.stringify(await r.json())}]});
 }
 export default {
+ async scheduled(_event, env) {
+  await replicate(env);
+ },
  async fetch(request,env){
   try{
    const path=new URL(request.url).pathname;

@@ -1,0 +1,154 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { once } from 'node:events';
+import worker from '../src/worker.mjs';
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const live = Boolean(process.env.E2E_URL);
+const prefix = process.env.E2E_WORKSPACE || 'qa-operations-e2e';
+const email = process.env.E2E_EMAIL || 'owner@example.invalid';
+const password = process.env.E2E_PASSWORD || 'local test only';
+if (live && (!process.env.E2E_EMAIL || !process.env.E2E_PASSWORD || !process.env.E2E_WORKSPACE?.startsWith('qa-'))) {
+  throw Error('Live browser tests require dedicated QA credentials and a qa- workspace slug.');
+}
+
+const records = new Map();
+const workspaceId = '30000000-0000-4000-8000-000000000001';
+let url = process.env.E2E_URL;
+const local = live ? null : createServer(async (req,res) => {
+  try {
+    const body = [];
+    for await (const chunk of req) body.push(chunk);
+    const raw = Buffer.concat(body).toString();
+    const target = new URL(req.url,url);
+    const path = target.pathname;
+    const method = req.method;
+    let response;
+    if (path === '/auth/v1/token') {
+      assert.deepEqual(JSON.parse(raw),{email,password});
+      response = Response.json({access_token:'test-session'});
+    } else if (path === '/auth/v1/user') {
+      response = Response.json({id:'local-user'});
+    } else if (path === '/auth/v1/logout') {
+      response = new Response(null,{status:204});
+    } else if (path === '/rest/v1/rpc/workspace_access') {
+      assert.equal(req.headers.authorization,'Bearer test-session');
+      response = Response.json('owner');
+    } else if (path.startsWith('/rest/v1/')) {
+      const table = path.split('/').at(-1);
+      const rows = records.get(table) ?? [];
+      if (table === 'public_campaigns') {
+        const campaigns = (records.get('campaigns') ?? []).filter(row => row.status === 'published');
+        response = Response.json(campaigns);
+      } else {
+        assert.equal(req.headers.authorization,'Bearer test-session');
+        if (method === 'POST') {
+          const values = JSON.parse(raw);
+          const row = {id:table === 'workspaces' ? workspaceId : crypto.randomUUID(),status:'draft',...values};
+          rows.push(row);
+          records.set(table,rows);
+          response = Response.json([row]);
+        } else if (method === 'PATCH') {
+          const row = rows.find(row=>target.searchParams.get('id') === 'eq.' + row.id);
+          Object.assign(row,JSON.parse(raw));
+          response = Response.json([row]);
+        } else {
+          response = Response.json(rows);
+        }
+      }
+    } else {
+      response = await worker.fetch(new Request(target,{method,headers:req.headers,body:raw || undefined}),{
+        SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'test-key'
+      });
+    }
+    res.writeHead(response.status,Object.fromEntries(response.headers));
+    res.end(Buffer.from(await response.arrayBuffer()));
+  } catch (error) {
+    console.error(error);
+    res.writeHead(500).end();
+  }
+});
+if (local) {
+  local.listen(0,'127.0.0.1');
+  await once(local,'listening');
+  url = 'http://127.0.0.1:' + local.address().port;
+}
+
+let browser;
+try {
+  browser = await chromium.launch({
+    executablePath:process.env.CHROMIUM_PATH || undefined,
+    proxy:live && process.env.E2E_BROWSER_PROXY ? {server:process.env.E2E_BROWSER_PROXY} : undefined
+  });
+  const page = await browser.newPage({viewport:{width:375,height:812}});
+  page.setDefaultTimeout(12000);
+  const browserErrors = [];
+  page.on('pageerror',error=>browserErrors.push(error.message));
+  await page.goto(url);
+  await page.getByLabel('Email',{exact:true}).fill(email);
+  await page.getByLabel('Password',{exact:true}).fill(password);
+  await page.getByRole('button',{name:'Accedi',exact:true}).click();
+  await page.getByRole('heading',{name:'Le tue aziende'}).waitFor();
+  await page.getByLabel('Nome',{exact:true}).fill('QA Studio');
+  await page.getByLabel('Indirizzo pubblico').fill(prefix);
+  await page.getByLabel('Settore').fill('Turismo');
+  await page.getByRole('button',{name:'Crea azienda'}).click();
+  await page.getByRole('article').filter({hasText:'QA Studio'}).getByRole('button',{name:'Apri'}).click();
+
+  await page.getByRole('button',{name:'Contenuti',exact:true}).click();
+  await page.getByRole('heading',{name:'Contenuti',exact:true}).waitFor();
+  await page.getByLabel('Titolo',{exact:true}).fill('Contenuto sintetico');
+  await page.getByRole('button',{name:'Salva',exact:true}).click();
+  await page.getByRole('heading',{name:'Contenuto sintetico'}).waitFor();
+
+  await page.getByRole('button',{name:'CRM',exact:true}).click();
+  await page.getByRole('heading',{name:'CRM',exact:true}).waitFor();
+  await page.getByLabel('Nome',{exact:true}).fill('Contatto sintetico');
+  await page.getByRole('button',{name:'Salva',exact:true}).click();
+  await page.getByRole('heading',{name:'Contatto sintetico'}).waitFor();
+  await page.getByRole('button',{name:'Consensi',exact:true}).click();
+  await page.getByRole('heading',{name:'Consensi',exact:true}).waitFor();
+  await page.getByLabel('Contatto',{exact:true}).selectOption({label:'Contatto sintetico'});
+  await page.getByLabel('Consenso',{exact:true}).selectOption('withdrawn');
+  await page.getByLabel('Evidenza',{exact:true}).fill('Verifica automatica opt-out');
+  await page.getByRole('button',{name:'Salva',exact:true}).click();
+  await page.getByText('Verifica automatica opt-out',{exact:false}).waitFor();
+
+  await page.getByRole('button',{name:'Campagne',exact:true}).click();
+  await page.getByRole('button',{name:'Assistente per le bozze'}).click();
+  await page.getByLabel('Modello',{exact:true}).selectOption('manual');
+  await page.getByLabel('Brief',{exact:true}).fill('Verifica tecnica con testo sintetico');
+  await page.getByRole('button',{name:'Genera bozza'}).click();
+  await page.getByText('Obiettivo e pubblico:',{exact:false}).waitFor();
+
+  await page.getByLabel('Titolo',{exact:true}).fill('Verifica tecnica QA');
+  await page.getByLabel('Testo',{exact:true}).fill('Campagna sintetica per la verifica del rilascio.');
+  await page.getByRole('button',{name:'Salva',exact:true}).click();
+  await page.getByRole('button',{name:'Approva',exact:true}).click();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Pubblica',exact:true}).click();
+  await page.getByText('Pubblicata',{exact:true}).waitFor();
+  const visitor = await browser.newPage();
+  const publicUrl = url + '/p/' + prefix;
+  await visitor.goto(publicUrl);
+  await visitor.getByRole('heading',{name:'Verifica tecnica QA'}).waitFor();
+
+  await page.getByRole('button',{name:'Archivia',exact:true}).click();
+  await page.getByText('Archiviata',{exact:true}).waitFor();
+  await visitor.reload();
+  await visitor.getByText('Nessuna campagna attiva.',{exact:true}).waitFor();
+
+  const activeServiceWorker = await page.evaluate(async () => Boolean((await navigator.serviceWorker.ready).active));
+  assert.equal(activeServiceWorker,true);
+  for (const width of [375,1280]) {
+    await page.setViewportSize({width,height:812});
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  assert.deepEqual(browserErrors,[]);
+  console.log('Browser E2E: sign-in, workspace, content, CRM opt-out, manual AI, approval, publication, archive, PWA and responsive layout passed.');
+} finally {
+  await browser?.close();
+  local?.close();
+}

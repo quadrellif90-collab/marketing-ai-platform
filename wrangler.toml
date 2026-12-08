@@ -1,0 +1,12 @@
+name = "marketing-ai-platform"
+main = "src/worker.mjs"
+compatibility_date = "2025-01-01"
+workers_dev = true
+preview_urls = false
+
+[ai]
+binding = "AI"
+
+[observability]
+enabled = true
+head_sampling_rate = 0.1

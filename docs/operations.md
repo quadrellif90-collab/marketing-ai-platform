@@ -1,0 +1,48 @@
+# Esercizio e rilascio
+
+## Ambienti e revisione
+
+| Servizio | Risorsa |
+| --- | --- |
+| GitHub | `quadrellif90-collab/marketing-ai-platform`, branch `main` |
+| Cloudflare | `marketing-ai-platform` sul sottodominio Workers esistente |
+| Supabase | `aaqawcgyallmpecwavpw` (Studio55 Platform, Francoforte) |
+| Appwrite | Configurazione da completare con il progetto autorizzato |
+
+Il deploy usa Worker, Workers AI, Supabase PostgreSQL e Auth. Usa i piani gratuiti e limita la spesa obbligatoria a zero. Il repository non richiede componenti Cloudflare a pagamento, crediti AI esterni o acquisti pubblicitari. Il database può essere sospeso per inattività e gli endpoint possono restituire errori quando le quote gratuite si esauriscono. Verifica piano e fatturazione prima di associare provider facoltativi.
+
+## Accesso e dati
+
+Crea il primo account reale in Supabase Auth con l’identità confermata dal titolare. L’account crea l’azienda dal dashboard. Per ogni membro già presente in Auth il titolare inserisce l’ID dell’utente e assegna il ruolo. La sessione vive in memoria e il reload richiede un nuovo accesso. I contatti e i consensi sono visibili a titolare e amministratori. Le revoche sono eventi nel CRM. Il CRM non effettua invii.
+
+Il catalogo esporta le voci visualizzate in CSV e JSON e tramite stampa del browser in PDF. I prezzi sono memorizzati in centesimi. L’area advertising gestisce piani. Dopo approvazione e conferma, il database pubblica sul sito solo le campagne comprese nella finestra di visibilità. La condivisione su Bluesky e LinkedIn apre l’interfaccia del canale con conferma.
+
+## AI e MCP
+
+`GET /api/ai` elenca i provider configurati per una sessione valida. Il client invia via `POST` `workspace_id`, `provider` e `prompt` (massimo 2.000 caratteri). Il gateway applica per giorno UTC 40 chiamate globali, 12 per azienda e 5 per utente per azienda. Limita la generazione a 512 token e offre un modello manuale quando la quota termina o il provider fallisce.
+
+Workers AI usa Llama 3.1 8B Fast. OpenRouter usa il router `openrouter/free` con `OPENROUTER_API_KEY`. Groq e Gemini richiedono le rispettive chiavi e `GROQ_FREE_ENABLED=true` oppure `GEMINI_FREE_ENABLED=true`. Configura un endpoint HTTPS OpenAI-compatible con `CUSTOM_AI_URL`, `CUSTOM_AI_MODEL`, `CUSTOM_AI_KEY` e `CUSTOM_AI_ZERO_COST=true` solo se è sotto il controllo dell’operatore e può operare a costo zero, ad esempio un Ollama già esistente esposto dietro autenticazione HTTPS. Conserva le chiavi come secret di Cloudflare.
+
+Per `POST /mcp` usa il JWT utente nell’header `Authorization: Bearer …`. Il server offre `initialize`, `ping`, `tools/list` e `tools/call`. Gli strumenti `list_workspaces` e `list_campaigns` ereditano le policy Supabase e sono di sola lettura. Il client deve fornire un JWT valido e ottenere un nuovo token quando scade.
+
+## CI, deploy e rollback
+
+La CI esegue controlli sintattici, test Worker e browser Chromium. Il workflow `Deploy Cloudflare production` ripete i test prima del deploy e verifica la revisione su `/health`. Configura le variabili GitHub Actions `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `PRODUCTION_URL` e il secret `CLOUDFLARE_API_TOKEN` con permessi di scrittura Workers per l’account di produzione. Il connettore Cloudflare può distribuire a mano lo stesso entry point. Registra la revisione e le migrazioni in ogni rilascio.
+
+Per il rollback seleziona la versione Worker precedente dalle distribuzioni Cloudflare e verifica `/health`, autenticazione e campagna pubblica. Mantieni le migrazioni additive per consentire il rollback del Worker. Se devi modificare dati o schema, prova prima il ripristino in PostgreSQL isolato.
+
+`tests/database.sql` verifica isolamento, escalation, consensi, transizioni, quote e feed di replica usando una transazione con rollback. `tests/e2e.mjs` supporta anche `E2E_URL`, `E2E_EMAIL`, `E2E_PASSWORD` e `E2E_WORKSPACE` prefissato `qa-`. Il collaudo live crea dati e pubblica brevemente una campagna sintetica. Usa un account dedicato e rimuovi i dati del workspace al termine.
+
+## Backup
+
+Esegui `bash scripts/backup.sh studio55.dump.age` con `pg_dump` 17, `age`, `SUPABASE_DB_URL` e `BACKUP_AGE_RECIPIENT` impostati. Lo script salva gli schemi `public`, `private`, `auth` e `storage` in un archivio cifrato senza file dump in chiaro. Conserva la chiave privata age separatamente. La copia del database include i metadati Storage. Se l’app adotta bucket, esporta e conserva separatamente i file. Il ripristino su Supabase gestito richiede una procedura verificata per gli schemi gestiti Auth e Storage.
+
+Valida cifratura e catalogo con `age --decrypt --identity <chiave> <dump.age> | pg_restore --list`. Prova il restore su PostgreSQL isolato e registra data, tabelle, conteggi e anomalie. Un archivio cifrato senza prova di ripristino non soddisfa il collaudo dei backup.
+
+## Replica passiva Appwrite
+
+L’outbox Supabase accoda automaticamente gli eventi delle tabelle marketing con snapshot o tombstone. Il Worker replica lotti di 8 eventi, cifrati con AES-GCM, e conferma la consegna dopo scrittura Appwrite. Una ripetizione verifica e riusa il documento esistente, anche per sequenze superiori alla precisione JavaScript. Appwrite archivia il giornale. Applica gli eventi in ordine di sequenza in un ambiente di ripristino e verifica conteggi e tombstone.
+
+Usa una collezione Appwrite privata con campi `version` intero, `sequence` stringa di 19 caratteri, `nonce` stringa di 24 caratteri e `ciphertext` stringa abbastanza capiente per le righe cifrate. Conserva la chiave AES e le credenziali fuori dal repository. Configura `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_DATABASE_ID`, `APPWRITE_COLLECTION_ID`, `APPWRITE_API_KEY`, `REPLICATION_AES_KEY` (Base64 di 32 byte) e `SUPABASE_REPLICATION_KEY` (server-side). Configura un Cron Cloudflare solo dopo aver verificato permessi, capacità e destinazione Appwrite. Controlla il ritardo tramite `replication_queue_status` con ruolo di servizio. Definisci la conservazione dei documenti cifrati per aggiornamenti e cancellazioni.
+
+Il failover richiede un ripristino controllato con un solo primario in scrittura, verifica del ritardo, assegnazione degli utenti sul primario nuovo, prova di restore e piano di rientro. Il mirroring riguarda il dataset applicativo. Le sessioni Auth e i file Storage richiedono procedure dedicate.

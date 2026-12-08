@@ -7,12 +7,12 @@ main{max-width:72rem;margin:auto;padding:clamp(1rem,4vw,2.5rem)}
 header{background:#122c42;color:white;border-radius:1rem;padding:clamp(1.25rem,5vw,3rem);margin-bottom:1.5rem}
 header p{color:#d6e5ec;margin:0}h1{font-size:clamp(1.75rem,5vw,3rem);line-height:1.15;margin:0 0 .75rem}
 h2,h3{line-height:1.25}article,form{background:white;border:1px solid var(--line);border-radius:.75rem;padding:1rem;margin:1rem 0}
-article form{margin-bottom:0}label{display:block;font-weight:600;margin:.75rem 0}
+article form{margin-bottom:0}.field{margin:.75rem 0}label{display:block;font-weight:600}
 input,select,textarea,button{font:inherit;padding:.6rem .75rem;border:1px solid #8398a4;border-radius:.5rem;max-width:100%;min-height:44px}
 input,select,textarea{width:100%;margin-top:.25rem;color:var(--text);background:white}
 textarea{min-height:6rem}button{background:var(--accent);color:white;border-color:transparent;cursor:pointer;margin:.25rem .5rem .25rem 0}
 button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid #006a97;outline-offset:3px}
-nav{display:flex;flex-wrap:wrap;margin:.75rem 0}nav button[aria-current]{background:#122c42}
+nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}nav button[aria-current]{background:#122c42}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:var(--muted)}
 @media print{body{background:white}main{padding:0}header,nav,button,form,#message{display:none!important}article{break-inside:avoid;border:0;padding:0}}
 a{color:var(--accent);text-underline-offset:.2em}#message{font-weight:600}p{overflow-wrap:anywhere}.campaign-copy{white-space:pre-wrap}
@@ -36,13 +36,13 @@ export function appShell(supabaseUrl, headers) {
 const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 
 export async function publicPage(slug, env, headers) {
-  const query = new URLSearchParams({workspace_slug: `eq.${slug}`, select: 'title,body', order: 'starts_at.desc.nullslast,id.asc', limit: '100'});
+  const query = new URLSearchParams({workspace_slug: `eq.${slug}`, select: 'id,title,body', order: 'starts_at.desc.nullslast,id.asc', limit: '100'});
   const response = await fetch(`${env.SUPABASE_URL}/rest/v1/public_campaigns?${query}`, {
     headers: {apikey: env.SUPABASE_PUBLISHABLE_KEY}, signal: AbortSignal.timeout(6000)
   });
   if (!response.ok) throw Error('Public campaign read failed');
   const campaigns = await response.json();
-  const content = campaigns.map(({title,body}) => `<article><h2>${escape(title)}</h2><p class="campaign-copy">${escape(body)}</p></article>`).join('');
+  const content = campaigns.map(({id,title,body}) => `<article id="campagna-${escape(id ?? '')}"><h2>${escape(title)}</h2><p class="campaign-copy">${escape(body)}</p></article>`).join('');
   return html('Campagne attive', `<header><h1>Campagne attive</h1></header>${content || '<p>Nessuna campagna attiva.</p>'}`, '', headers);
 }
 

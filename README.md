@@ -1,7 +1,16 @@
 # Marketing AI Platform
 
-Piattaforma commerciale multi-azienda, multisettore, con infrastruttura free tier. Primo workspace: Spiaggia 55 Bellaria.
+Piattaforma commerciale privata per più aziende e settori. Il primo workspace previsto è Spiaggia 55 Bellaria. L’applicazione usa Cloudflare Workers e il progetto Supabase Studio55 Platform in Francoforte.
 
-Repository privato e fonte centrale per agenti AI. Leggere AGENTS.md e docs/ prima di intervenire. Il database iniziale Supabase esiste; la nuova applicazione non è ancora operativa. La PWA originale resta separata.
+- [Applicazione](https://marketing-ai-platform.quadrellif90.workers.dev/)
+- [Istruzioni per gli agenti](AGENTS.md)
+- [Esercizio, collaudo e ripristino](docs/operations.md)
+- [Roadmap e stato](docs/roadmap.md)
 
-Licenza: proprietaria; vedere LICENSE.
+## Sviluppo
+
+Usa Node.js 24. Esegui `npm ci`, `npm run check`, `npm test` e `npx playwright install chromium` seguito da `npm run test:e2e`. La prova browser locale usa dati sintetici e un server locale. `tests/database.sql` esercita le policy sul database Supabase dentro una transazione con rollback.
+
+Per avviare il Worker in locale usa Wrangler con `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` di un progetto di test. `/health` espone la revisione, `/mcp` serve richieste JSON-RPC con un token Supabase e `/p/<slug>` espone le campagne attive.
+
+Licenza proprietaria. Consulta [LICENSE](LICENSE).
