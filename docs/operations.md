@@ -13,7 +13,7 @@ Il deploy usa Worker, Workers AI, Supabase PostgreSQL e Auth. Usa i piani gratui
 
 ## Accesso e dati
 
-Crea il primo account reale in Supabase Auth con l’identità confermata dal titolare. L’account crea l’azienda dal dashboard. Per ogni membro già presente in Auth il titolare inserisce l’ID dell’utente e assegna il ruolo. La sessione vive in memoria e il reload richiede un nuovo accesso. I contatti e i consensi sono visibili a titolare e amministratori. Le revoche sono eventi nel CRM. Il CRM non effettua invii.
+Crea o identifica il primo account reale in Supabase Auth con l’identità confermata dal titolare. Per Spiaggia 55 Bellaria usa `select public.provision_spiaggia55_workspace(<uuid-titolare-verificato>)` tramite accesso amministrativo. La funzione restituisce lo stesso workspace alle ripetizioni e rifiuta account non verificati o cambi di titolare. Le altre aziende si creano dal dashboard. Per ogni membro già presente in Auth il titolare inserisce l’ID dell’utente e assegna il ruolo. La sessione vive in memoria e il reload richiede un nuovo accesso. I contatti e i consensi sono visibili a titolare e amministratori. Le revoche sono eventi nel CRM. Il CRM non effettua invii.
 
 Il catalogo esporta le voci visualizzate in CSV e JSON e tramite stampa del browser in PDF. I prezzi sono memorizzati in centesimi. L’area advertising gestisce piani. Dopo approvazione e conferma, il database pubblica sul sito solo le campagne comprese nella finestra di visibilità. La condivisione su Bluesky e LinkedIn apre l’interfaccia del canale con conferma.
 

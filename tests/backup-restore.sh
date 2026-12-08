@@ -28,7 +28,7 @@ create role anon;
 create role authenticated;
 create role service_role;
 create schema auth;
-create table auth.users(id uuid primary key,email text);
+create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
 $$;
@@ -40,6 +40,7 @@ SQL
 for migration in "$root"/supabase/migrations/*.sql; do
   source_db < "$migration" >/dev/null
 done
+source_db < "$root/tests/onboarding.sql" >/dev/null
 # This database is private to the disposable container. Keep its fixtures for the backup drill.
 sed '$s/^rollback;$/commit;/' "$root/tests/database.sql" | source_db >/dev/null
 

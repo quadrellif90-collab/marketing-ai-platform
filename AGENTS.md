@@ -23,3 +23,5 @@ Il mirror Appwrite e i backup restano soggetti al collaudo con risorse e accessi
 Il collaudo live del 2026-12-08 è registrato nella roadmap. La CI GitHub ospitata è bloccata prima dell’avvio del job da una condizione di fatturazione o limite di spesa. Usa il runner esistente con `CI_RUNNER` se disponibile senza costi aggiuntivi, oppure ripeti le verifiche nell’ambiente Cloud e distribuisci tramite il connettore. La messa in servizio integrale resta aperta fino ad accessi Appwrite, test del ripristino e attivazione del titolare.
 
 Il ripristino da dump cifrato è riproducibile con `tests/backup-restore.sh`. Il comando `scripts/replay-mirror.mjs` ricostruisce uno snapshot dai documenti cifrati Appwrite. I due collaudi usano dati sintetici. La roadmap distingue questi collaudi dall’attivazione e dal ripristino con i dati reali.
+
+Per creare il workspace iniziale usa `public.provision_spiaggia55_workspace(uuid)` con un ID Auth confermato dal titolare. Il test `tests/onboarding.sql` usa il vero slug nel database isolato e annulla la transazione. Non eseguirlo sulla produzione dopo l’attivazione del workspace.
