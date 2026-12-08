@@ -27,11 +27,11 @@ Per `POST /mcp` usa il JWT utente nell’header `Authorization: Bearer …`. Il 
 
 ## CI, deploy e rollback
 
-La CI esegue controlli sintattici, test Worker e browser Chromium. Il workflow `Deploy Cloudflare production` ripete i test prima del deploy e verifica la revisione su `/health`. Configura le variabili GitHub Actions `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `PRODUCTION_URL` e il secret `CLOUDFLARE_API_TOKEN` con permessi di scrittura Workers per l’account di produzione. Il connettore Cloudflare può distribuire a mano lo stesso entry point. Registra la revisione e le migrazioni in ogni rilascio.
+La CI esegue controlli sintattici, test Worker e browser Chromium. Il workflow `Deploy Cloudflare production` ripete i test prima del deploy e verifica la revisione su `/health`. Configura le variabili GitHub Actions `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `PRODUCTION_URL` e il secret `CLOUDFLARE_API_TOKEN` con permessi di scrittura Workers per l’account di produzione. Il connettore Cloudflare può distribuire a mano lo stesso entry point. Puoi assegnare `CI_RUNNER` a un runner già disponibile senza costi aggiuntivi per gli eventi push e il deploy su main. Le verifiche delle pull request usano il runner ospitato. Registra la revisione e le migrazioni in ogni rilascio.
 
 Per il rollback seleziona la versione Worker precedente dalle distribuzioni Cloudflare e verifica `/health`, autenticazione e campagna pubblica. Mantieni le migrazioni additive per consentire il rollback del Worker. Se devi modificare dati o schema, prova prima il ripristino in PostgreSQL isolato.
 
-`tests/database.sql` verifica isolamento, escalation, consensi, transizioni, quote e feed di replica usando una transazione con rollback. `tests/e2e.mjs` supporta anche `E2E_URL`, `E2E_EMAIL`, `E2E_PASSWORD` e `E2E_WORKSPACE` prefissato `qa-`. Il collaudo live crea dati e pubblica brevemente una campagna sintetica. Usa un account dedicato e rimuovi i dati del workspace al termine.
+`tests/database.sql` verifica isolamento, escalation, consensi, transizioni, quote e feed di replica usando una transazione con rollback. `tests/live.mjs` verifica il flusso HTTPS. Imposta anche `E2E_VERIFY_CLOUDFLARE_AI=1` per provare una generazione reale con Workers AI. `tests/live.mjs` e `tests/e2e.mjs` supportano `E2E_URL`, `E2E_EMAIL`, `E2E_PASSWORD` e `E2E_WORKSPACE` prefissato `qa-`. Il collaudo live crea dati e pubblica brevemente una campagna sintetica. Usa un account dedicato e rimuovi i dati del workspace al termine.
 
 ## Backup
 

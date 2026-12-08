@@ -2,13 +2,15 @@
 
 | Area | Stato |
 | --- | --- |
-| Dashboard, PWA, autenticazione, aziende e ruoli | Implementazione presente sul ramo principale. Test Worker e Chromium con dati sintetici. |
+| Dashboard, PWA, autenticazione, aziende e ruoli | Distribuiti. Test Chromium locale (375 e 1280 px) e test HTTPS autenticato in produzione con dati sintetici. |
 | Cataloghi, listini, CRM, contenuti, prompt e advertising | CRUD con policy per azienda. Listini CSV, JSON e stampa PDF. Advertising come piano operativo. |
 | Campagne, pagine pubbliche e automazioni | Approvazione, conferma, archiviazione e finestra di visibilità. Condivisione assistita su Bluesky e LinkedIn. |
-| AI e MCP | Gateway autenticato con quote, fallback manuale e MCP in sola lettura. Provider esterni configurabili con chiavi dedicate. |
+| AI e MCP | Gateway autenticato con quote, fallback manuale e MCP in sola lettura. Workers AI, modello manuale e MCP verificati in produzione. Provider esterni configurabili con chiavi dedicate. |
 | Cloudflare e Supabase | Worker dedicato e migrazioni applicate a Studio55 Platform. Usa `/health` come riferimento per la revisione effettiva. |
 | Appwrite | Feed e consegna cifrata implementati. Accesso al progetto, Cron, prova di replica reale e failover da completare. |
-| Sicurezza, CI/CD e backup | RLS e test transazionali, CI Chromium, workflow deploy e script backup presenti. Da verificare configurazione dei secret GitHub, backup reale e restore isolato. |
+| Sicurezza, CI/CD e backup | RLS e test transazionali verificati su Supabase. GitHub ha bloccato il runner ospitato prima degli step per un problema di pagamento o limite di spesa. Restano configurazione dei secret GitHub, backup reale e restore isolato. |
 | Avvio commerciale | Account del titolare e workspace Spiaggia 55 da attivare. Import della PWA originale da verificare separatamente. |
 
-La pubblicazione del Worker rende disponibile l’infrastruttura online. La messa in servizio completa richiede account reali, collaudo live, verifica di spesa e ripristini riusciti. Aggiorna questa pagina insieme ad AGENTS.md dopo ogni rilascio.
+Il rilascio del 2026-12-08 ha pubblicato `fab3075f936118ea01af59e4944901a12c362d54`. Il collaudo HTTPS ha verificato login, ruolo aziendale, opt-out CRM, MCP, Workers AI, approvazione, pubblicazione e archiviazione. L’account e il workspace sintetici sono stati rimossi. Il browser locale ha verificato anche l’installabilità e i layout a 375 e 1280 px. Chromium non ha accettato il certificato del proxy nell’esecuzione browser remota. Il test HTTPS di produzione ha usato il trust store dell’ambiente.
+
+Il [tentativo di CI ospitata](https://github.com/quadrellif90-collab/marketing-ai-platform/actions/runs/48098196948) non ha ricevuto un runner. La piattaforma è stata distribuita tramite il connettore Cloudflare con le verifiche eseguite nell’ambiente Cloud. La messa in servizio completa richiede account reali, collaudo live, verifica di spesa e ripristini riusciti. Aggiorna questa pagina insieme ad AGENTS.md dopo ogni rilascio.

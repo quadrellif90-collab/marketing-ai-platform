@@ -18,3 +18,6 @@ La nuova applicazione ha un Worker dedicato su `marketing-ai-platform.quadrellif
 La registrazione dei ruoli è gestita dal titolare per utenti Supabase esistenti. Per pubblicare, passa da bozza ad approvata e conferma la pubblicazione. Le date controllano la visibilità pubblica anche quando il Worker non esegue Cron. Il flusso social apre la revisione sul canale. L’AI opera sul brief fornito dall’utente tramite limite atomico globale, aziendale e personale. Mantieni i provider opzionali disattivati finché l’account specifico offre un limite gratuito verificabile.
 
 Il mirror Appwrite e i backup restano soggetti al collaudo con risorse e accessi reali. Il feed del mirror è ristretto a `service_role`; verifica integrità, ritardo e ripristino prima di abilitare la replica o usare Appwrite durante un incidente. Usa soltanto dati sintetici per i collaudi e rimuovili al termine.
+
+
+Il collaudo live del 2026-12-08 è registrato nella roadmap. La CI GitHub ospitata è bloccata prima dell’avvio del job da una condizione di fatturazione o limite di spesa. Usa il runner esistente con `CI_RUNNER` se disponibile senza costi aggiuntivi, oppure ripeti le verifiche nell’ambiente Cloud e distribuisci tramite il connettore. La messa in servizio integrale resta aperta fino ad accessi Appwrite, test del ripristino e attivazione del titolare.
