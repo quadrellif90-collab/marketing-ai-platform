@@ -14,6 +14,7 @@ textarea{min-height:6rem}button{background:var(--accent);color:white;border-colo
 button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid #006a97;outline-offset:3px}
 nav{display:flex;flex-wrap:wrap;margin:.75rem 0}nav button[aria-current]{background:#122c42}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:var(--muted)}
+@media print{body{background:white}main{padding:0}header,nav,button,form,#message{display:none!important}article{break-inside:avoid;border:0;padding:0}}
 a{color:var(--accent);text-underline-offset:.2em}#message{font-weight:600}p{overflow-wrap:anywhere}.campaign-copy{white-space:pre-wrap}
 `;
 
