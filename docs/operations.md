@@ -54,3 +54,12 @@ L’outbox Supabase accoda automaticamente gli eventi delle tabelle marketing co
 Usa una collezione Appwrite privata con campi `version` intero, `sequence` stringa di 19 caratteri, `nonce` stringa di 24 caratteri e `ciphertext` stringa abbastanza capiente per le righe cifrate. Conserva la chiave AES e le credenziali fuori dal repository. Configura `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_DATABASE_ID`, `APPWRITE_COLLECTION_ID`, `APPWRITE_API_KEY`, `REPLICATION_AES_KEY` (Base64 di 32 byte) e `SUPABASE_REPLICATION_KEY` (server-side). Configura un Cron Cloudflare solo dopo aver verificato permessi, capacità e destinazione Appwrite. Controlla il ritardo tramite `replication_queue_status` con ruolo di servizio. Definisci la conservazione dei documenti cifrati per aggiornamenti e cancellazioni.
 
 Il failover richiede un ripristino controllato con un solo primario in scrittura, verifica del ritardo, assegnazione degli utenti sul primario nuovo, prova di restore e piano di rientro. Il mirroring riguarda il dataset applicativo. Le sessioni Auth e i file Storage richiedono procedure dedicate.
+
+
+## Importazione Studio Marketing 2027
+
+Il workspace Spiaggia 55 Bellaria usa la base originale dal commit Sites `e74ab85bfdce0e3953770e3b9649957591c623ae`. Per ripetere l’importazione, estrai il kit `Campagne_Spiaggia55_2027.zip` in un ambiente privato e aggiungi `docs/AGENT_HANDOFF.md` del sorgente alla radice dell’estrazione. Esegui `node scripts/import-studio55.mjs <cartella-kit>` e applica il SQL risultante solo al progetto autorizzato. Gli ID sono deterministici per workspace. Una ripetizione preserva le righe già presenti e le modifiche apportate nella nuova app.
+
+La base contiene 30 bozze con date editoriali e note, 32 attività, 372 prezzi complessivi, 12 tariffe giornaliere estese, 4 contenuti e 1 prompt. Le date editoriali sono distinte dalle finestre di pubblicazione. Le tariffe provengono dal PDF delle tariffe massime. Il PDF, il calendario e le grafiche restano raggiungibili dai collegamenti in Contenuti.
+
+La PWA originale salva le modifiche del proprietario in IndexedDB. Per migrare anche quelle modifiche, usa il backup JSON esportato dalla sezione Archivio sul dispositivo originale e confronta i record con l’importazione già eseguita prima di aggiornare Supabase.

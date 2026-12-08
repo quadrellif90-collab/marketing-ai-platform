@@ -4,20 +4,20 @@ export function browser() {
   const message = document.querySelector('#message');
   const authOnly = ['contacts', 'consent_events'];
   const sections = {
-    campaigns: ['Campagne', ['title','body','channel','starts_at','ends_at']],
+    campaigns: ['Campagne', ['title','body','channel','editorial_date','starts_at','ends_at']],
     catalog_items: ['Catalogo e listini', ['name','description','price_cents','currency']],
     content_assets: ['Contenuti', ['title','body','channel']],
     ad_plans: ['Advertising', ['title','body','channel']],
     prompts: ['Prompt', ['title','body']],
     contacts: ['CRM', ['name','email','phone']],
     consent_events: ['Consensi', ['contact_id','channel','decision','evidence']],
-    roadmap_tasks: ['Roadmap', ['title','due_at','completed']]
+    roadmap_tasks: ['Roadmap', ['title','description','due_at','completed']]
   };
   const labels = {
     provider:'Modello', brief:'Brief', name:'Nome', title:'Titolo', slug:'Indirizzo pubblico', sector:'Settore', description:'Descrizione',
     price_cents:'Prezzo in centesimi', currency:'Valuta', body:'Testo', channel:'Canale', email:'Email',
     password:'Password', activation_link:'Link ricevuto per email', phone:'Telefono', contact_id:'Contatto', decision:'Consenso', evidence:'Evidenza',
-    completed:'Completato', due_at:'Scadenza', starts_at:'Inizio', ends_at:'Fine', user_id:'ID utente',
+    completed:'Completato', editorial_date:'Data editoriale', due_at:'Scadenza', starts_at:'Inizio', ends_at:'Fine', user_id:'ID utente',
     role:'Ruolo', draft:'Bozza', approved:'Approvata', published:'Pubblicata', archived:'Archiviata',
     granted:'Concesso', withdrawn:'Revocato', owner:'Titolare', admin:'Amministratore', editor:'Editor',
     viewer:'Lettore', true:'Sì', false:'No'
@@ -101,6 +101,7 @@ export function browser() {
         input.step = '1';
       }
       if (dates.includes(key)) input.type = 'datetime-local';
+      if (key === 'editorial_date') input.type = 'date';
     }
     input.name = key;
     input.id = 'field-' + ++fieldId;
@@ -140,6 +141,7 @@ export function browser() {
           }
           if ('price_cents' in values) values.price_cents = values.price_cents === '' ? null : Number(values.price_cents);
           if ('completed' in values) values.completed = values.completed === 'true';
+          if ('editorial_date' in values) values.editorial_date ||= null;
           for (const key of dates) if (key in values) values[key] = values[key] ? new Date(values[key]).toISOString() : null;
           await submit(values);
         } finally { save.disabled = false; }
@@ -270,8 +272,8 @@ export function browser() {
     const consent = section === 'consent_events';
     const campaigns = section === 'campaigns';
     const catalog = section === 'catalog_items';
-    const order = consent ? 'recorded_at' : 'created_at';
-    const rows = await rest(section + '?' + tenant + '&order=' + order + '.desc,id.asc');
+    const order = campaigns ? 'editorial_date.asc.nullslast,created_at.desc' : consent ? 'recorded_at.desc' : 'created_at.desc';
+    const rows = await rest(section + '?' + tenant + '&order=' + order + ',id.asc');
     const contacts = consent ? await rest('contacts?select=id,name&' + tenant + '&order=name.asc,id.asc') : [];
     const contactNames = new Map(contacts.map(contact => [contact.id,contact.name]));
     const options = {
@@ -279,16 +281,47 @@ export function browser() {
       contact_id:[['','Seleziona contatto'],...contactNames]
     };
     if (consent) options.channel = choices(['email','whatsapp','sms']);
-    if (catalog) addExports(view, rows);
+    let catalogSearch;
+    const catalogCards = [];
+    if (catalog) {
+      addExports(view, rows);
+      const label = element('label','Cerca nel listino',view);
+      catalogSearch = element('input',undefined,label);
+      catalogSearch.type = 'search';
+      catalogSearch.placeholder = 'Es. C2 bassa 7 giorni';
+    }
     if (!rows.length) element('p','Nessun elemento in questa sezione.',view);
     for (const row of rows) {
       const card = element('article',undefined,view);
       element('h4',row.title || row.name || contactNames.get(row.contact_id) || row.id,card);
       if (campaigns) element('p',labels[row.status],card);
+      const resource = section === 'content_assets';
+      let textContainer = card;
+      if (resource && row.body.length > 1000) {
+        textContainer = element('details',undefined,card);
+        element('summary','Leggi il documento',textContainer);
+      }
       element('pre',fields.map(key => {
         const value = key === 'contact_id' ? contactNames.get(row[key]) : row[key];
         return labels[key] + ' · ' + (labels[value] ?? value ?? '—');
-      }).join('\n'),card);
+      }).join('\n'),textContainer);
+      if (catalog) catalogCards.push([card,(row.name + ' ' + row.description).toLowerCase()]);
+      if (campaigns && row.legacy_data?.notes) {
+        const notes = element('details',undefined,card);
+        element('summary','Note originali e verifiche',notes);
+        const warnings = Array.isArray(row.legacy_data.reviewNotes) ? row.legacy_data.reviewNotes : [];
+        element('pre',[row.legacy_data.notes,...warnings].join('\n'),notes);
+      }
+      if (resource) {
+        for (const line of row.body.split('\n')) {
+          const url = URL.canParse(line.trim()) ? new URL(line.trim()) : null;
+          if (!url || url.protocol !== 'https:' || url.username || url.password) continue;
+          const link = element('a',url.pathname.split('/').at(-1) || 'Apri lo Studio originale',element('p',undefined,card));
+          link.href = url.href;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+        }
+      }
       const path = section + '?' + tenant + '&' + filter('id',row.id);
       if (write && !consent && (!campaigns || row.status === 'draft')) button('Modifica', () => {
         form(card,fields,row,async values => {
@@ -306,6 +339,10 @@ export function browser() {
         if (row.status === 'published') socialLinks(card,row,workspace.slug);
       }
     }
+    if (catalogSearch) catalogSearch.addEventListener('input',() => {
+      const terms = catalogSearch.value.toLowerCase().trim().split(/\s+/);
+      for (const [card,text] of catalogCards) card.hidden = !terms.every(term=>text.includes(term));
+    });
     if (write && (!consent || contacts.length)) {
       element('h3','Nuovo elemento',view);
       form(view,fields,{currency:'EUR',completed:false,channel:consent ? 'email' : '',decision:'granted'},async values => {

@@ -110,6 +110,17 @@ try {
   await page.getByRole('button',{name:'Crea azienda'}).click();
   await page.getByRole('article').filter({hasText:'QA Studio'}).getByRole('button',{name:'Apri'}).click();
 
+  if (!live) {
+    records.set('catalog_items',[
+      {id:crypto.randomUUID(),name:'Bassa stagione · C2 · 7 giorni',description:'Tariffa massima',price_cents:14000,currency:'EUR'},
+      {id:crypto.randomUUID(),name:'Alta stagione · A1 · 7 giorni',description:'Tariffa massima',price_cents:15500,currency:'EUR'}
+    ]);
+    await page.getByRole('button',{name:'Catalogo e listini',exact:true}).click();
+    await page.getByLabel('Cerca nel listino').fill('bassa C2');
+    await page.getByRole('heading',{name:'Bassa stagione · C2 · 7 giorni',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Alta stagione · A1 · 7 giorni',exact:true}).waitFor({state:'hidden'});
+  }
+
   await page.getByRole('button',{name:'Contenuti',exact:true}).click();
   await page.getByRole('heading',{name:'Contenuti',exact:true}).waitFor();
   await page.getByLabel('Titolo',{exact:true}).fill('Contenuto sintetico');
@@ -137,6 +148,7 @@ try {
   await page.getByText('Obiettivo e pubblico:',{exact:false}).waitFor();
 
   await page.getByLabel('Titolo',{exact:true}).fill('Verifica tecnica QA');
+  await page.getByLabel('Data editoriale',{exact:true}).fill('2027-01-15');
   await page.getByLabel('Testo',{exact:true}).fill('Campagna sintetica per la verifica del rilascio.');
   await page.getByRole('button',{name:'Salva',exact:true}).click();
   await page.getByRole('button',{name:'Approva',exact:true}).click();

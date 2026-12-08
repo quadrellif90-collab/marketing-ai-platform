@@ -27,3 +27,5 @@ Il ripristino da dump cifrato è riproducibile con `tests/backup-restore.sh`. Il
 Per creare il workspace iniziale usa `public.provision_spiaggia55_workspace(uuid)` con un ID Auth confermato dal titolare. Il test `tests/onboarding.sql` usa il vero slug nel database isolato e annulla la transazione. Non eseguirlo sulla produzione dopo l’attivazione del workspace.
 
 Il flusso **Attiva da email** consente di riscattare un link Auth del progetto direttamente dalla dashboard. La migrazione `claim_verified_spiaggia55_invitation` assegna il workspace iniziale esclusivamente all’account confermato designato in `private.spiaggia55_claim`.
+
+Il workspace Spiaggia 55 è attivo. L’importazione idempotente della base del 2027 è documentata in docs/operations.md. L’archivio della PWA originale è locale al dispositivo. Usa un backup JSON recente e riconcilia eventuali modifiche prima di aggiornare record già migrati.
