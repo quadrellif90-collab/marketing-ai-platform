@@ -7,8 +7,8 @@
 | Campagne, pagine pubbliche e automazioni | Approvazione, conferma, archiviazione e finestra di visibilità. Condivisione assistita su Bluesky e LinkedIn. |
 | AI e MCP | Gateway autenticato con quote, fallback manuale e MCP in sola lettura. Workers AI, modello manuale e MCP verificati in produzione. Provider esterni configurabili con chiavi dedicate. |
 | Cloudflare e Supabase | Worker dedicato e migrazioni applicate a Studio55 Platform. Usa `/health` come riferimento per la revisione effettiva. |
-| Appwrite | Feed e consegna cifrata implementati. Accesso al progetto, Cron, prova di replica reale e failover da completare. |
-| Sicurezza, CI/CD e backup | RLS e test transazionali verificati su Supabase. GitHub ha bloccato il runner ospitato prima degli step per un problema di pagamento o limite di spesa. Restano configurazione dei secret GitHub, backup reale e restore isolato. |
+| Appwrite | Feed, consegna cifrata e ricostruzione verificati con un giornale sintetico. Accesso al progetto, Cron, prova di replica reale e failover da completare. |
+| Sicurezza, CI/CD e backup | RLS e test transazionali verificati su Supabase. GitHub ha bloccato il runner ospitato prima degli step per un problema di pagamento o limite di spesa. Ripristino cifrato verificato in un PostgreSQL 17 isolato con dati sintetici. Restano configurazione del runner e dei secret GitHub, backup di produzione e prova del relativo ripristino. |
 | Avvio commerciale | Account del titolare e workspace Spiaggia 55 da attivare. Import della PWA originale da verificare separatamente. |
 
 Il rilascio del 2026-12-08 ha pubblicato `fab3075f936118ea01af59e4944901a12c362d54`. Il collaudo HTTPS ha verificato login, ruolo aziendale, opt-out CRM, MCP, Workers AI, approvazione, pubblicazione e archiviazione. L’account e il workspace sintetici sono stati rimossi. Il browser locale ha verificato anche l’installabilità e i layout a 375 e 1280 px. Chromium non ha accettato il certificato del proxy nell’esecuzione browser remota. Il test HTTPS di produzione ha usato il trust store dell’ambiente.

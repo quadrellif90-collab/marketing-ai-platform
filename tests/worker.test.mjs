@@ -117,7 +117,7 @@ test('replication encrypts snapshots and acknowledges verified retries with deci
       assert.deepEqual(payload.permissions,[]);
       assert.doesNotMatch(init.body,/test-contact|contacts/);
       if (saved) return Response.json({}, {status:409});
-      saved = payload.data;
+      saved = {...payload.data,$id:payload.documentId};
       return Response.json({}, {status:201});
     }
     return Response.json(saved);
@@ -126,4 +126,64 @@ test('replication encrypts snapshots and acknowledges verified retries with deci
   assert.equal(await replicate(variables),1);
   assert.equal(acknowledgements,2);
   assert.equal(await replicate(env),0);
+});
+
+test('mirror replay reconstructs surviving rows from authenticated out-of-order events', async t => {
+  const {replicate} = await import('../src/replication.mjs');
+  const {replayMirror} = await import('../scripts/replay-mirror.mjs');
+  const secret = Buffer.alloc(32,42).toString('base64');
+  const contactId = '10000000-0000-4000-8000-000000000002';
+  const base = {workspace_id:workspace};
+  const events = [
+    {...base,sequence:'9007199254740991',entity:'workspaces',entity_key:{id:workspace},operation:'INSERT',
+      payload:{id:workspace,name:'Studio'}},
+    {...base,sequence:'9007199254740992',entity:'contacts',entity_key:{id:contactId},operation:'INSERT',
+      payload:{id:contactId,workspace_id:workspace,name:'Contact'}},
+    {...base,sequence:'9007199254740993',entity:'contacts',entity_key:{id:contactId},operation:'DELETE',payload:null}
+  ];
+  const variables = {
+    ...env,SUPABASE_REPLICATION_KEY:'test-replica-key',APPWRITE_ENDPOINT:'https://appwrite.example/v1',
+    APPWRITE_PROJECT_ID:'test',APPWRITE_DATABASE_ID:'test',APPWRITE_COLLECTION_ID:'events',
+    APPWRITE_API_KEY:'test-key',REPLICATION_AES_KEY:secret
+  };
+  const documents = [];
+  t.mock.method(globalThis,'fetch',async (url, init) => {
+    if (url.endsWith('pending_replication_events')) return Response.json(events);
+    if (url.endsWith('acknowledge_replication_event')) return new Response(null,{status:204});
+    const {documentId,data} = JSON.parse(init.body);
+    documents.push({...data,$id:documentId});
+    return Response.json({}, {status:201});
+  });
+  assert.equal(await replicate(variables),3);
+  const restored = await replayMirror(documents.toReversed(),secret);
+  assert.equal(restored.lastSequence,events[2].sequence);
+  assert.deepEqual(restored.tables.workspaces,[events[0].payload]);
+  assert.deepEqual(restored.tables.contacts,[]);
+  await assert.rejects(replayMirror(documents.slice(1,2),secret),/missing a workspace/);
+  await assert.rejects(replayMirror([documents[0],documents[0]],secret),/Duplicate sequence/);
+  await assert.rejects(replayMirror([{...documents[0],$id:documents[1].$id}],secret),/ID does not match/);
+  await assert.rejects(replayMirror(documents,Buffer.alloc(32).toString('base64')));
+});
+
+test('Appwrite export follows cursor pagination and rejects a changing journal', async t => {
+  const {readAppwrite} = await import('../scripts/replay-mirror.mjs');
+  const variables = {
+    APPWRITE_ENDPOINT:'https://appwrite.example/v1',APPWRITE_PROJECT_ID:'test',
+    APPWRITE_DATABASE_ID:'database',APPWRITE_COLLECTION_ID:'events',APPWRITE_API_KEY:'test-key'
+  };
+  let journalChanges = false;
+  t.mock.method(globalThis,'fetch',async (url, init) => {
+    assert.equal(url.pathname,'/v1/databases/database/collections/events/documents');
+    assert.equal(init.redirect,'error');
+    const queries = url.searchParams.getAll('queries[]').map(value=>JSON.parse(value));
+    assert.deepEqual(queries[0],{method:'orderAsc',attribute:'$id'});
+    if (queries.length === 2) {
+      return Response.json({total:101,documents:Array.from({length:100},(_,i)=>({$id:'seq-' + String(i+100)}))});
+    }
+    assert.deepEqual(queries[2],{method:'cursorAfter',values:['seq-199']});
+    return Response.json({total:journalChanges ? 102 : 101,documents:[{$id:'seq-200'}]});
+  });
+  assert.equal((await Array.fromAsync(readAppwrite(variables))).at(-1).$id,'seq-200');
+  journalChanges = true;
+  await assert.rejects(Array.fromAsync(readAppwrite(variables)),/changed during export/);
 });

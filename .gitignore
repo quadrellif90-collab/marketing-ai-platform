@@ -7,3 +7,6 @@ playwright-report/
 test-results/
 *.dump
 *.age
+snapshot*.json
+encrypted-events*.jsonl
+.mirror-*/

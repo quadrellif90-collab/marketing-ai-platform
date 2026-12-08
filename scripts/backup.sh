@@ -10,7 +10,7 @@ fi
 umask 077
 partial="$(mktemp "${1}.XXXXXX")"
 trap 'rm -f -- "$partial"' EXIT
-PGSSLMODE=require pg_dump --dbname="$SUPABASE_DB_URL" --format=custom --no-owner --no-acl \
+PGSSLMODE="${PGSSLMODE:-verify-full}" pg_dump --dbname="$SUPABASE_DB_URL" --format=custom --no-owner --no-acl \
   --schema=public --schema=private --schema=auth --schema=storage \
   | age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" > "$partial"
 test -s "$partial"

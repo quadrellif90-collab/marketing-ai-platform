@@ -14,10 +14,26 @@ async function encrypt(event, key, documentId) {
   return {version:1,sequence:event.sequence,nonce:encode(nonce),ciphertext:encode(encrypted)};
 }
 
-async function decrypt(document, key, documentId) {
-  if (document.version !== 1) throw Error('Unsupported replication document version');
-  const options = {name:'AES-GCM',iv:decode(document.nonce),additionalData:text.encode(documentId)};
-  return JSON.parse(utf8.decode(await crypto.subtle.decrypt(options,key,decode(document.ciphertext))));
+export function replicationKey(secret) {
+  const raw = decode(secret);
+  if (raw.byteLength !== 32) throw Error('Replication requires a 256-bit AES key');
+  return crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+}
+
+export function validSequence(sequence) {
+  return typeof sequence === 'string' && /^[1-9][0-9]{0,18}$/.test(sequence) && BigInt(sequence) <= 9223372036854775807n;
+}
+
+export async function decryptReplicationDocument(document, key) {
+  if (document.version !== 1 || !validSequence(document.sequence)) throw Error('Invalid replication document');
+  const documentId = 'seq-' + document.sequence;
+  if (document.$id !== documentId) throw Error('Replication document ID does not match sequence');
+  const nonce = decode(document.nonce);
+  if (nonce.byteLength !== 12) throw Error('Invalid replication nonce');
+  const options = {name:'AES-GCM',iv:nonce,additionalData:text.encode(documentId)};
+  const event = JSON.parse(utf8.decode(await crypto.subtle.decrypt(options,key,decode(document.ciphertext))));
+  if (event.sequence !== document.sequence) throw Error('Encrypted replication sequence mismatch');
+  return event;
 }
 
 export async function replicate(env) {
@@ -25,9 +41,7 @@ export async function replicate(env) {
   if (!bindings.every(name => env[name])) throw Error('Replication configuration is incomplete');
   const endpoint = new URL(env.APPWRITE_ENDPOINT);
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) throw Error('Invalid Appwrite endpoint');
-  const raw = decode(env.REPLICATION_AES_KEY);
-  if (raw.byteLength !== 32) throw Error('Replication requires a 256-bit AES key');
-  const cryptoKey = await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+  const cryptoKey = await replicationKey(env.REPLICATION_AES_KEY);
   const db = env.SUPABASE_URL + '/rest/v1/rpc/';
   const dbKey = env.SUPABASE_REPLICATION_KEY;
   const dbHeaders = {apikey:dbKey,'content-type':'application/json'};
@@ -44,7 +58,7 @@ export async function replicate(env) {
     + '/collections/' + encodeURIComponent(env.APPWRITE_COLLECTION_ID) + '/documents';
   const headers = {'X-Appwrite-Project':env.APPWRITE_PROJECT_ID,'X-Appwrite-Key':env.APPWRITE_API_KEY,'content-type':'application/json'};
   for (const event of events) {
-    if (!/^[1-9][0-9]{0,18}$/.test(event.sequence) || (event.operation !== 'DELETE' && !event.payload)) {
+    if (!validSequence(event.sequence) || (event.operation !== 'DELETE' && !event.payload)) {
       throw Error('Replication event lacks a valid snapshot');
     }
     const documentId = 'seq-' + event.sequence;
@@ -56,7 +70,7 @@ export async function replicate(env) {
     if (response.status === 409) {
       const current = await fetch(appwrite + '/' + documentId,{headers,redirect:'error',signal:AbortSignal.timeout(8000)});
       if (!current.ok) throw Error('Replication duplicate could not be verified');
-      const existing = await decrypt(await current.json(),cryptoKey,documentId);
+      const existing = await decryptReplicationDocument(await current.json(),cryptoKey);
       if (JSON.stringify(existing) !== JSON.stringify(event)) throw Error('Replication document conflict');
     } else if (!response.ok) {
       throw Error('Appwrite rejected replication event');
