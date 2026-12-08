@@ -16,7 +16,7 @@ export function browser() {
   const labels = {
     provider:'Modello', brief:'Brief', name:'Nome', title:'Titolo', slug:'Indirizzo pubblico', sector:'Settore', description:'Descrizione',
     price_cents:'Prezzo in centesimi', currency:'Valuta', body:'Testo', channel:'Canale', email:'Email',
-    password:'Password', phone:'Telefono', contact_id:'Contatto', decision:'Consenso', evidence:'Evidenza',
+    password:'Password', activation_link:'Link ricevuto per email', phone:'Telefono', contact_id:'Contatto', decision:'Consenso', evidence:'Evidenza',
     completed:'Completato', due_at:'Scadenza', starts_at:'Inizio', ends_at:'Fine', user_id:'ID utente',
     role:'Ruolo', draft:'Bozza', approved:'Approvata', published:'Pubblicata', archived:'Archiviata',
     granted:'Concesso', withdrawn:'Revocato', owner:'Titolare', admin:'Amministratore', editor:'Editor',
@@ -106,7 +106,12 @@ export function browser() {
     input.id = 'field-' + ++fieldId;
     label.htmlFor = input.id;
     input.value = String(value ?? '');
-    input.required = ['name','title','password','slug','user_id','evidence','contact_id','currency','brief'].includes(key);
+    input.required = ['name','title','password','slug','user_id','evidence','contact_id','currency','brief','activation_link'].includes(key);
+    if (key === 'activation_link') {
+      input.type = 'url';
+      input.autocomplete = 'off';
+      input.spellcheck = false;
+    }
     if (key === 'brief') input.maxLength = 2000;
     if (key === 'slug') input.pattern = '[a-z0-9][a-z0-9\\-]{2,62}';
     return input;
@@ -151,9 +156,11 @@ export function browser() {
     element('h2','Accesso amministrazione',root);
     const login = form(root, ['email','password'], {}, async credentials => {
       token = (await api('/auth/v1/token?grant_type=password','POST',credentials)).access_token;
+      await rest('rpc/claim_spiaggia55_workspace','POST',{});
       await workspaces();
     }, 'Accedi');
     login.elements.email.required = true;
+    button('Attiva da email',showEmailActivation,root);
   }
 
   async function workspaces() {
@@ -396,6 +403,34 @@ export function browser() {
     },view);
   }
 
+  function showEmailActivation() {
+    showLogin();
+    root.replaceChildren();
+    element('h2','Usa il link ricevuto per email',root);
+    element('p','Copia il collegamento dal messaggio Supabase e incollalo qui.',root);
+    form(root,['activation_link'],{},async values => {
+      let link;
+      try { link = new URL(values.activation_link); } catch { throw Error('Incolla il link completo ricevuto per email.'); }
+      const type = link.searchParams.get('type');
+      const hash = link.searchParams.get('token') || link.searchParams.get('token_hash');
+      if (link.origin !== new URL(config.url).origin || link.pathname !== '/auth/v1/verify' ||
+          link.username || link.password || !['invite','magiclink','signup','recovery'].includes(type) ||
+          !/^[a-f0-9]{64}$/i.test(hash ?? '')) {
+        throw Error('Usa il link originale di Supabase per questa piattaforma.');
+      }
+      const session = await api('/auth/v1/verify','POST',{token_hash:hash,type});
+      if (!session?.access_token) throw Error('Il link di attivazione non è più valido.');
+      root.replaceChildren();
+      try {
+        await activateAccount(session.access_token);
+      } catch {
+        showLogin();
+        throw Error('Il link di attivazione non è più valido.');
+      }
+    },'Verifica link');
+    button('Torna all’accesso',showLogin,root);
+  }
+
   async function activateAccount(accessToken) {
     token = accessToken;
     const user = await api('/auth/v1/user');
@@ -410,6 +445,7 @@ export function browser() {
         throw Error('L’indirizzo deve corrispondere a quello dell’invito.');
       }
       await api('/auth/v1/user','PUT',{password:credentials.password});
+      await rest('rpc/claim_spiaggia55_workspace','POST',{});
       await workspaces();
     },'Imposta password');
     activation.elements.email.required = true;

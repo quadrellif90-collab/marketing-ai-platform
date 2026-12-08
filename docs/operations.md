@@ -20,6 +20,9 @@ Il catalogo esporta le voci visualizzate in CSV e JSON e tramite stampa del brow
 
 Per gli inviti Auth, configura `https://marketing-ai-platform.quadrellif90.workers.dev/` tra le destinazioni autorizzate in Supabase e selezionala come redirect dell’invito. All’apertura del link la dashboard chiede all’utente di confermare l’indirizzo e scegliere una password. Il token del link viene rimosso dalla barra degli indirizzi e tenuto in memoria per completare l’attivazione. Verifica che il redirect di Supabase punti alla dashboard prima di inviare l’invito.
 
+
+Se il redirect è indisponibile, l’utente può scegliere **Attiva da email** e incollare il link originale di verifica nella dashboard. La pagina accetta solo link del progetto configurato e verifica il codice direttamente con Supabase. Per l’attivazione iniziale di Spiaggia 55 l’operatore può assegnare l’ID Auth designato in `private.spiaggia55_claim`. Solo l’account corrispondente, dopo verifica email, può riscattare la riga. L’attivazione crea il workspace, quindi consuma l’assegnazione nella stessa transazione.
+
 ## AI e MCP
 
 `GET /api/ai` elenca i provider configurati per una sessione valida. Il client invia via `POST` `workspace_id`, `provider` e `prompt` (massimo 2.000 caratteri). Il gateway applica per giorno UTC 40 chiamate globali, 12 per azienda e 5 per utente per azienda. Limita la generazione a 512 token e offre un modello manuale quando la quota termina o il provider fallisce.

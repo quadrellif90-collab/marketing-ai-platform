@@ -36,4 +36,27 @@ begin
   end if;
 end
 $$;
+insert into private.spiaggia55_claim (account_id)
+values ('20000000-0000-4000-8000-000000000011');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000012',true);
+do $$
+begin
+  if public.claim_spiaggia55_workspace() is not null then
+    raise exception 'Another verified account could redeem the invitation';
+  end if;
+end
+$$;
+select set_config('request.jwt.claim.sub','20000000-0000-4000-8000-000000000011',true);
+do $$
+begin
+  if public.claim_spiaggia55_workspace() is null then
+    raise exception 'Designated verified owner could not redeem the invitation';
+  end if;
+  if public.claim_spiaggia55_workspace() is not null then
+    raise exception 'Invitation was not consumed';
+  end if;
+end
+$$;
+reset role;
 rollback;

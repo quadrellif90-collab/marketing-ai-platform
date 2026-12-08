@@ -29,6 +29,9 @@ const local = live ? null : createServer(async (req,res) => {
     if (path === '/auth/v1/token') {
       assert.deepEqual(JSON.parse(raw),{email,password});
       response = Response.json({access_token:'test-session'});
+    } else if (path === '/auth/v1/verify') {
+      assert.deepEqual(JSON.parse(raw),{token_hash:'a'.repeat(64),type:'magiclink'});
+      response = Response.json({access_token:'invite-test-token'});
     } else if (path === '/auth/v1/user') {
       if (req.headers.authorization === 'Bearer invite-test-token') {
         if (method === 'PUT') assert.deepEqual(JSON.parse(raw),{password:'test activation only'});
@@ -38,6 +41,9 @@ const local = live ? null : createServer(async (req,res) => {
       }
     } else if (path === '/auth/v1/logout') {
       response = new Response(null,{status:204});
+    } else if (path === '/rest/v1/rpc/claim_spiaggia55_workspace') {
+      assert(['Bearer test-session','Bearer invite-test-token'].includes(req.headers.authorization));
+      response = Response.json(null);
     } else if (path === '/rest/v1/rpc/workspace_access') {
       assert.equal(req.headers.authorization,'Bearer test-session');
       response = Response.json('owner');
@@ -164,6 +170,17 @@ try {
     await invitation.getByLabel('Email',{exact:true}).fill(email);
     await invitation.getByRole('button',{name:'Imposta password'}).click();
     await invitation.getByRole('heading',{name:'Le tue aziende'}).waitFor();
+    const pasted = await browser.newPage();
+    await pasted.goto(url);
+    await pasted.getByRole('button',{name:'Attiva da email'}).click();
+    const input = pasted.getByLabel('Link ricevuto per email',{exact:true});
+    await input.fill('https://different.example/verify?token=' + 'a'.repeat(64) + '&type=magiclink');
+    await pasted.getByRole('button',{name:'Verifica link'}).click();
+    await pasted.getByText('Usa il link originale di Supabase per questa piattaforma.',{exact:true}).waitFor();
+    await input.fill(url + '/auth/v1/verify?token=' + 'a'.repeat(64) + '&type=magiclink');
+    await pasted.getByRole('button',{name:'Verifica link'}).click();
+    await pasted.getByRole('heading',{name:'Attiva il tuo account'}).waitFor();
+
   }
   console.log('Browser E2E: sign-in, workspace, content, CRM opt-out, manual AI, approval, publication, archive, PWA and responsive layout passed.');
 } finally {
