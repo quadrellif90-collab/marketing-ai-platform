@@ -403,6 +403,26 @@ export function browser() {
     },view);
   }
 
+  const emailLinkTypes = ['invite','magiclink','signup','recovery'];
+  const isEmailHash = hash => typeof hash === 'string' && /^[a-f0-9]{56}$/i.test(hash);
+
+  async function redeemEmailToken(hash,type) {
+    let session;
+    try {
+      session = await api('/auth/v1/verify','POST',{token_hash:hash,type});
+      if (!session?.access_token) throw Error('Missing access token');
+    } catch {
+      throw Error('Il link è scaduto o è già stato usato.');
+    }
+    root.replaceChildren();
+    try {
+      await activateAccount(session.access_token);
+    } catch {
+      showLogin();
+      throw Error('Il link di attivazione non è più valido.');
+    }
+  }
+
   function showEmailActivation() {
     showLogin();
     root.replaceChildren();
@@ -414,19 +434,10 @@ export function browser() {
       const type = link.searchParams.get('type');
       const hash = link.searchParams.get('token') || link.searchParams.get('token_hash');
       if (link.origin !== new URL(config.url).origin || link.pathname !== '/auth/v1/verify' ||
-          link.username || link.password || !['invite','magiclink','signup','recovery'].includes(type) ||
-          !/^[a-f0-9]{56}$/i.test(hash ?? '')) {
+          link.username || link.password || !emailLinkTypes.includes(type) || !isEmailHash(hash)) {
         throw Error('Usa il link originale di Supabase per questa piattaforma.');
       }
-      const session = await api('/auth/v1/verify','POST',{token_hash:hash,type});
-      if (!session?.access_token) throw Error('Il link di attivazione non è più valido.');
-      root.replaceChildren();
-      try {
-        await activateAccount(session.access_token);
-      } catch {
-        showLogin();
-        throw Error('Il link di attivazione non è più valido.');
-      }
+      await redeemEmailToken(hash,type);
     },'Verifica link');
     button('Torna all’accesso',showLogin,root);
   }
@@ -457,12 +468,20 @@ export function browser() {
   const callback = new URLSearchParams(location.hash.slice(1));
   const linkType = callback.get('type');
   const accessToken = callback.get('access_token');
-  const authCallback = ['invite','magiclink','recovery','signup'].includes(linkType) || callback.has('error_code');
-  if (authCallback || accessToken) history.replaceState(null,'',location.pathname + location.search);
+  const emailHash = callback.get('token_hash');
+  const authCallback = emailLinkTypes.includes(linkType) || callback.has('error_code');
+  if (authCallback || accessToken || emailHash) history.replaceState(null,'',location.pathname + location.search);
   run(async () => {
     const response = await fetch('/config',{cache:'no-store'});
     if (!response.ok) throw Error('Configurazione non disponibile.');
     config = await response.json();
+    if (emailLinkTypes.includes(linkType) && isEmailHash(emailHash) && !callback.has('error_code')) {
+      root.replaceChildren();
+      element('h2','Imposta la password',root);
+      button('Continua',() => redeemEmailToken(emailHash,linkType),root);
+      button('Torna all’accesso',showLogin,root);
+      return;
+    }
     if (authCallback && accessToken && !callback.has('error_code')) {
       root.replaceChildren();
       try {

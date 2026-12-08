@@ -15,6 +15,7 @@ if (live && (!process.env.E2E_EMAIL || !process.env.E2E_PASSWORD || !process.env
 }
 
 const records = new Map();
+let emailRedemptions = 0;
 const workspaceId = '30000000-0000-4000-8000-000000000001';
 let url = process.env.E2E_URL;
 const local = live ? null : createServer(async (req,res) => {
@@ -31,6 +32,7 @@ const local = live ? null : createServer(async (req,res) => {
       response = Response.json({access_token:'test-session'});
     } else if (path === '/auth/v1/verify') {
       assert.deepEqual(JSON.parse(raw),{token_hash:'a'.repeat(56),type:'recovery'});
+      emailRedemptions++;
       response = Response.json({access_token:'invite-test-token'});
     } else if (path === '/auth/v1/user') {
       if (req.headers.authorization === 'Bearer invite-test-token') {
@@ -180,6 +182,15 @@ try {
     await input.fill(url + '/auth/v1/verify?token=' + 'a'.repeat(56) + '&type=recovery');
     await pasted.getByRole('button',{name:'Verifica link'}).click();
     await pasted.getByRole('heading',{name:'Attiva il tuo account'}).waitFor();
+    const direct = await browser.newPage();
+    await direct.goto(url + '/#type=recovery&token_hash=' + 'a'.repeat(56));
+    await direct.getByRole('heading',{name:'Imposta la password'}).waitFor();
+    assert.equal(new URL(direct.url()).hash,'');
+    assert.equal(emailRedemptions,1);
+    await direct.getByRole('button',{name:'Continua',exact:true}).click();
+    await direct.getByRole('heading',{name:'Attiva il tuo account'}).waitFor();
+    assert.equal(emailRedemptions,2);
+
 
   }
   console.log('Browser E2E: sign-in, workspace, content, CRM opt-out, manual AI, approval, publication, archive, PWA and responsive layout passed.');
