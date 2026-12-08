@@ -17,6 +17,9 @@ Crea o identifica il primo account reale in Supabase Auth con l’identità conf
 
 Il catalogo esporta le voci visualizzate in CSV e JSON e tramite stampa del browser in PDF. I prezzi sono memorizzati in centesimi. L’area advertising gestisce piani. Dopo approvazione e conferma, il database pubblica sul sito solo le campagne comprese nella finestra di visibilità. La condivisione su Bluesky e LinkedIn apre l’interfaccia del canale con conferma.
 
+
+Per gli inviti Auth, configura `https://marketing-ai-platform.quadrellif90.workers.dev/` tra le destinazioni autorizzate in Supabase e selezionala come redirect dell’invito. All’apertura del link la dashboard chiede all’utente di confermare l’indirizzo e scegliere una password. Il token del link viene rimosso dalla barra degli indirizzi e tenuto in memoria per completare l’attivazione. Verifica che il redirect di Supabase punti alla dashboard prima di inviare l’invito.
+
 ## AI e MCP
 
 `GET /api/ai` elenca i provider configurati per una sessione valida. Il client invia via `POST` `workspace_id`, `provider` e `prompt` (massimo 2.000 caratteri). Il gateway applica per giorno UTC 40 chiamate globali, 12 per azienda e 5 per utente per azienda. Limita la generazione a 512 token e offre un modello manuale quando la quota termina o il provider fallisce.

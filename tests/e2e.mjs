@@ -30,7 +30,12 @@ const local = live ? null : createServer(async (req,res) => {
       assert.deepEqual(JSON.parse(raw),{email,password});
       response = Response.json({access_token:'test-session'});
     } else if (path === '/auth/v1/user') {
-      response = Response.json({id:'local-user'});
+      if (req.headers.authorization === 'Bearer invite-test-token') {
+        if (method === 'PUT') assert.deepEqual(JSON.parse(raw),{password:'test activation only'});
+        response = Response.json({id:'local-user',email,email_confirmed_at:'2026-12-08T00:00:00Z'});
+      } else {
+        response = Response.json({id:'local-user'});
+      }
     } else if (path === '/auth/v1/logout') {
       response = new Response(null,{status:204});
     } else if (path === '/rest/v1/rpc/workspace_access') {
@@ -43,7 +48,7 @@ const local = live ? null : createServer(async (req,res) => {
         const campaigns = (records.get('campaigns') ?? []).filter(row => row.status === 'published');
         response = Response.json(campaigns);
       } else {
-        assert.equal(req.headers.authorization,'Bearer test-session');
+        assert.equal(['Bearer test-session','Bearer invite-test-token'].includes(req.headers.authorization),true);
         if (method === 'POST') {
           const values = JSON.parse(raw);
           const row = {id:table === 'workspaces' ? workspaceId : crypto.randomUUID(),status:'draft',...values};
@@ -147,6 +152,19 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   assert.deepEqual(browserErrors,[]);
+  if (!live) {
+    const invitation = await browser.newPage();
+    await invitation.goto(url + '/#type=invite&access_token=invite-test-token');
+    await invitation.getByRole('heading',{name:'Attiva il tuo account'}).waitFor();
+    assert.equal(new URL(invitation.url()).hash,'');
+    await invitation.getByLabel('Email',{exact:true}).fill('different@example.invalid');
+    await invitation.getByLabel('Password',{exact:true}).fill('test activation only');
+    await invitation.getByRole('button',{name:'Imposta password'}).click();
+    await invitation.getByText('L’indirizzo deve corrispondere a quello dell’invito.',{exact:true}).waitFor();
+    await invitation.getByLabel('Email',{exact:true}).fill(email);
+    await invitation.getByRole('button',{name:'Imposta password'}).click();
+    await invitation.getByRole('heading',{name:'Le tue aziende'}).waitFor();
+  }
   console.log('Browser E2E: sign-in, workspace, content, CRM opt-out, manual AI, approval, publication, archive, PWA and responsive layout passed.');
 } finally {
   await browser?.close();

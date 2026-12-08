@@ -396,11 +396,49 @@ export function browser() {
     },view);
   }
 
+  async function activateAccount(accessToken) {
+    token = accessToken;
+    const user = await api('/auth/v1/user');
+    if (!user?.email || !user.email_confirmed_at) {
+      showLogin();
+      throw Error('Verifica l’indirizzo email prima di attivare l’account.');
+    }
+    element('h2','Attiva il tuo account',root);
+    element('p','Conferma l’indirizzo associato all’invito: ' + user.email,root);
+    const activation = form(root,['email','password'],{},async credentials => {
+      if (credentials.email.trim().toLowerCase() !== user.email.toLowerCase()) {
+        throw Error('L’indirizzo deve corrispondere a quello dell’invito.');
+      }
+      await api('/auth/v1/user','PUT',{password:credentials.password});
+      await workspaces();
+    },'Imposta password');
+    activation.elements.email.required = true;
+    activation.elements.password.autocomplete = 'new-password';
+    activation.elements.password.minLength = 12;
+    button('Torna all’accesso',showLogin,root);
+  }
+
+  const callback = new URLSearchParams(location.hash.slice(1));
+  const linkType = callback.get('type');
+  const accessToken = callback.get('access_token');
+  const authCallback = ['invite','magiclink','recovery','signup'].includes(linkType) || callback.has('error_code');
+  if (authCallback || accessToken) history.replaceState(null,'',location.pathname + location.search);
   run(async () => {
     const response = await fetch('/config',{cache:'no-store'});
     if (!response.ok) throw Error('Configurazione non disponibile.');
     config = await response.json();
+    if (authCallback && accessToken && !callback.has('error_code')) {
+      root.replaceChildren();
+      try {
+        await activateAccount(accessToken);
+      } catch {
+        showLogin();
+        throw Error('Il link di attivazione non è più valido.');
+      }
+      return;
+    }
     showLogin();
+    if (authCallback) throw Error('Il link di attivazione non è più valido.');
   });
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
 }
