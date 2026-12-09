@@ -6,6 +6,7 @@ import { studioPricing } from './studio-pricing.mjs';
 import { replicate } from './replication.mjs';
 import { browser } from './browser.mjs';
 import { aiGateway } from './ai.mjs';
+import { linkedin, linkedinCallback, linkedinText } from './linkedin.mjs';
 import { boundedText } from './request-body.mjs';
 
 import { appShell, appStyles, pwaAsset, publicPage } from './presentation.mjs';
@@ -46,13 +47,15 @@ export default {
    const path=new URL(request.url).pathname;
    if(path==='/mcp')return await mcp(request,env);
    if(path==='/api/ai')return await aiGateway(request,env);
+   if(path==='/api/social/linkedin')return await linkedin(request,env);
    if(request.method!=='GET')return reply({error:'Method not allowed'},405);
+   if(path==='/oauth/linkedin'||path==='/oauth/linkedin.js')return linkedinCallback(path);
    if(path==='/health')return reply({status:'ok',version:'0.2.0',revision:env.APP_REVISION??'local'});
    if(path==='/config'){
     if(!env.SUPABASE_URL||!env.SUPABASE_PUBLISHABLE_KEY)return reply({error:'Missing database configuration'},503);
     return reply({url:env.SUPABASE_URL,key:env.SUPABASE_PUBLISHABLE_KEY});
    }
-   if(path==='/app.js')return reply(`(${browser.toString()})(${studio.toString()},(${studioPricing.toString()})(),${studioFrame.toString()},(${offlineStudio.toString()})(),${integrations.toString()});`,200,'application/javascript; charset=utf-8');
+   if(path==='/app.js')return reply(`(${browser.toString()})(${studio.toString()},(${studioPricing.toString()})(),${studioFrame.toString()},(${offlineStudio.toString()})(),${integrations.toString()},${linkedinText.toString()});`,200,'application/javascript; charset=utf-8');
    if(path==='/style.css')return reply(appStyles,200,'text/css; charset=utf-8');
    const asset=pwaAsset(path,env.APP_REVISION);
    if(asset)return asset;

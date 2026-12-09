@@ -1,6 +1,6 @@
-// Serialized with the dashboard. The panel stores preferences and profile URLs only.
+// Serialized with the dashboard.
 export async function integrations(view, workspace, ui) {
-  const {element:el,button,rest,requestAI} = ui;
+  const {element:el,button,rest,requestAI,requestLinkedIn} = ui;
   el('h3','Integrazioni',view);
   const where = 'workspace_id=eq.' + encodeURIComponent(workspace.id);
   const [rows,lookup] = await Promise.all([rest('workspace_integrations?'+where),requestAI('GET')]);
@@ -75,6 +75,55 @@ export async function integrations(view, workspace, ui) {
     }
     return {key,label,domains,pattern,input};
   });
+  const direct = el('article',undefined,view);
+  el('h4','Pubblicazione da LinkedIn',direct);
+  const state = el('p','Verifica disponibilità…',direct);
+  state.setAttribute('role','status');
+  requestLinkedIn().then(connection=>{
+    if (!connection.configured) {
+      state.textContent='Il collegamento diretto richiede la configurazione dell’app LinkedIn.';
+      return;
+    }
+    state.textContent=connection.connected
+      ? 'Profilo personale collegato · '+connection.profile.name+' · scade il '+new Date(connection.profile.expiresAt).toLocaleDateString('it-IT')
+      : 'Collega il tuo profilo personale per pubblicare le campagne di questa azienda.';
+    if (connection.profile) button('Scollega profilo LinkedIn',async ()=>{
+      if (!confirm('Rimuovere l’accesso di questo Studio al tuo profilo LinkedIn?')) return;
+      await requestLinkedIn('DELETE');
+      await ui.refresh();
+      ui.status('Profilo LinkedIn scollegato dallo Studio.');
+    },direct);
+    if (!connection.connected) button('Collega profilo LinkedIn',async ()=>{
+      const popup = window.open('about:blank','_blank','popup');
+      if (!popup) throw Error('Consenti l’apertura della finestra LinkedIn e riprova.');
+      popup.opener=null;
+      const channel = new BroadcastChannel('studio-linkedin');
+      const timer = setTimeout(()=>channel.close(),600000);
+      try {
+        const flow = await requestLinkedIn('POST',{action:'start'});
+        channel.onmessage=async ({data})=>{
+          if (data?.state!==flow.state) return;
+          clearTimeout(timer);
+          channel.close();
+          popup.close();
+          try {
+            if (data.denied || !data.code) throw Error('Autorizzazione LinkedIn non concessa.');
+            await requestLinkedIn('POST',{action:'connect',state:data.state,code:data.code});
+            await ui.refresh();
+            ui.status('Profilo LinkedIn collegato.');
+          } catch (error) {
+            ui.status(error.message);
+          }
+        };
+        popup.location=flow.url;
+      } catch (error) {
+        clearTimeout(timer);
+        channel.close();
+        popup.close();
+        throw error;
+      }
+    },direct);
+  }).catch(()=>{state.textContent='Impossibile verificare il collegamento LinkedIn.';});
   button('Salva integrazioni',async () => {
     const active = [...toggles].filter(([,box])=>box.checked).map(([id])=>id);
     if ((preferred.value==='openai-personal'&&!personal.checked) ||

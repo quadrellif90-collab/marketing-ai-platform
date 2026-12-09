@@ -1,6 +1,6 @@
 # Marketing AI Platform
 
-Piattaforma commerciale privata per più aziende e settori. Il primo workspace previsto è Spiaggia 55 Bellaria. L’applicazione usa Cloudflare Workers e il progetto Supabase Studio55 Platform in Francoforte.
+Piattaforma commerciale privata per più aziende e settori. Il primo workspace è Spiaggia 55 Bellaria. L’applicazione usa Cloudflare Workers e il progetto Supabase Studio55 Platform in Francoforte.
 
 - [Applicazione](https://marketing-ai-platform.quadrellif90.workers.dev/)
 - [Istruzioni per gli agenti](AGENTS.md)
@@ -12,5 +12,7 @@ Piattaforma commerciale privata per più aziende e settori. Il primo workspace p
 Usa Node.js 24. Esegui `npm ci`, `npm run check`, `npm test` e `npx playwright install chromium` seguito da `npm run test:e2e`. La prova browser locale usa dati sintetici e un server locale. `tests/database.sql` esercita le policy sul database Supabase dentro una transazione con rollback.
 
 Per avviare il Worker in locale usa Wrangler con `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` di un progetto di test. `/health` espone la revisione, `/mcp` serve richieste JSON-RPC con un token Supabase e `/p/<slug>` espone le campagne attive.
+
+Sul Worker condiviso, i titolari possono gestire modelli e profili in **Amministrazione → Integrazioni**. L’attivazione della pubblicazione diretta da LinkedIn è documentata nelle [istruzioni operative](docs/operations.md#pubblicazione-diretta-da-un-profilo-linkedin).
 
 Licenza proprietaria. Consulta [LICENSE](LICENSE).

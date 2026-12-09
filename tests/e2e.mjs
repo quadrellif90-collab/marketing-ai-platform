@@ -313,6 +313,7 @@ try {
     await page.getByRole('heading',{name:'Il tuo studio marketing'}).waitFor();
     await page.getByText('Amministrazione',{exact:true}).click();
     await page.getByRole('button',{name:'Integrazioni',exact:true}).click();
+    await page.getByText('Il collegamento diretto richiede la configurazione dell’app LinkedIn.',{exact:true}).waitFor();
     await page.getByRole('checkbox',{name:'Consenti chiavi API OpenAI personali'}).check();
     await page.getByLabel('Facebook · URL del profilo',{exact:true}).fill('https://www.facebook.com/qa.studio');
     await page.getByRole('button',{name:'Salva integrazioni'}).click();

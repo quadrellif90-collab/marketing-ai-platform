@@ -1,5 +1,5 @@
 // Serialized as an independent browser script by the Worker.
-export function browser(studio,studioPricing,studioFrame,offline,integrations) {
+export function browser(studio,studioPricing,studioFrame,offline,integrations,linkedinText) {
   const root = document.querySelector('#app');
   const message = document.querySelector('#message');
   const authOnly = ['contacts', 'consent_events'];
@@ -434,6 +434,17 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations) {
     });
   }
 
+  async function requestLinkedIn(workspace,method='GET',data,campaign) {
+    const query = new URLSearchParams({workspace_id:workspace.id});
+    if (campaign) query.set('campaign_id',campaign);
+    const response = await fetch('/api/social/linkedin?'+query,{method,headers:{
+      Authorization:'Bearer '+token,'Content-Type':'application/json'
+    },cache:'no-store',body:data===undefined ? undefined : JSON.stringify(data)});
+    const result = await response.json();
+    if (!response.ok) throw Error(result.error||'Il collegamento LinkedIn non è disponibile.');
+    return result;
+  }
+
   async function dashboard() {
     const id = ++renderId;
     const workspace = activeWorkspace;
@@ -474,7 +485,7 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations) {
         personalKey:()=>personalAIKey,setPersonalKey:key=>{personalAIKey=key;}
       },studioPricing,studioTool);
       else if (section === 'integrations') await integrations(panel,workspace,{element,button,rest,
-        requestAI:method=>requestAI(workspace,method),refresh:dashboard,status:text=>{message.textContent=text;}});
+        requestAI:method=>requestAI(workspace,method),requestLinkedIn:(method,data)=>requestLinkedIn(workspace,method,data),refresh:dashboard,status:text=>{message.textContent=text;}});
       else if (section === 'settings') await settings(panel,workspace);
       else await records(panel,workspace,section,manage,write,openSection);
     }
@@ -590,7 +601,7 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations) {
       },card);
       if (!networkUnavailable() && manage && campaigns) {
         campaignActions(card,row,path);
-        if (row.status === 'published') socialLinks(card,row,workspace.slug,profiles);
+        if (row.status === 'published') socialLinks(card,row,workspace,profiles);
       }
     }
     if (catalogSearch) catalogSearch.addEventListener('input',() => {
@@ -621,10 +632,10 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations) {
     },card);
   }
 
-  function socialLinks(card, row, slug, profiles) {
+  function socialLinks(card, row, workspace, profiles) {
     const now = Date.now();
     if ((row.starts_at && Date.parse(row.starts_at) > now) || (row.ends_at && Date.parse(row.ends_at) <= now)) return;
-    const url = new URL('/p/' + encodeURIComponent(slug) + '#campagna-' + row.id, location.origin);
+    const url = new URL('/p/' + encodeURIComponent(workspace.slug) + '#campagna-' + row.id, location.origin);
     const links = [
       ['Apri pagina pubblica',url.href],
       ['Condividi su WhatsApp','https://api.whatsapp.com/send?' + new URLSearchParams({text:row.title + ' ' + url.href})],
@@ -634,6 +645,29 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations) {
     ];
     const nav = element('nav',undefined,card);
     nav.setAttribute('aria-label','Condivisione campagna');
+    button('Pubblica dal profilo LinkedIn',async () => {
+      const current = await requestLinkedIn(workspace,'GET',undefined,row.id);
+      if (!current.configured) throw Error('La pubblicazione diretta richiede la configurazione LinkedIn nelle Integrazioni.');
+      const labels = {
+        sent:'Campagna pubblicata su LinkedIn.',
+        rejected:'LinkedIn ha rifiutato il post.',
+        pending:'Invio in corso o da verificare su LinkedIn.',
+        unknown:'Esito da verificare sul profilo LinkedIn.'
+      };
+      if (current.receipt) {
+        message.textContent = labels[current.receipt.state];
+        return;
+      }
+      if (!current.connected) throw Error('Collega il tuo profilo LinkedIn nelle Integrazioni.');
+      const expectedText = linkedinText(row,url.href);
+      const expectedProfile = current.profile.name;
+      if (!confirm('Pubblicare un post pubblico da '+expectedProfile+'?\n\n'+expectedText)) return;
+      const result = await requestLinkedIn(workspace,'POST',{
+        action:'publish',confirm:true,expectedText,expectedProfile
+      },row.id);
+      message.textContent = labels[result.state];
+    },nav);
+
     for (const [platform,label] of [['instagram','Instagram'],['facebook','Facebook'],['linkedin','LinkedIn'],['bluesky','Bluesky'],['whatsapp','WhatsApp Business']]) {
       const href = profiles?.[platform+'_url'];
       if (!href) continue;
