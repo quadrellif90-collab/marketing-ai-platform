@@ -44,6 +44,9 @@ const local = live ? null : createServer(async (req,res) => {
       }
     } else if (path === '/auth/v1/logout') {
       response = new Response(null,{status:204});
+    } else if (path === '/rest/v1/rpc/reserve_ai_request') {
+      assert.equal(req.headers.authorization,'Bearer test-session');
+      response = Response.json(true);
     } else if (path === '/rest/v1/rpc/claim_spiaggia55_workspace') {
       assert(['Bearer test-session','Bearer invite-test-token'].includes(req.headers.authorization));
       response = Response.json(null);
@@ -60,7 +63,7 @@ const local = live ? null : createServer(async (req,res) => {
         assert.equal(['Bearer test-session','Bearer invite-test-token'].includes(req.headers.authorization),true);
         if (method === 'POST') {
           const values = JSON.parse(raw);
-          const row = {id:table === 'workspaces' ? workspaceId : crypto.randomUUID(),status:'draft',...values};
+          const row = {id:table === 'workspaces' && values.slug === prefix ? workspaceId : crypto.randomUUID(),status:'draft',...values};
           rows.push(row);
           records.set(table,rows);
           response = Response.json([row]);
@@ -70,12 +73,16 @@ const local = live ? null : createServer(async (req,res) => {
           response = Response.json([row]);
         } else {
           const id = target.searchParams.get('id');
-          response = Response.json(id ? rows.filter(row=>'eq.' + row.id === id) : rows);
+          const workspace = target.searchParams.get('workspace_id');
+          response = Response.json(rows.filter(row=>(!id || 'eq.' + row.id===id) && (!workspace || 'eq.' + row.workspace_id===workspace)));
         }
       }
     } else {
       response = await worker.fetch(new Request(target,{method,headers:req.headers,body:raw || undefined}),{
-        SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'test-key'
+        SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:'test-key',
+        AI:{run:async (_model,{messages})=>({
+          response:messages[1].content.includes('Palestra Aurora') ? 'Proposta AI per Palestra Aurora' : 'Proposta AI di prova'
+        })}
       });
     }
     res.writeHead(response.status,Object.fromEntries(response.headers));
@@ -113,9 +120,9 @@ try {
   if (!live) {
     records.set('catalog_items',[
       {id:crypto.randomUUID(),name:'Bassa stagione · C2 · 1 giorno',description:'Tariffa massima',price_cents:3000,currency:'EUR',
-        attributes:{season:'low',code:'C2',days:1,unit:'total'}},
+        workspace_id:workspaceId,attributes:{season:'low',code:'C2',days:1,unit:'total'}},
       {id:crypto.randomUUID(),name:'Bassa stagione · C2 · 7 giorni',description:'Tariffa massima',price_cents:14000,currency:'EUR',
-        attributes:{season:'low',code:'C2',days:7,unit:'total'}}
+        workspace_id:workspaceId,attributes:{season:'low',code:'C2',days:7,unit:'total'}}
     ]);
     records.set('campaigns',[
       {id:crypto.randomUUID(),title:'Bozza del calendario',body:'Testo della bozza.',channel:'instagram',
@@ -126,53 +133,66 @@ try {
 
   if (!live) {
     await page.getByRole('heading',{name:'Studio operativo'}).waitFor();
+    await page.getByRole('heading',{name:'Facciamo spazio all’estate.'}).waitFor();
+    await page.getByRole('button',{name:'Menu',exact:true}).click();
+    await page.getByRole('navigation',{name:'Sezioni dello Studio'}).getByRole('button',{name:'Oggi',exact:true}).waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('navigation',{name:'Sezioni dello Studio'}).waitFor({state:'hidden'});
+    await page.setViewportSize({width:1280,height:812});
+
     await page.getByRole('button',{name:'Calendario',exact:true}).click();
     await page.getByRole('heading',{name:'Bozza del calendario'}).waitFor();
     await page.getByRole('button',{name:'Apri campagna',exact:true}).click();
     await page.getByRole('heading',{name:'Bozza del calendario'}).waitFor();
     await page.getByRole('button',{name:'Mostra tutte le campagne'}).waitFor();
-    await page.getByRole('button',{name:'Studio',exact:true}).click();
-    await page.getByRole('button',{name:'Preventivo',exact:true}).click();
+    await page.getByRole('button',{name:'Oggi',exact:true}).click();
+    await page.getByRole('button',{name:'Listino e offerte',exact:true}).click();
     await page.getByLabel('Primo giorno del soggiorno').fill('2027-07-01');
     await page.getByRole('button',{name:'Calcola',exact:true}).click();
     await page.getByRole('heading',{name:/Totale.*140/}).waitFor();
     await page.getByLabel('Primo giorno del soggiorno').fill('2027-07-30');
     await page.getByRole('button',{name:'Calcola',exact:true}).click();
     await page.getByText('Soggiorno tra due stagioni: serve un preventivo manuale.').waitFor();
-    await page.getByRole('button',{name:'Grafiche',exact:true}).click();
+    await page.getByRole('button',{name:'Laboratorio grafico',exact:true}).click();
     await page.getByLabel('Formato',{exact:true}).selectOption('story');
     const pendingDownload = page.waitForEvent('download');
     await page.getByRole('button',{name:'Scarica PNG',exact:true}).click();
     const png = await readFile(await (await pendingDownload).path());
     assert.equal(png.readUInt32BE(16),1080);
     assert.equal(png.readUInt32BE(20),1920);
-    await page.getByRole('button',{name:'Archivio',exact:true}).click();
+    await page.getByRole('button',{name:'Archivio e AI',exact:true}).click();
     const pendingArchive = page.waitForEvent('download');
     await page.getByRole('button',{name:'Esporta archivio JSON'}).click();
     const archive = JSON.parse(await readFile(await (await pendingArchive).path(),'utf8'));
     assert.equal(archive.campaigns[0].title,'Bozza del calendario');
 
     records.set('catalog_items',[
-      {id:crypto.randomUUID(),name:'Bassa stagione · C2 · 7 giorni',description:'Tariffa massima',price_cents:14000,currency:'EUR'},
-      {id:crypto.randomUUID(),name:'Alta stagione · A1 · 7 giorni',description:'Tariffa massima',price_cents:15500,currency:'EUR'}
+      {id:crypto.randomUUID(),name:'Bassa stagione · C2 · 7 giorni',description:'Tariffa massima',price_cents:14000,currency:'EUR',workspace_id:workspaceId},
+      {id:crypto.randomUUID(),name:'Alta stagione · A1 · 7 giorni',description:'Tariffa massima',price_cents:15500,currency:'EUR',workspace_id:workspaceId}
     ]);
-    await page.getByRole('button',{name:'Catalogo e listini',exact:true}).click();
+    await page.getByText('Amministrazione',{exact:true}).click();
+    await page.getByRole('button',{name:'Catalogo',exact:true}).click();
     await page.getByLabel('Cerca nel listino').fill('bassa C2');
     await page.getByRole('heading',{name:'Bassa stagione · C2 · 7 giorni',exact:true}).waitFor();
     await page.getByRole('heading',{name:'Alta stagione · A1 · 7 giorni',exact:true}).waitFor({state:'hidden'});
   }
 
+  if (live) {
+    await page.setViewportSize({width:1280,height:812});
+    await page.getByText('Amministrazione',{exact:true}).click();
+  }
   await page.getByRole('button',{name:'Contenuti',exact:true}).click();
   await page.getByRole('heading',{name:'Contenuti',exact:true}).waitFor();
   await page.getByLabel('Titolo',{exact:true}).fill('Contenuto sintetico');
   await page.getByRole('button',{name:'Salva',exact:true}).click();
   await page.getByRole('heading',{name:'Contenuto sintetico'}).waitFor();
 
-  await page.getByRole('button',{name:'CRM',exact:true}).click();
+  await page.getByRole('button',{name:'Contatti',exact:true}).click();
   await page.getByRole('heading',{name:'CRM',exact:true}).waitFor();
   await page.getByLabel('Nome',{exact:true}).fill('Contatto sintetico');
   await page.getByRole('button',{name:'Salva',exact:true}).click();
   await page.getByRole('heading',{name:'Contatto sintetico'}).waitFor();
+  await page.getByText('Amministrazione',{exact:true}).click();
   await page.getByRole('button',{name:'Consensi',exact:true}).click();
   await page.getByRole('heading',{name:'Consensi',exact:true}).waitFor();
   await page.getByLabel('Contatto',{exact:true}).selectOption({label:'Contatto sintetico'});
@@ -245,6 +265,44 @@ try {
     assert.equal(emailRedemptions,2);
 
 
+  }
+  if (!live) {
+    const directStudio = await browser.newPage();
+    await directStudio.goto(url+'/studio');
+    await directStudio.getByRole('heading',{name:'Studio Marketing',exact:true}).waitFor();
+    await directStudio.getByLabel('Email',{exact:true}).fill(email);
+    await directStudio.getByLabel('Password',{exact:true}).fill(password);
+    await directStudio.getByRole('button',{name:'Accedi',exact:true}).click();
+    await directStudio.getByRole('heading',{name:'Facciamo spazio all’estate.',exact:true}).waitFor();
+    await directStudio.close();
+
+    await page.setViewportSize({width:1280,height:812});
+    await page.getByText('Amministrazione',{exact:true}).click();
+    await page.getByRole('button',{name:'Tutte le aziende'}).click();
+    await page.getByRole('heading',{name:'Le tue aziende'}).waitFor();
+    await page.getByLabel('Nome',{exact:true}).fill('Palestra Aurora');
+    await page.getByLabel('Indirizzo pubblico').fill('qa-palestra-aurora');
+    await page.getByLabel('Settore').fill('Fitness');
+    await page.getByRole('button',{name:'Crea azienda'}).click();
+    await page.getByRole('article').filter({hasText:'Palestra Aurora'}).getByRole('button',{name:'Apri'}).click();
+    await page.getByRole('heading',{name:'Il tuo studio marketing'}).waitFor();
+    await page.getByRole('navigation',{name:'Sezioni dello Studio'}).getByRole('button',{name:'Proposte AI'}).click();
+    await page.getByLabel('Pubblico',{exact:true}).fill('Principianti');
+    await page.getByLabel('Obiettivo',{exact:true}).fill('Prenotare una prova');
+    await page.getByLabel('Titolo della bozza',{exact:true}).fill('Corso prova');
+    await page.getByRole('button',{name:'Prepara brief',exact:true}).click();
+    const brief = await page.getByLabel('Brief pronto per ChatGPT').inputValue();
+    assert.match(brief,/Palestra Aurora.*Settore: Fitness/s);
+    assert.doesNotMatch(brief,/Bellaria/);
+    assert.equal(await page.getByRole('link',{name:'Apri ChatGPT'}).getAttribute('href'),'https://chatgpt.com/');
+    await page.getByRole('button',{name:'Genera nello Studio',exact:true}).click();
+    await page.waitForFunction(()=>[...document.querySelectorAll('textarea')].some(node=>node.value==='Proposta AI per Palestra Aurora'));
+    await page.getByLabel('Testo della bozza',{exact:true}).fill('Scopri la prima lezione.');
+    await page.getByRole('button',{name:'Salva come bozza'}).click();
+    await page.getByRole('heading',{name:'Corso prova',exact:true}).waitFor();
+    const saved = records.get('campaigns').find(row=>row.title==='Corso prova');
+    assert.equal(saved.workspace_id,records.get('workspaces').find(row=>row.slug==='qa-palestra-aurora').id);
+    assert.equal(saved.status,'draft');
   }
   console.log('Browser E2E: sign-in, workspace, content, CRM opt-out, manual AI, approval, publication, archive, PWA and responsive layout passed.');
 } finally {

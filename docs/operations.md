@@ -70,3 +70,10 @@ La PWA originale salva le modifiche del proprietario in IndexedDB. Per migrare a
 Aprendo Spiaggia 55 Bellaria si entra nello Studio operativo. **Oggi** mostra attività aperte e suggerimenti dal workspace. **Calendario** filtra le campagne per mese e canale, mostra il testo e apre la scheda della singola campagna. **Preventivo** calcola dalle voci del catalogo 2027 applicando le regole del motore originale. In caso di soggiorno a cavallo fra le stagioni richiede un preventivo manuale. **Grafiche** esporta PNG in quattro formati con titolo, palette e foto facoltativa elaborata nel browser. **Archivio** esporta campagne, attività e tariffe in JSON e collega il kit originale.
 
 Studio e amministrazione usano gli stessi record Supabase. Il calcolo e la grafica avvengono nel browser dopo il caricamento dei record. L’apertura del workspace e la persistenza delle modifiche richiedono rete. La PWA originale conserva i suoi strumenti di lavoro offline e il suo formato di backup.
+
+
+### Layout condiviso e proposta AI
+
+La pagina `/studio` apre lo Studio Marketing con accesso Supabase. Se l’utente ha un solo workspace, lo apre direttamente. Con più aziende mostra prima la scelta. Tutti i workspace usano il layout originale con navigazione laterale, menu per telefono e vista Oggi. Nome, settore e dati appartengono all’azienda corrente. Il calcolatore stagionale con le date 2027 è specifico di Spiaggia 55. Le altre aziende aprono il loro catalogo da Listino e offerte.
+
+**Proposte AI** costruisce un brief a partire da azienda, settore, pubblico, obiettivo, canale e dettagli verificati inseriti dall’utente. Il gateway interno genera soltanto su richiesta e applica le quote già esistenti. Il pulsante **Apri ChatGPT** apre ChatGPT in una scheda separata senza trasmettere il brief nell’URL o raccogliere credenziali. L’utente copia il brief, usa il suo account e riporta il risultato modificabile. Il salvataggio crea una bozza nel workspace attivo e mantiene il flusso di approvazione.

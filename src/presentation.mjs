@@ -1,3 +1,5 @@
+import { studioFrameStyles } from './studio-frame-styles.mjs';
+
 const documentPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 
 export const appStyles = `
@@ -30,6 +32,7 @@ a{color:var(--accent);text-underline-offset:.2em}#message{font-weight:600}p{over
 .studio-canvas{display:block;width:min(100%,25rem);height:auto;margin:1.25rem 0;border-radius:.5rem}
 .studio button{background:var(--studio-blue)}
 .studio nav button[aria-current]{background:var(--studio-ink)}
+${studioFrameStyles}
 `;
 
 function html(title, content, assets, responseHeaders, policy = documentPolicy, status = 200) {
@@ -39,8 +42,8 @@ function html(title, content, assets, responseHeaders, policy = documentPolicy, 
   });
 }
 
-export function appShell(supabaseUrl, headers) {
-  const title = 'Marketing AI Platform';
+export function appShell(supabaseUrl, headers, studioPage = false) {
+  const title = studioPage ? 'Studio Marketing' : 'Marketing AI Platform';
   const origin = supabaseUrl ? new URL(supabaseUrl).origin : '';
   return html(title, `<header><h1>${title}</h1><p>Gestisci le attività di marketing delle tue aziende.</p></header><div id="app">Caricamento…</div><p id="message" role="status"></p><noscript>Attiva JavaScript per accedere all’amministrazione.</noscript>`,
     '<meta name="theme-color" content="#122c42"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><script src="/app.js" defer></script>',

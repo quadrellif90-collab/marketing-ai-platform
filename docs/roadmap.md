@@ -3,7 +3,7 @@
 | Area | Stato |
 | --- | --- |
 | Dashboard, PWA, autenticazione, aziende e ruoli | Distribuiti. Test Chromium locale (375 e 1280 px) e test HTTPS autenticato in produzione con dati sintetici. |
-| Studio operativo Spiaggia 55 | Vista iniziale con Oggi, Coach, calendario, preventivi dal listino, grafiche PNG e archivio JSON. Usa i record già importati. |
+| Pagina Studio per tutte le aziende | Layout dello Studio originale, pagina diretta, calendario, grafiche, Coach e archivio. Proposte per settore via gateway o brief per il proprio account ChatGPT. Preventivo stagionale in Spiaggia 55. |
 | Cataloghi, listini, CRM, contenuti, prompt e advertising | CRUD con policy per azienda. Listini CSV, JSON e stampa PDF. Advertising come piano operativo. |
 | Campagne, pagine pubbliche e automazioni | Approvazione, conferma, archiviazione e finestra di visibilità. Condivisione assistita su Bluesky e LinkedIn. |
 | AI e MCP | Gateway autenticato con quote, fallback manuale e MCP in sola lettura. Workers AI, modello manuale e MCP verificati in produzione. Provider esterni configurabili con chiavi dedicate. |

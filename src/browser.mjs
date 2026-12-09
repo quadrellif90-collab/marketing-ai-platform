@@ -1,5 +1,5 @@
 // Serialized as an independent browser script by the Worker.
-export function browser(studio,studioPricing) {
+export function browser(studio,studioPricing,studioFrame) {
   const root = document.querySelector('#app');
   const message = document.querySelector('#message');
   const authOnly = ['contacts', 'consent_events'];
@@ -25,7 +25,8 @@ export function browser(studio,studioPricing) {
   const dates = ['due_at', 'starts_at', 'ends_at'];
   let config, token, activeWorkspace, activeSection = 'campaigns';
   let selectedCampaign;
-  const studioSlug = 'spiaggia-55-bellaria';
+  const directStudio = location.pathname === '/studio';
+  let studioTool = 'Oggi';
   let renderId = 0;
   let fieldId = 0;
 
@@ -154,23 +155,28 @@ export function browser(studio,studioPricing) {
 
   function showLogin() {
     renderId++;
+    document.body.classList.toggle('studio-page',directStudio);
+    root.classList.toggle('studio-login',directStudio);
     token = undefined;
     activeWorkspace = undefined;
     root.replaceChildren();
-    element('h2','Accesso amministrazione',root);
+    element(directStudio ? 'h1' : 'h2',directStudio ? 'Studio Marketing' : 'Accesso amministrazione',root);
     const login = form(root, ['email','password'], {}, async credentials => {
       token = (await api('/auth/v1/token?grant_type=password','POST',credentials)).access_token;
       await rest('rpc/claim_spiaggia55_workspace','POST',{});
-      await workspaces();
+      await workspaces(directStudio);
     }, 'Accedi');
     login.elements.email.required = true;
     button('Attiva da email',showEmailActivation,root);
   }
 
-  async function workspaces() {
+  async function workspaces(autoOpen = false) {
     const id = ++renderId;
     const rows = await rest('workspaces?select=id,name,slug,sector&order=name.asc,id.asc');
     if (id !== renderId) return;
+    if (autoOpen && rows.length === 1) return enterWorkspace(rows[0]);
+    document.body.classList.remove('studio-page');
+    root.classList.remove('studio-login');
     root.replaceChildren();
     element('h2','Le tue aziende',root);
     button('Esci', async () => {
@@ -180,12 +186,7 @@ export function browser(studio,studioPricing) {
       const row = element('article',undefined,root);
       element('h3',workspace.name,row);
       if (workspace.sector) element('p',workspace.sector,row);
-      button('Apri', () => {
-        activeWorkspace = workspace;
-        selectedCampaign = undefined;
-        activeSection = workspace.slug === studioSlug ? 'studio' : 'campaigns';
-        return dashboard();
-      }, row);
+      button('Apri', () => enterWorkspace(workspace), row);
       element('a','Pagina pubblica',row).href = '/p/' + encodeURIComponent(workspace.slug);
     }
     element('h3','Nuova azienda',root);
@@ -198,6 +199,14 @@ export function browser(studio,studioPricing) {
   const choices = values => values.map(value => [value, labels[value] ?? value]);
   const filter = (column, value) => column + '=eq.' + encodeURIComponent(value);
 
+  function enterWorkspace(workspace) {
+    activeWorkspace = workspace;
+    selectedCampaign = undefined;
+    activeSection = 'studio';
+    studioTool = 'Oggi';
+    return dashboard();
+  }
+
   async function dashboard() {
     const id = ++renderId;
     const workspace = activeWorkspace;
@@ -207,42 +216,42 @@ export function browser(studio,studioPricing) {
     if (!role) return workspaces();
     const manage = role === 'owner' || role === 'admin';
     const write = manage || role === 'editor';
-    const tabs = Object.keys(sections).filter(key => manage || !authOnly.includes(key));
+    const tabs = ['studio',...Object.keys(sections).filter(key => manage || !authOnly.includes(key))];
     if (role === 'owner') tabs.push('settings');
-    if (workspace.slug === studioSlug) tabs.unshift('studio');
-    const view = element('div');
-    button('Tutte le aziende', workspaces, view);
-    element('h2', workspace.name, view);
-    element('p', [workspace.sector, labels[role]].filter(Boolean).join(' · '), view);
-    const nav = element('nav',undefined,view);
-    nav.setAttribute('aria-label','Aree di lavoro');
-    async function openSection(key,recordId) {
+    const {frame,panel} = studioFrame(workspace,section,studioTool,tabs,openSection,{element,button,write,workspaces:()=>workspaces()});
+    async function openSection(key,recordId,tool) {
       const previous = activeSection;
       const previousCampaign = selectedCampaign;
+      const previousTool = studioTool;
       activeSection = key;
       selectedCampaign = recordId;
-      view.inert = true;
+      studioTool = tool || 'Oggi';
+      frame.inert = true;
       try {
         await dashboard();
       } catch (error) {
         activeSection = previous;
         selectedCampaign = previousCampaign;
+        studioTool = previousTool;
         throw error;
       } finally {
-        view.inert = false;
+        frame.inert = false;
       }
     }
-    for (const key of tabs) {
-      const label = key === 'studio' ? 'Studio' : sections[key]?.[0] ?? 'Azienda e membri';
-      const tab = button(label, () => openSection(key), nav);
-      if (key === section) tab.setAttribute('aria-current','page');
-    }
     if (tabs.includes(section)) {
-      if (section === 'studio') await studio(view,workspace,{element,button,rest,run,openSection},studioPricing);
-      else if (section === 'settings') await settings(view,workspace);
-      else await records(view,workspace,section,manage,write,openSection);
+      if (section === 'studio') await studio(panel,workspace,{element,button,rest,run,openSection,write,
+        requestAI:(method,data)=>fetch('/api/ai',{method,headers:{
+          Authorization:'Bearer ' + token,'Content-Type':'application/json'
+        },body:data===undefined ? undefined : JSON.stringify(data)})
+      },studioPricing,studioTool);
+      else if (section === 'settings') await settings(panel,workspace);
+      else await records(panel,workspace,section,manage,write,openSection);
     }
-    if (id === renderId) root.replaceChildren(view);
+    if (id === renderId) {
+      document.body.classList.add('studio-page');
+      root.classList.remove('studio-login');
+      root.replaceChildren(frame);
+    }
   }
 
   async function settings(view, workspace) {

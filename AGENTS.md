@@ -29,3 +29,5 @@ Per creare il workspace iniziale usa `public.provision_spiaggia55_workspace(uuid
 Il flusso **Attiva da email** consente di riscattare un link Auth del progetto direttamente dalla dashboard. La migrazione `claim_verified_spiaggia55_invitation` assegna il workspace iniziale esclusivamente all’account confermato designato in `private.spiaggia55_claim`.
 
 Il workspace Spiaggia 55 è attivo. L’importazione idempotente della base del 2027 è documentata in docs/operations.md. L’archivio della PWA originale è locale al dispositivo. Usa un backup JSON recente e riconcilia eventuali modifiche prima di aggiornare record già migrati.
+
+Il layout originale è condiviso da tutti i workspace su /studio. Proposte AI usa il settore corrente e salva una bozza nel tenant attivo. ChatGPT si apre separatamente e non riceve il brief tramite URL.

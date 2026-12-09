@@ -1,5 +1,5 @@
 // Serialized with the dashboard so it can use the current authenticated workspace.
-export async function studio(view, workspace, ui, pricing) {
+export async function studio(view, workspace, ui, pricing, tool = 'Oggi') {
   const {element:el, button, rest, run, openSection} = ui;
   const filter = 'workspace_id=eq.' + encodeURIComponent(workspace.id);
   const [campaigns,tasks,catalog] = await Promise.all([
@@ -7,6 +7,7 @@ export async function studio(view, workspace, ui, pricing) {
     rest('roadmap_tasks?' + filter + '&order=due_at.asc.nullslast,id.asc'),
     rest('catalog_items?' + filter + '&order=id.asc')
   ]);
+  const beach = workspace.slug === 'spiaggia-55-bellaria';
   const rates = pricing.fromCatalog(catalog);
   const channels = {instagram:'Instagram',facebook:'Facebook',whatsapp:'WhatsApp',email:'Email',google:'Google'};
   const date = value => value ? new Intl.DateTimeFormat('it-IT',{dateStyle:'medium',timeZone:'Europe/Rome'})
@@ -36,29 +37,33 @@ export async function studio(view, workspace, ui, pricing) {
   const section = el('section',undefined,view);
   section.className = 'studio';
   el('h3','Studio operativo',section);
-  const navigation = el('nav',undefined,section);
-  navigation.setAttribute('aria-label','Strumenti dello Studio');
   const panel = el('div',undefined,section);
-  const tabs = [
-    ['Oggi',overview],['Calendario',calendar],['Preventivo',quotes],['Grafiche',graphics],['Archivio',archive]
-  ];
-  for (const [name,render] of tabs) {
-    button(name,() => {
-      for (const item of navigation.children) item.removeAttribute('aria-current');
-      [...navigation.children].find(item => item.textContent === name).setAttribute('aria-current','page');
-      panel.replaceChildren();
-      render();
-    },navigation);
-  }
-  navigation.firstElementChild.setAttribute('aria-current','page');
-  overview();
+  const screens = {Oggi:overview,Calendario:calendar,Preventivo:quotes,Grafiche:graphics,Coach:coach,Archivio:archive,'Proposte AI':proposals};
+  (Object.hasOwn(screens,tool) ? screens[tool] : overview)();
 
   function overview() {
     const intro = el('div',undefined,panel);
     intro.className = 'studio-intro';
-    el('h4','Oggi nello Studio',intro);
+    el('h4',beach ? 'La prossima prenotazione comincia da una buona idea.' : 'Le prossime azioni per ' + workspace.name,intro);
+    if (beach) {
+      const number = el('span','55',intro);
+      number.className = 'studio-hero-number';
+      number.setAttribute('aria-hidden','true');
+    }
     const remaining = tasks.filter(task=>!task.completed);
     el('p',campaigns.filter(c=>c.status==='draft').length + ' bozze · ' + remaining.length + ' attività aperte',intro);
+    const metrics = el('div',undefined,panel);
+    metrics.className = 'studio-metrics';
+    for (const [label,value] of [
+      ['Attività completate',`${tasks.length - remaining.length} / ${tasks.length}`],
+      ['Campagne approvate',campaigns.filter(row=>row.status==='approved').length],
+      ['Campagne pianificate',campaigns.filter(row=>row.editorial_date).length],
+      ['Voci di listino',catalog.length]
+    ]) {
+      const card = el('div',undefined,metrics);
+      el('span',label,card);
+      el('strong',String(value),card);
+    }
     const columns = el('div',undefined,panel);
     columns.className = 'studio-grid';
     const roadmap = el('article',undefined,columns);
@@ -76,6 +81,105 @@ export async function studio(view, workspace, ui, pricing) {
     if (remaining[0]) el('p','Prima attività da chiudere: ' + remaining[0].title + '.',coach);
     if (!next && !remaining.length) el('p','Quando aggiungi una bozza o un’attività, la trovi tra le prossime azioni.',coach);
     button('Apri le campagne',() => openSection('campaigns'),coach);
+    if (ui.write) button('Prepara una proposta',() => openSection('studio',undefined,'Proposte AI'),coach);
+  }
+
+  function coach() {
+    el('h4','Prossima azione',panel);
+    const task = tasks.find(row=>!row.completed);
+    const campaign = campaigns.find(row=>row.status==='draft');
+    const card = el('article',undefined,panel);
+    if (task) {
+      el('h5',task.title,card);
+      el('p',task.description || date(task.due_at),card);
+      button('Apri la roadmap',() => openSection('roadmap_tasks'),card);
+    }
+    if (campaign) {
+      el('p','Rivedi «' + campaign.title + '» e controlla i dettagli dell’offerta.',card);
+      button('Apri campagna',() => openSection('campaigns',campaign.id),card);
+    }
+    if (!task && !campaign) el('p','Parti da una nuova attività o prepara una proposta per la tua azienda.',card);
+    if (ui.write) button('Prepara una proposta',() => openSection('studio',undefined,'Proposte AI'),card);
+  }
+
+  function proposals() {
+    if (!ui.write) return;
+    el('h4','Prepara una campagna',panel);
+    const brief = el('section',undefined,panel);
+    brief.className = 'studio-grid';
+    const channel = field(brief,'Canale','select','instagram',Object.entries(channels));
+    const audience = field(brief,'Pubblico','input');
+    const objective = field(brief,'Obiettivo','input');
+    const name = field(brief,'Titolo della bozza','input');
+    const facts = field(panel,'Offerta e dettagli verificati','textarea');
+    el('p','Inserisci solo informazioni che vuoi usare nella campagna.',panel);
+    for (const input of [audience,objective,name]) input.maxLength = 100;
+    facts.maxLength = 600;
+    const actions = el('div',undefined,panel);
+    const prompt = field(panel,'Brief pronto per ChatGPT','textarea');
+    prompt.readOnly = true;
+    const copyStatus = el('p',undefined,panel);
+    copyStatus.setAttribute('role','status');
+
+    function buildPrompt() {
+      if (!objective.value.trim() || !audience.value.trim()) throw Error('Indica pubblico e obiettivo della campagna.');
+      const business = workspace.name.slice(0,200);
+      const sector = (workspace.sector || 'Da definire').slice(0,100);
+      return [
+        'Agisci come responsabile marketing. Progetta una campagna concreta e pronta da rivedere, con condizioni esplicite e un piano breve.',
+        'Azienda: ' + business, 'Settore: ' + sector, 'Canale: ' + channels[channel.value],
+        'Pubblico: ' + audience.value.trim(), 'Obiettivo: ' + objective.value.trim(),
+        'Dati verificati: ' + (facts.value.trim() || 'Nessun prezzo, data, sconto o disponibilità forniti.'),
+        'Fornisci: titolo, testo per il canale, invito all’azione, idea grafica, momento suggerito e una metrica. Separa le verifiche ancora da fare. Non inventare prezzi, disponibilità o risultati.'
+      ].join('\n');
+    }
+
+    button('Prepara brief',() => {
+      prompt.value = buildPrompt();
+      prompt.focus();
+    },actions);
+    button('Copia brief',async () => {
+      prompt.value = buildPrompt();
+      if (navigator.clipboard) {
+        try {
+          await navigator.clipboard.writeText(prompt.value);
+          copyStatus.textContent = 'Brief copiato.';
+          return;
+        } catch { /* The selectable field also works without clipboard permission. */ }
+      }
+      prompt.select();
+      copyStatus.textContent = 'Copia il testo selezionato.';
+    },actions);
+    const chat = el('a','Apri ChatGPT',actions);
+    chat.href = 'https://chatgpt.com/';
+    chat.target = '_blank';
+    chat.rel = 'noopener noreferrer';
+    el('p','Usa il tuo account ChatGPT, incolla il brief e riporta il risultato qui.',panel);
+    const draft = field(panel,'Testo della bozza','textarea');
+    draft.maxLength = 8000;
+    draft.rows = 10;
+    button('Genera nello Studio',async () => {
+      const input = buildPrompt();
+      const available = await ui.requestAI('GET');
+      if (!available.ok) throw Error('Il generatore non è disponibile. Puoi usare il brief in ChatGPT.');
+      const {providers} = await available.json();
+      const provider = providers.find(item=>item.id!=='manual');
+      if (!provider) throw Error('Il generatore non è configurato. Copia il brief e usalo in ChatGPT.');
+      const response = await ui.requestAI('POST',{workspace_id:workspace.id,provider:provider.id,prompt:input});
+      const result = await response.json();
+      if (!response.ok || result.provider==='manual') {
+        throw Error('Quota raggiunta o generatore indisponibile. Puoi usare il brief in ChatGPT.');
+      }
+      draft.value = result.draft;
+      draft.focus();
+    },panel);
+    button('Salva come bozza',async () => {
+      if (!name.value.trim() || !draft.value.trim()) throw Error('Indica un titolo e completa il testo della bozza.');
+      const [created] = await rest('campaigns','POST',{
+        workspace_id:workspace.id,title:name.value.trim(),channel:channel.value,body:draft.value.trim()
+      });
+      await openSection('campaigns',created.id);
+    },panel);
   }
 
   function calendar() {
@@ -246,9 +350,9 @@ export async function studio(view, workspace, ui, pricing) {
   function archive() {
     el('h4','Archivio di lavoro',panel);
     el('p','Scarica campagne, roadmap e listino in un file JSON portabile.',panel);
-    button('Esporta archivio JSON',() => download('studio55-archivio.json',JSON.stringify({
+    button('Esporta archivio JSON',() => download('studio-archivio.json',JSON.stringify({
       version:1,workspace:workspace.name,exportedAt:new Date().toISOString(),campaigns,tasks,catalog
     },null,2),'application/json'),panel);
-    button('Apri materiali originali',() => openSection('content_assets'),panel);
+    button(beach ? 'Apri materiali originali' : 'Apri i contenuti',() => openSection('content_assets'),panel);
   }
 }
