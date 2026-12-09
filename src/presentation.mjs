@@ -32,6 +32,7 @@ a{color:var(--accent);text-underline-offset:.2em}#message{font-weight:600}p{over
 .studio-canvas{display:block;width:min(100%,25rem);height:auto;margin:1.25rem 0;border-radius:.5rem}
 .studio button{background:var(--studio-blue)}
 .studio nav button[aria-current]{background:var(--studio-ink)}
+input.integration-check{width:1.15rem;min-height:0;height:1.15rem;margin:.5rem .65rem .5rem 0;vertical-align:middle;accent-color:#255be6}
 ${studioFrameStyles}
 `;
 

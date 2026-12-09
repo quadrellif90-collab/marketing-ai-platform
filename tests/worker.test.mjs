@@ -54,10 +54,10 @@ test('AI requires authentication, a permitted provider, and a bounded request', 
 test('AI denies a workspace without editor access and offers an authorized manual template', async t => {
   let role = 'viewer';
   t.mock.method(globalThis,'fetch',async (url, init) => {
-    assert.match(url,/workspace_access$/);
+    assert.match(url,/workspace_ai_configuration$/);
     assert.equal(init.headers.Authorization,'Bearer valid');
     assert.deepEqual(JSON.parse(init.body),{target:workspace});
-    return Response.json(role);
+    return Response.json({role});
   });
   assert.equal((await aiRequest('manual')).status,403);
   role = 'editor';
@@ -69,7 +69,9 @@ test('AI denies a workspace without editor access and offers an authorized manua
 test('a provider runs only after a successful reservation and returns a bounded draft', async t => {
   let quota = false;
   let providerCalls = 0;
+  let companyProviders = null;
   t.mock.method(globalThis,'fetch',async (url, init) => {
+    if (url.endsWith('workspace_ai_configuration')) return Response.json({role:'editor',ai_providers:companyProviders});
     if (url.endsWith('reserve_ai_request')) {
       assert.deepEqual(JSON.parse(init.body),{target:workspace});
       return Response.json(quota);
@@ -89,6 +91,9 @@ test('a provider runs only after a successful reservation and returns a bounded 
   assert.equal(providerCalls,0);
   quota = true;
   assert.deepEqual(await (await request()).json(),{provider:'openrouter',draft:'Bozza verificata'});
+  assert.equal(providerCalls,1);
+  companyProviders = [];
+  assert.equal((await request()).status,403);
   assert.equal(providerCalls,1);
 });
 
@@ -202,4 +207,36 @@ test('Studio uses catalog totals, charges extended rates for every day, and reje
   assert.equal(quote(rates,{code:'C2',days:32,startDate:'2027-05-01'}).total,512);
   assert.throws(()=>quote(rates,{code:'C2',days:7,startDate:'2027-07-28'}),/preventivo manuale/);
   assert.throws(()=>quote(rates,{code:'C2',days:8,startDate:'2027-06-01'}),/Importo del listino non valido/);
+});
+
+test('OpenAI personal keys require workspace permission and charge confirmation', async t => {
+  let enabled = false;
+  let outbound = 0;
+  const key = 'sk-' + 'fixture-only-123456789';
+  t.mock.method(globalThis,'fetch',async (url, init) => {
+    if (url.endsWith('workspace_ai_configuration')) {
+      assert(!JSON.stringify(init.headers).includes(key));
+      return Response.json({role:'editor',personal_openai:enabled});
+    }
+    if (url.endsWith('reserve_ai_request')) {
+      assert(!JSON.stringify(init.headers).includes(key));
+      return Response.json(true);
+    }
+    assert.equal(url,'https://api.openai.com/v1/chat/completions');
+    assert.equal(init.redirect,'error');
+    assert.equal(init.headers.Authorization,'Bearer '+key);
+    assert.equal(JSON.parse(init.body).model,'gpt-4.1-mini');
+    outbound++;
+    return Response.json({choices:[{message:{content:'Bozza personale'}}]});
+  });
+  const request = confirm_charges => req('/api/ai',{
+    method:'POST',headers:{Authorization:'Bearer valid','x-studio-openai-key':key},
+    body:JSON.stringify({workspace_id:workspace,provider:'openai-personal',prompt:'Titolo',confirm_charges})
+  });
+  assert.equal((await request(true)).status,403);
+  enabled = true;
+  assert.equal((await request(false)).status,400);
+  assert.equal(outbound,0);
+  assert.deepEqual(await (await request(true)).json(),{provider:'openai-personal',draft:'Bozza personale'});
+  assert.equal(outbound,1);
 });

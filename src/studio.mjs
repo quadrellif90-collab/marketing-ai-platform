@@ -173,6 +173,16 @@ export async function studio(view, workspace, ui, pricing, tool = 'Oggi') {
     const localModel = field(panel,'Modello installato in Ollama','input',deviceModel ?? '');
     localModel.placeholder = 'Es. llama3.2';
     localModel.maxLength = 100;
+    const personalKey = field(panel,'Chiave API OpenAI personale','input',ui.personalKey?.() ?? '');
+    personalKey.type='password';
+    personalKey.autocomplete='off';
+    personalKey.spellcheck=false;
+    const forgetKey = button('Dimentica chiave',()=>{
+      personalKey.value='';
+      ui.setPersonalKey('');
+      copyStatus.textContent='Chiave personale rimossa dalla sessione.';
+    },panel);
+
     const refine = field(panel,'Come vuoi rivedere la bozza?','input','');
     refine.maxLength = 800;
     const turns = [];
@@ -194,13 +204,18 @@ export async function studio(view, workspace, ui, pricing, tool = 'Oggi') {
     if (!ui.offlineNow) {
       void ui.requestAI('GET').then(async response => {
         if (!response.ok) return;
-        const {providers} = await response.json();
-        for (const item of providers.filter(item=>item.id!=='manual')) el('option',item.label,model).value = item.id;
-        if ([...model.options].some(option=>option.value===remembered) && !model.value) model.value=remembered;
+        const {providers,preferred,ollama_model} = await response.json();
+        for (const item of providers) el('option',item.label,model).value = item.id;
+        const chosen = remembered ?? preferred;
+        if ([...model.options].some(option=>option.value===chosen) && !model.value) model.value=chosen;
+        if (!localModel.value && ollama_model) localModel.value=ollama_model;
+        modelFields();
       }).catch(()=>{});
     }
     function modelFields() {
       localModel.parentElement.hidden = model.value !== 'ollama';
+      personalKey.parentElement.hidden = model.value !== 'openai-personal';
+      forgetKey.hidden = model.value !== 'openai-personal';
     }
     model.addEventListener('change',() => {
       if (preference) { try { localStorage.setItem(preference,model.value); } catch { /* Session-only. */ } }
@@ -232,11 +247,22 @@ export async function studio(view, workspace, ui, pricing, tool = 'Oggi') {
         const available = await ui.requestAI('GET');
         if (!available.ok) throw Error('Il generatore online non è disponibile.');
         const {providers} = await available.json();
-        const provider = model.value || providers.find(item=>item.id!=='manual')?.id;
-        if (!provider) throw Error('Il generatore non è configurato. Copia il brief e usalo in ChatGPT.');
-        const response = await ui.requestAI('POST',{workspace_id:workspace.id,provider,prompt:input,history:turns});
+        const paid = ['openai','openai-personal'];
+        const provider = model.value || providers.find(item=>item.id!=='manual'&&!paid.includes(item.id))?.id;
+        if (!provider || !providers.some(item=>item.id===provider)) {
+          throw Error('Scegli un modello abilitato oppure usa il brief in ChatGPT.');
+        }
+        const key = provider==='openai-personal' ? personalKey.value.trim() : undefined;
+        if (provider==='openai-personal' && !/^sk-[A-Za-z0-9_-]{20,250}$/.test(key ?? '')) {
+          throw Error('Inserisci una chiave API OpenAI valida.');
+        }
+        const charges = paid.includes(provider);
+        if (charges && !confirm('Questa generazione può essere fatturata da OpenAI. Continuare?')) return;
+        if (key) ui.setPersonalKey(key);
+        const response = await ui.requestAI('POST',{workspace_id:workspace.id,provider,prompt:input,history:turns,confirm_charges:charges},key);
         const result = await response.json();
-        if (!response.ok || result.provider==='manual') {
+        if (result.error==='OpenAI key rejected') throw Error('OpenAI ha rifiutato la chiave personale.');
+        if (!response.ok || (result.provider==='manual' && provider!=='manual')) {
           throw Error('Quota raggiunta o generatore indisponibile. Puoi usare il brief in ChatGPT.');
         }
         generated = result.draft;

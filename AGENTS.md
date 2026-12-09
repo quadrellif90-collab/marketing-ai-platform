@@ -33,3 +33,5 @@ Il workspace Spiaggia 55 è attivo. L’importazione idempotente della base del 
 Il layout originale è condiviso da tutti i workspace su /studio. Proposte AI usa il settore corrente e salva una bozza nel tenant attivo. ChatGPT si apre separatamente e non riceve il brief tramite URL.
 
 Il guscio offline, la copia cifrata per dispositivo e il contratto di applicazione idempotente sono descritti in docs/operations.md. Mantieni i dati CRM fuori dalla copia locale e lascia le pubblicazioni online con conferma. La migrazione studio_offline_edits verifica il ruolo al momento della sincronizzazione.
+
+Il pannello Integrazioni usa impostazioni per workspace protette da RLS. Le chiavi OpenAI personali transitano per la sola richiesta con conferma di costo e restano in memoria nel browser. I collegamenti social sono URL di profilo, con pubblicazione confermata nel social.

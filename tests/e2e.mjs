@@ -47,6 +47,9 @@ const local = live ? null : createServer(async (req,res) => {
       }
     } else if (path === '/auth/v1/logout') {
       response = new Response(null,{status:204});
+    } else if (path === '/rest/v1/rpc/workspace_ai_configuration') {
+      const row = (records.get('workspace_integrations') ?? []).find(item=>item.workspace_id===JSON.parse(raw).target);
+      response = Response.json({role:'owner',...row});
     } else if (path === '/rest/v1/rpc/reserve_ai_request') {
       assert.equal(req.headers.authorization,'Bearer test-session');
       response = Response.json(true);
@@ -87,7 +90,7 @@ const local = live ? null : createServer(async (req,res) => {
           records.set(table,rows);
           response = Response.json([row]);
         } else if (method === 'PATCH') {
-          const row = rows.find(row=>target.searchParams.get('id') === 'eq.' + row.id);
+          const row = table==='workspace_integrations' ? rows.find(row=>target.searchParams.get('workspace_id')==='eq.'+row.workspace_id) : rows.find(row=>target.searchParams.get('id') === 'eq.' + row.id);
           Object.assign(row,JSON.parse(raw));
           response = Response.json([row]);
         } else {
@@ -222,10 +225,13 @@ try {
 
   await page.getByRole('button',{name:'Campagne',exact:true}).click();
   await page.getByRole('button',{name:'Assistente per le bozze'}).click();
-  await page.getByLabel('Modello',{exact:true}).selectOption('manual');
-  await page.getByLabel('Brief',{exact:true}).fill('Verifica tecnica con testo sintetico');
-  await page.getByRole('button',{name:'Genera bozza'}).click();
-  await page.getByText('Obiettivo e pubblico:',{exact:false}).waitFor();
+  await page.getByLabel('Modello AI',{exact:true}).selectOption('manual');
+  await page.getByLabel('Pubblico',{exact:true}).fill('Pubblico di test');
+  await page.getByLabel('Obiettivo',{exact:true}).fill('Verifica tecnica con testo sintetico');
+  await page.getByRole('button',{name:'Genera nello Studio'}).click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('textarea')].some(node=>node.value.includes('Obiettivo e pubblico:')));
+  await page.getByRole('button',{name:'Campagne',exact:true}).click();
+  await page.getByRole('heading',{name:'Campagne',exact:true}).waitFor();
 
   await page.getByLabel('Titolo',{exact:true}).fill('Verifica tecnica QA');
   await page.getByLabel('Data editoriale',{exact:true}).fill('2027-01-15');
@@ -305,6 +311,17 @@ try {
     await page.getByRole('button',{name:'Crea azienda'}).click();
     await page.getByRole('article').filter({hasText:'Palestra Aurora'}).getByRole('button',{name:'Apri'}).click();
     await page.getByRole('heading',{name:'Il tuo studio marketing'}).waitFor();
+    await page.getByText('Amministrazione',{exact:true}).click();
+    await page.getByRole('button',{name:'Integrazioni',exact:true}).click();
+    await page.getByRole('checkbox',{name:'Consenti chiavi API OpenAI personali'}).check();
+    await page.getByLabel('Facebook · URL del profilo',{exact:true}).fill('https://www.facebook.com/qa.studio');
+    await page.getByRole('button',{name:'Salva integrazioni'}).click();
+    await page.getByText('Integrazioni salvate.',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('link',{name:'Apri profilo Facebook'}).getAttribute('href'),'https://www.facebook.com/qa.studio');
+    await page.getByRole('button',{name:'Rimuovi Facebook'}).click();
+    await page.getByRole('button',{name:'Salva integrazioni'}).click();
+    await page.getByRole('link',{name:'Apri profilo Facebook'}).waitFor({state:'detached'});
+
     await page.getByRole('navigation',{name:'Sezioni dello Studio'}).getByRole('button',{name:'Proposte AI'}).click();
     await page.getByLabel('Pubblico',{exact:true}).fill('Principianti');
     await page.getByLabel('Obiettivo',{exact:true}).fill('Prenotare una prova');
@@ -314,6 +331,7 @@ try {
     assert.match(brief,/Palestra Aurora.*Settore: Fitness/s);
     assert.doesNotMatch(brief,/Bellaria/);
     assert.equal(await page.getByRole('link',{name:'Apri ChatGPT'}).getAttribute('href'),'https://chatgpt.com/');
+    await page.getByLabel('Modello AI',{exact:true}).selectOption('cloudflare');
     await page.getByRole('button',{name:'Genera nello Studio',exact:true}).click();
     await page.waitForFunction(()=>[...document.querySelectorAll('textarea')].some(node=>node.value==='Proposta AI per Palestra Aurora'));
     await page.getByLabel('Come vuoi rivedere la bozza?',{exact:true}).fill('Semplifica il testo');

@@ -5,6 +5,7 @@
 | Dashboard, PWA, autenticazione, aziende e ruoli | Distribuiti. Test Chromium locale (375 e 1280 px) e test HTTPS autenticato in produzione con dati sintetici. |
 | Pagina Studio per tutte le aziende | Layout dello Studio originale, pagina diretta, calendario, grafiche, Coach e archivio. Proposte per settore via gateway o brief per il proprio account ChatGPT. Preventivo stagionale in Spiaggia 55. |
 | Lavoro offline e sincronizzazione | Copia cifrata per dispositivo, bozze e dati editoriali modificabili e coda sincronizzata con conflitti conservati. |
+| Configurazione integrazioni | Pannello per azienda con permessi, modelli e profili social. Chiave OpenAI personale temporanea e con conferma costi. OAuth social da configurare con i singoli provider. |
 | Assistente e social | Conversazione con scelta modello online o Ollama locale. ChatGPT personale in scheda separata. Condivisione nativa e link ai social. L’adattatore OpenAI API richiede configurazione dedicata. |
 | Cataloghi, listini, CRM, contenuti, prompt e advertising | CRUD con policy per azienda. Listini CSV, JSON e stampa PDF. Advertising come piano operativo. |
 | Campagne, pagine pubbliche e automazioni | Approvazione, conferma, archiviazione e finestra di visibilità. Condivisione assistita su Bluesky e LinkedIn. |

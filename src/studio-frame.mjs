@@ -70,7 +70,7 @@ export function studioFrame(workspace, section, tool, tabs, openSection, ui) {
   adminNav.setAttribute('aria-label','Amministrazione');
   for (const [target,label] of [
     ...(beach ? [['catalog_items','Catalogo']] : []),['consent_events','Consensi'],['content_assets','Contenuti'],
-    ['ad_plans','Advertising'],['prompts','Prompt'],['settings','Impostazioni']
+    ['ad_plans','Advertising'],['prompts','Prompt'],['integrations','Integrazioni'],['settings','Impostazioni']
   ]) {
     if (!tabs.includes(target)) continue;
     const item = button(label,() => openSection(target),adminNav);

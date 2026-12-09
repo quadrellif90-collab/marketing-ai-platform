@@ -1,3 +1,4 @@
+import { integrations } from './integrations.mjs';
 import { offlineStudio } from './offline.mjs';
 import { studioFrame } from './studio-frame.mjs';
 import { studio } from './studio.mjs';
@@ -51,7 +52,7 @@ export default {
     if(!env.SUPABASE_URL||!env.SUPABASE_PUBLISHABLE_KEY)return reply({error:'Missing database configuration'},503);
     return reply({url:env.SUPABASE_URL,key:env.SUPABASE_PUBLISHABLE_KEY});
    }
-   if(path==='/app.js')return reply(`(${browser.toString()})(${studio.toString()},(${studioPricing.toString()})(),${studioFrame.toString()},(${offlineStudio.toString()})());`,200,'application/javascript; charset=utf-8');
+   if(path==='/app.js')return reply(`(${browser.toString()})(${studio.toString()},(${studioPricing.toString()})(),${studioFrame.toString()},(${offlineStudio.toString()})(),${integrations.toString()});`,200,'application/javascript; charset=utf-8');
    if(path==='/style.css')return reply(appStyles,200,'text/css; charset=utf-8');
    const asset=pwaAsset(path,env.APP_REVISION);
    if(asset)return asset;

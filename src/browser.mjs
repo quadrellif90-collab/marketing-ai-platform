@@ -1,5 +1,5 @@
 // Serialized as an independent browser script by the Worker.
-export function browser(studio,studioPricing,studioFrame,offline) {
+export function browser(studio,studioPricing,studioFrame,offline,integrations) {
   const root = document.querySelector('#app');
   const message = document.querySelector('#message');
   const authOnly = ['contacts', 'consent_events'];
@@ -26,6 +26,7 @@ export function browser(studio,studioPricing,studioFrame,offline) {
   let config, token, activeWorkspace, activeSection = 'campaigns';
   let selectedCampaign;
   let profile, refreshToken, vault, syncing, renewing;
+  let personalAIKey = '';
   let disconnected = !navigator.onLine;
   const networkUnavailable = () => disconnected || !navigator.onLine;
   const blockingError = text => Object.assign(Error(text),{network:false});
@@ -372,6 +373,7 @@ export function browser(studio,studioPricing,studioFrame,offline) {
     token = undefined;
     refreshToken = undefined;
     profile = undefined;
+    personalAIKey = '';
     activeWorkspace = undefined;
     vault = undefined;
     root.replaceChildren();
@@ -424,6 +426,14 @@ export function browser(studio,studioPricing,studioFrame,offline) {
     return dashboard();
   }
 
+  function requestAI(workspace,method,data,key) {
+    const headers = {Authorization:'Bearer ' + token,'Content-Type':'application/json'};
+    if (key) headers['x-studio-openai-key']=key;
+    return fetch('/api/ai?workspace_id='+encodeURIComponent(workspace.id),{
+      method,headers,cache:'no-store',body:data===undefined ? undefined : JSON.stringify(data)
+    });
+  }
+
   async function dashboard() {
     const id = ++renderId;
     const workspace = activeWorkspace;
@@ -435,6 +445,7 @@ export function browser(studio,studioPricing,studioFrame,offline) {
     const write = manage || role === 'editor';
     const offlineNow = networkUnavailable();
     const tabs = ['studio',...Object.keys(sections).filter(key => offlineNow ? offline.tables.includes(key) : manage || !authOnly.includes(key))];
+    if (!offlineNow && manage) tabs.push('integrations');
     if (!offlineNow && role === 'owner') tabs.push('settings');
     const {frame,panel} = studioFrame(workspace,section,studioTool,tabs,openSection,{element,button,write,offlineNow,workspaces:()=>workspaces()});
     async function openSection(key,recordId,tool) {
@@ -459,10 +470,11 @@ export function browser(studio,studioPricing,studioFrame,offline) {
     offlineControls(panel,workspace);
     if (tabs.includes(section)) {
       if (section === 'studio') await studio(panel,workspace,{element,button,rest,run,openSection,write,offlineNow,accountId:profile?.id ?? vault?.current().actor,
-        requestAI:(method,data)=>fetch('/api/ai',{method,headers:{
-          Authorization:'Bearer ' + token,'Content-Type':'application/json'
-        },body:data===undefined ? undefined : JSON.stringify(data)})
+        requestAI:(method,data,key)=>requestAI(workspace,method,data,key),
+        personalKey:()=>personalAIKey,setPersonalKey:key=>{personalAIKey=key;}
       },studioPricing,studioTool);
+      else if (section === 'integrations') await integrations(panel,workspace,{element,button,rest,
+        requestAI:method=>requestAI(workspace,method),refresh:dashboard,status:text=>{message.textContent=text;}});
       else if (section === 'settings') await settings(panel,workspace);
       else await records(panel,workspace,section,manage,write,openSection);
     }
@@ -516,6 +528,8 @@ export function browser(studio,studioPricing,studioFrame,offline) {
     const rows = await rest(section + '?' + tenant + '&order=' + order + ',id.asc' + (focused ? '&' + filter('id',focused) : ''));
     const contacts = consent ? await rest('contacts?select=id,name&' + tenant + '&order=name.asc,id.asc') : [];
     const contactNames = new Map(contacts.map(contact => [contact.id,contact.name]));
+    const profiles = campaigns && manage && !networkUnavailable() && rows.some(row=>row.status==='published')
+      ? (await rest('workspace_integrations?'+tenant))[0] : undefined;
     const options = {
       completed:choices(['false','true']), decision:choices(['granted','withdrawn']),
       contact_id:[['','Seleziona contatto'],...contactNames]
@@ -576,7 +590,7 @@ export function browser(studio,studioPricing,studioFrame,offline) {
       },card);
       if (!networkUnavailable() && manage && campaigns) {
         campaignActions(card,row,path);
-        if (row.status === 'published') socialLinks(card,row,workspace.slug);
+        if (row.status === 'published') socialLinks(card,row,workspace.slug,profiles);
       }
     }
     if (catalogSearch) catalogSearch.addEventListener('input',() => {
@@ -592,7 +606,7 @@ export function browser(studio,studioPricing,studioFrame,offline) {
     } else if (consent && !contacts.length) {
       element('p','Aggiungi un contatto nel CRM per registrare il suo consenso.',view);
     }
-    if (!networkUnavailable() && campaigns && write) addDraftTool(view,workspace);
+    if (!networkUnavailable() && campaigns && write) button('Assistente per le bozze',()=>openSection('studio',undefined,'Proposte AI'),view);
   }
 
   function campaignActions(card, row, path) {
@@ -607,7 +621,7 @@ export function browser(studio,studioPricing,studioFrame,offline) {
     },card);
   }
 
-  function socialLinks(card, row, slug) {
+  function socialLinks(card, row, slug, profiles) {
     const now = Date.now();
     if ((row.starts_at && Date.parse(row.starts_at) > now) || (row.ends_at && Date.parse(row.ends_at) <= now)) return;
     const url = new URL('/p/' + encodeURIComponent(slug) + '#campagna-' + row.id, location.origin);
@@ -620,6 +634,15 @@ export function browser(studio,studioPricing,studioFrame,offline) {
     ];
     const nav = element('nav',undefined,card);
     nav.setAttribute('aria-label','Condivisione campagna');
+    for (const [platform,label] of [['instagram','Instagram'],['facebook','Facebook'],['linkedin','LinkedIn'],['bluesky','Bluesky'],['whatsapp','WhatsApp Business']]) {
+      const href = profiles?.[platform+'_url'];
+      if (!href) continue;
+      const link = element('a','Profilo '+label,nav);
+      link.href = href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+    }
+
     if (navigator.share) button('Condividi dal dispositivo',async () => {
       try { await navigator.share({title:row.title,url:url.href}); }
       catch (error) { if (error.name!=='AbortError') throw error; }
@@ -657,33 +680,6 @@ export function browser(studio,studioPricing,studioFrame,offline) {
     },view);
     button('Esporta JSON',() => download(JSON.stringify(priceList,null,2),'application/json','json'),view);
     button('Stampa listino / PDF',() => window.print(),view);
-  }
-
-  function addDraftTool(view, workspace) {
-    button('Assistente per le bozze', async () => {
-      const headers = {Authorization:'Bearer ' + token,'Content-Type':'application/json'};
-      const lookup = await fetch('/api/ai',{headers});
-      if (!lookup.ok) throw Error('Assistente temporaneamente non disponibile.');
-      const {providers} = await lookup.json();
-      const panel = element('section',undefined,view);
-      element('h3','Genera una bozza',panel);
-      element('p','Descrivi obiettivo, pubblico e offerta verificata. Usa un riepilogo senza dati personali.',panel);
-      const output = element('pre',undefined,panel);
-      output.setAttribute('aria-live','polite');
-      const draftForm = form(panel,['provider','brief'],{provider:providers[0]?.id},async values => {
-        output.textContent = '';
-        const response = await fetch('/api/ai',{
-          method:'POST',headers,body:JSON.stringify({workspace_id:workspace.id,prompt:values.brief,provider:values.provider})
-        });
-        if (!response.ok && response.status !== 429) throw Error('Generazione non riuscita.');
-        const result = await response.json();
-        if (result.provider === 'manual') {
-          message.textContent = response.status === 429 ? 'Quota giornaliera raggiunta. Puoi usare il modello manuale.' : 'Modello manuale disponibile.';
-        }
-        output.textContent = result.draft;
-      },'Genera bozza',{provider:providers.map(({id,label})=>[id,label])});
-      draftForm.querySelector('textarea').focus();
-    },view);
   }
 
   const emailLinkTypes = ['invite','magiclink','signup','recovery'];
