@@ -50,6 +50,14 @@ begin
   update public.workspace_social_posts set state='unknown' where workspace_id=target;
   if found then raise exception 'Completed receipt could be overwritten'; end if;
 
+  insert into public.workspace_social_accounts(workspace_id,account_id,provider,profile_name,expires_at,token_box)
+    values (target,auth.uid(),'meta','Test Page',now()+interval '1 hour',repeat('x',40));
+  insert into public.workspace_social_posts(workspace_id,account_id,campaign_id,provider) values
+    (target,auth.uid(),campaign,'facebook'), (target,auth.uid(),campaign,'instagram');
+  if (select count(*) from public.workspace_social_posts where workspace_id=target and campaign_id=campaign) <> 3 then
+    raise exception 'Social receipts were not independent between networks';
+  end if;
+
   perform set_config('request.jwt.claim.sub','8d041dea-e976-4dcf-b273-4012fdc09912',true);
   if exists(select from public.workspace_social_accounts where workspace_id=target) or
      exists(select from public.workspace_social_posts where workspace_id=target) then

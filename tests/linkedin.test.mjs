@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.mjs';
-import { linkedinText } from '../src/linkedin.mjs';
+import { socialText as linkedinText } from '../src/social.mjs';
 
 const origin = 'https://studio.example';
 const workspace = '10000000-0000-4000-8000-000000000001';

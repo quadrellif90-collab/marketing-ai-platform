@@ -18,7 +18,7 @@ const metadata = {
       .map(([name,text])=>({name,text,type:'plain_text'})),
     {name:'AI',type:'ai'}
   ],
-  observability:{enabled:true,head_sampling_rate:0.1}
+  observability:{enabled:true,head_sampling_rate:0.1,redact_query_string:true}
 };
 const form = new FormData();
 form.append('metadata',new Blob([JSON.stringify(metadata)],{type:'application/json'}));

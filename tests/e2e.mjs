@@ -43,7 +43,7 @@ const local = live ? null : createServer(async (req,res) => {
         if (method === 'PUT') assert.deepEqual(JSON.parse(raw),{password:'test activation only'});
         response = Response.json({id:'local-user',email,email_confirmed_at:'2026-12-08T00:00:00Z'});
       } else {
-        response = Response.json({id:'local-user'});
+        response = Response.json(testUser);
       }
     } else if (path === '/auth/v1/logout') {
       response = new Response(null,{status:204});
@@ -314,6 +314,42 @@ try {
     await page.getByText('Amministrazione',{exact:true}).click();
     await page.getByRole('button',{name:'Integrazioni',exact:true}).click();
     await page.getByText('Il collegamento diretto richiede la configurazione dell’app LinkedIn.',{exact:true}).waitFor();
+    await page.getByText('Il collegamento diretto richiede la configurazione dell’app Meta.',{exact:true}).waitFor();
+    let metaConnected=false;
+    const mockMeta='**/api/social/meta?*';
+    await page.route(mockMeta,async route=>{
+      const request=route.request();
+      const pageProfile={name:'Pagina Palestra',instagram:'palestra',expiresAt:'2099-01-01T10:00:00Z'};
+      if (request.method()==='GET') return route.fulfill({json:{configured:true,connected:metaConnected,profile:metaConnected?pageProfile:null}});
+      if (request.method()==='DELETE') {
+        metaConnected=false;
+        return route.fulfill({json:{connected:false}});
+      }
+      switch (request.postDataJSON().action) {
+        case 'start': return route.fulfill({json:{url:url+'/oauth/meta?state=meta-state&code=meta-code',state:'meta-state'}});
+        case 'connect':
+          assert.equal(request.postDataJSON().code,'meta-code');
+          return route.fulfill({json:{selection:'verified-choice',choices:[{id:'123',name:'Pagina Palestra',instagram:'palestra'}]}});
+        case 'select':
+          assert.deepEqual(request.postDataJSON(),{action:'select',selection:'verified-choice',page:'123'});
+          metaConnected=true;
+          return route.fulfill({json:{connected:true}});
+        default: assert.fail('Unexpected Meta action');
+      }
+    });
+    await page.getByRole('navigation',{name:'Sezioni dello Studio'}).getByRole('button',{name:'Oggi',exact:true}).click();
+    await page.getByText('Amministrazione',{exact:true}).click();
+    await page.getByRole('button',{name:'Integrazioni',exact:true}).click();
+    await page.getByRole('button',{name:'Collega pagina Facebook',exact:true}).click();
+    await page.getByRole('combobox',{name:'Pagina aziendale autorizzata'}).waitFor();
+    await page.getByRole('button',{name:'Salva pagina scelta'}).click();
+    await page.getByText('Pagina Meta collegata.',{exact:true}).waitFor();
+    await page.getByText(/Pagina Palestra · Instagram @palestra/).waitFor();
+    page.once('dialog',dialog=>dialog.accept());
+    await page.getByRole('button',{name:'Scollega pagina Facebook'}).click();
+    await page.getByText('Meta scollegato dallo Studio.',{exact:true}).waitFor();
+    await page.unroute(mockMeta);
+
     await page.getByRole('checkbox',{name:'Consenti chiavi API OpenAI personali'}).check();
     await page.getByLabel('Facebook · URL del profilo',{exact:true}).fill('https://www.facebook.com/qa.studio');
     await page.getByRole('button',{name:'Salva integrazioni'}).click();
@@ -375,6 +411,7 @@ try {
 
   }
   console.log('Browser E2E: sign-in, workspace, content, CRM opt-out, manual AI, approval, publication, archive, PWA and responsive layout passed.');
+  if (!live) console.log('Browser E2E: simulated Meta callback, page selection and disconnect passed.');
 } finally {
   await browser?.close();
   local?.close();

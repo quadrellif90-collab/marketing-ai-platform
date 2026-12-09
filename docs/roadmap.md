@@ -5,10 +5,10 @@
 | Dashboard, PWA, autenticazione, aziende e ruoli | Distribuiti. Test Chromium locale (375 e 1280 px) e test HTTPS autenticato in produzione con dati sintetici. |
 | Pagina Studio per tutte le aziende | Layout dello Studio originale, pagina diretta, calendario, grafiche, Coach e archivio. Proposte per settore via gateway o brief per il proprio account ChatGPT. Preventivo stagionale in Spiaggia 55. |
 | Lavoro offline e sincronizzazione | Copia cifrata per dispositivo, bozze e dati editoriali modificabili e coda sincronizzata con conflitti conservati. |
-| Configurazione integrazioni | Pannello per azienda con permessi, modelli e profili social. Chiave OpenAI personale temporanea e con conferma costi. OAuth LinkedIn implementato. Attivazione e collaudo con app LinkedIn Developer e profilo di test ancora aperti. |
+| Configurazione integrazioni | Pannello per azienda con permessi, modelli e profili social. Chiave OpenAI personale temporanea e con conferma costi. OAuth Meta e LinkedIn implementato. App Developer, permessi e collaudo con profili di prova ancora aperti. |
 | Assistente e social | Conversazione con scelta modello online o Ollama locale. ChatGPT personale in scheda separata. Condivisione nativa e link ai social. L’adattatore OpenAI API richiede configurazione dedicata. |
 | Cataloghi, listini, CRM, contenuti, prompt e advertising | CRUD con policy per azienda. Listini CSV, JSON e stampa PDF. Advertising come piano operativo. |
-| Campagne, pagine pubbliche e automazioni | Approvazione, conferma, archiviazione e finestra di visibilità. Condivisione assistita e pubblicazione LinkedIn con conferma, testo di anteprima e ricevuta idempotente. |
+| Campagne, pagine pubbliche e automazioni | Approvazione, conferma, archiviazione e finestra di visibilità. Condivisione assistita. Pubblicazione diretta da Facebook, Instagram professionale e LinkedIn con conferma e ricevuta per rete. |
 | AI e MCP | Gateway autenticato con quote, fallback manuale e MCP in sola lettura. Workers AI, modello manuale e MCP verificati in produzione. Provider esterni configurabili con chiavi dedicate. |
 | Cloudflare e Supabase | Worker dedicato e migrazioni applicate a Studio55 Platform. Usa `/health` come riferimento per la revisione effettiva. |
 | Appwrite | Feed, consegna cifrata e ricostruzione verificati con un giornale sintetico. Accesso al progetto, Cron, prova di replica reale e failover da completare. |
@@ -20,3 +20,7 @@ Il rilascio del 2026-12-08 ha pubblicato `fab3075f936118ea01af59e4944901a12c362d
 Il [tentativo di CI ospitata](https://github.com/quadrellif90-collab/marketing-ai-platform/actions/runs/48098196948) non ha ricevuto un runner. La piattaforma è stata distribuita tramite il connettore Cloudflare con le verifiche eseguite nell’ambiente Cloud. La messa in servizio completa richiede account reali, collaudo live, verifica di spesa e ripristini riusciti. Aggiorna questa pagina insieme ad AGENTS.md dopo ogni rilascio.
 
 La migrazione `20261209091027_linkedin_social_connections` è applicata a Supabase. Il test di pubblicazione usa risposte simulate del provider, senza pubblicare messaggi reali. Lo Studio rende disponibile il collegamento dopo la configurazione dell’app LinkedIn sul Worker.
+
+La migrazione `20261209091842_meta_social_connections` è applicata a Supabase. Il test Node verifica la scelta della pagina e la pubblicazione su Facebook e Instagram con Graph API simulata. Chromium verifica l’apertura del callback e la scelta e rimozione della pagina. Il collaudo esterno attende l’accesso Meta Developer e una pagina di prova. Per Instagram è richiesto un URL JPEG pubblico.
+
+Il [job GitHub](https://github.com/quadrellif90-collab/marketing-ai-platform/actions/runs/48268372239) è stato bloccato prima degli step. La connessione GitHub non dispone di permessi amministrativi sui runner. Appwrite richiede una sessione Cloud con accesso all’organizzazione. Nessun piano a pagamento è stato attivato. Per il backup reale servono accesso TLS PostgreSQL, chiave pubblica age e destinazione esterna autorizzata.

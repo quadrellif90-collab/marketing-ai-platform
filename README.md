@@ -13,6 +13,6 @@ Usa Node.js 24. Esegui `npm ci`, `npm run check`, `npm test` e `npx playwright i
 
 Per avviare il Worker in locale usa Wrangler con `SUPABASE_URL` e `SUPABASE_PUBLISHABLE_KEY` di un progetto di test. `/health` espone la revisione, `/mcp` serve richieste JSON-RPC con un token Supabase e `/p/<slug>` espone le campagne attive.
 
-Sul Worker condiviso, i titolari possono gestire modelli e profili in **Amministrazione → Integrazioni**. L’attivazione della pubblicazione diretta da LinkedIn è documentata nelle [istruzioni operative](docs/operations.md#pubblicazione-diretta-da-un-profilo-linkedin).
+Sul Worker condiviso, i titolari possono gestire modelli e profili in **Amministrazione → Integrazioni**. Le istruzioni operative descrivono l’attivazione della pubblicazione diretta da [Facebook e Instagram](docs/operations.md#pubblicazione-diretta-da-facebook-e-instagram) e da [LinkedIn](docs/operations.md#pubblicazione-diretta-da-un-profilo-linkedin).
 
 Licenza proprietaria. Consulta [LICENSE](LICENSE).
