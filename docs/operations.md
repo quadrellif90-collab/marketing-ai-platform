@@ -69,7 +69,7 @@ La PWA originale salva le modifiche del proprietario in IndexedDB. Per migrare a
 
 Aprendo Spiaggia 55 Bellaria si entra nello Studio operativo. **Oggi** mostra attività aperte e suggerimenti dal workspace. **Calendario** filtra le campagne per mese e canale, mostra il testo e apre la scheda della singola campagna. **Preventivo** calcola dalle voci del catalogo 2027 applicando le regole del motore originale. In caso di soggiorno a cavallo fra le stagioni richiede un preventivo manuale. **Grafiche** esporta PNG in quattro formati con titolo, palette e foto facoltativa elaborata nel browser. **Archivio** esporta campagne, attività e tariffe in JSON e collega il kit originale.
 
-Studio e amministrazione usano gli stessi record Supabase. Il calcolo e la grafica avvengono nel browser dopo il caricamento dei record. L’apertura del workspace e la persistenza delle modifiche richiedono rete. La PWA originale conserva i suoi strumenti di lavoro offline e il suo formato di backup.
+Studio e amministrazione usano gli stessi record Supabase. Il calcolo e la grafica avvengono nel browser dopo il caricamento dei record. Per aprire il workspace e salvare senza rete, prepara prima la copia cifrata sul dispositivo. La PWA originale conserva il proprio archivio separato e il suo formato di backup.
 
 
 ### Layout condiviso e proposta AI
@@ -85,7 +85,7 @@ Apri un’azienda online e seleziona **Lavoro offline → Abilita offline**. Imp
 
 Creazione e modifica di campagne in bozza, attività, listino, contenuti e prompt vengono registrate localmente. Al rientro online, con lo Studio aperto, la coda usa la sessione rinnovata per inviare modifiche idempotenti. Supabase verifica nuovamente il ruolo e confronta i soli campi cambiati. Se un campo è stato modificato altrove, conserva la coda e mostra il conflitto. Da **Lavoro offline** puoi esportarla e ricaricare la versione online dopo aver deciso quali modifiche ripetere. Pubblicazione, eliminazioni, ruoli e CRM si gestiscono con connessione attiva.
 
-La Service Worker memorizza esclusivamente il guscio pubblico dell’app e la configurazione pubblicabile. I dati privati restano nella copia cifrata. La coda parte con l’app aperta. Se la sessione cloud è scaduta, accedi online e riapri la copia con la passphrase dal pannello Lavoro offline. Per un dispositivo condiviso blocca la copia uscendo dallo Studio o rimuovila esplicitamente dal pannello.
+Il service worker memorizza esclusivamente il guscio pubblico dell’app e la configurazione pubblicabile. I dati privati restano nella copia cifrata. La coda parte con l’app aperta. Se la sessione cloud è scaduta, accedi online e riapri la copia con la passphrase dal pannello Lavoro offline. Per un dispositivo condiviso blocca la copia uscendo dallo Studio o rimuovila esplicitamente dal pannello.
 
 ## Modelli e condivisione
 
