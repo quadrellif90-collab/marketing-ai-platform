@@ -1,7 +1,3 @@
-const bindings = [
-  'APPWRITE_ENDPOINT','APPWRITE_PROJECT_ID','APPWRITE_DATABASE_ID','APPWRITE_COLLECTION_ID',
-  'APPWRITE_API_KEY','REPLICATION_AES_KEY','SUPABASE_REPLICATION_KEY'
-];
 const encode = value => btoa(Array.from(new Uint8Array(value), byte => String.fromCharCode(byte)).join(''));
 const decode = value => Uint8Array.from(atob(value), char => char.charCodeAt(0));
 const text = new TextEncoder();
@@ -37,27 +33,39 @@ export async function decryptReplicationDocument(document, key) {
 }
 
 export async function replicate(env) {
-  if (!bindings.some(name => env[name])) return 0;
-  if (!bindings.every(name => env[name])) throw Error('Replication configuration is incomplete');
-  const endpoint = new URL(env.APPWRITE_ENDPOINT);
-  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) throw Error('Invalid Appwrite endpoint');
+  const scoped = env.STUDIO_REPLICATION_TOKEN;
+  const dbKey = scoped ? env.SUPABASE_PUBLISHABLE_KEY : env.SUPABASE_REPLICATION_KEY;
+  const proxy = env.APPWRITE_INGEST_URL;
+  const direct = env.APPWRITE_ENDPOINT;
+  if (![proxy,direct,scoped,env.SUPABASE_REPLICATION_KEY].some(Boolean)) return 0;
+  const access = proxy ? env.APPWRITE_INGEST_TOKEN : env.APPWRITE_API_KEY;
+  if (!access || !dbKey || !env.REPLICATION_AES_KEY ||
+      (!proxy && ![direct,env.APPWRITE_PROJECT_ID,env.APPWRITE_DATABASE_ID,env.APPWRITE_COLLECTION_ID].every(Boolean))) {
+    throw Error('Replication configuration is incomplete');
+  }
+  const endpoint = new URL(proxy || direct);
+  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
+    throw Error('Invalid Appwrite endpoint');
+  }
   const cryptoKey = await replicationKey(env.REPLICATION_AES_KEY);
   const db = env.SUPABASE_URL + '/rest/v1/rpc/';
-  const dbKey = env.SUPABASE_REPLICATION_KEY;
   const dbHeaders = {apikey:dbKey,'content-type':'application/json'};
-  if (dbKey.startsWith('eyJ')) dbHeaders.Authorization = 'Bearer ' + dbKey;
+  if (scoped) dbHeaders['x-studio-replication-key'] = scoped;
+  else if (dbKey.startsWith('eyJ')) dbHeaders.Authorization = 'Bearer ' + dbKey;
   async function rpc(name, data) {
     const response = await fetch(db + name,{
       method:'POST',headers:dbHeaders,body:JSON.stringify(data),signal:AbortSignal.timeout(6000)
     });
-    if (!response.ok) throw Error('Replication database request failed');
+    if (!response.ok) throw Error('Replication database request failed: '+name+' '+response.status);
     return response;
   }
-  const events = await (await rpc('pending_replication_events',{})).json();
-  const appwrite = endpoint.href.replace(/\/$/,'') + '/databases/' + encodeURIComponent(env.APPWRITE_DATABASE_ID)
+  const events = await (await rpc(scoped ? 'studio_replication_take' : 'pending_replication_events',{})).json();
+  const target = endpoint.href.replace(/\/$/,'');
+  const appwrite = proxy ? target : target + '/databases/' + encodeURIComponent(env.APPWRITE_DATABASE_ID)
     + '/collections/' + encodeURIComponent(env.APPWRITE_COLLECTION_ID) + '/documents';
-  const headers = {'X-Appwrite-Project':env.APPWRITE_PROJECT_ID,'X-Appwrite-Key':env.APPWRITE_API_KEY,'content-type':'application/json'};
-  for (const event of events) {
+  const headers = proxy ? {'x-studio-appwrite-token':access} : {'X-Appwrite-Project':env.APPWRITE_PROJECT_ID,'X-Appwrite-Key':access};
+  headers['content-type'] = 'application/json';
+  const results = await Promise.allSettled(events.map(async event => {
     if (!validSequence(event.sequence) || (event.operation !== 'DELETE' && !event.payload)) {
       throw Error('Replication event lacks a valid snapshot');
     }
@@ -73,9 +81,11 @@ export async function replicate(env) {
       const existing = await decryptReplicationDocument(await current.json(),cryptoKey);
       if (JSON.stringify(existing) !== JSON.stringify(event)) throw Error('Replication document conflict');
     } else if (!response.ok) {
-      throw Error('Appwrite rejected replication event');
+      throw Error('Appwrite rejected replication event: '+response.status);
     }
-    await rpc('acknowledge_replication_event',{target:event.sequence});
-  }
+    await rpc(scoped ? 'studio_replication_ack' : 'acknowledge_replication_event',{target:event.sequence});
+  }));
+  const failed = results.find(result=>result.status==='rejected');
+  if (failed) throw failed.reason;
   return events.length;
 }

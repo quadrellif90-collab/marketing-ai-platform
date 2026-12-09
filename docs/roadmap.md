@@ -11,7 +11,7 @@
 | Campagne, pagine pubbliche e automazioni | Approvazione, conferma, archiviazione e finestra di visibilità. Condivisione assistita. Pubblicazione diretta da Facebook, Instagram professionale e LinkedIn con conferma e ricevuta per rete. |
 | AI e MCP | Gateway autenticato con quote, fallback manuale e MCP in sola lettura. Workers AI, modello manuale e MCP verificati in produzione. Provider esterni configurabili con chiavi dedicate. |
 | Cloudflare e Supabase | Worker `studio55` sul nuovo indirizzo principale e migrazioni applicate a Studio55 Platform. Usa `/health` come riferimento per la revisione effettiva. |
-| Appwrite | Feed, consegna cifrata e ricostruzione verificati con un giornale sintetico. Accesso al progetto, Cron, prova di replica reale e failover da completare. |
+| Appwrite | Progetto Free con indirizzo secondario e giornale cifrato. Il failover dati resta una procedura controllata. |
 | Sicurezza, CI/CD e backup | RLS e test transazionali verificati su Supabase. GitHub è usato per il backup del sorgente. Rilascio diretto da Cloudflare. Ripristino cifrato verificato in un PostgreSQL 17 isolato con dati sintetici. Restano backup di produzione e prova del relativo ripristino. |
 | Avvio commerciale | Workspace assegnato al titolare. Importazione della base originale verificata con 30 bozze, 32 attività, 384 tariffe, 4 contenuti e 1 prompt. Eventuali modifiche salvate sul dispositivo richiedono il backup JSON dell’Archivio originale. Registrazione pubblica da collaudare con una destinazione SMTP autorizzata. |
 
@@ -25,4 +25,4 @@ La migrazione `20261209091842_meta_social_connections` è applicata a Supabase. 
 
 Il [job GitHub](https://github.com/quadrellif90-collab/marketing-ai-platform/actions/runs/48268372239) è stato bloccato prima degli step. La connessione GitHub non dispone di permessi amministrativi sui runner. Appwrite richiede una sessione Cloud con accesso all’organizzazione. Nessun piano a pagamento è stato attivato. Per il backup reale servono accesso TLS PostgreSQL, chiave pubblica age e destinazione esterna autorizzata.
 
-Studio55 è il nome pubblico e Marketing AI Platform il sottotitolo. Il Worker usa il nome `studio55` e l’indirizzo precedente consente di sincronizzare i dispositivi che avevano preparato la copia offline. L’inventario iniziale conta 452 eventi in attesa di replica e zero consegnati. Il dominio Appwrite richiede accesso al progetto collegato e collaudo di hosting e replica. La rinomina del repository esistente è in attesa di permessi amministrativi.
+Studio55 è il nome pubblico e Marketing AI Platform il sottotitolo. Il Worker usa il nome `studio55` e l’indirizzo precedente consente di sincronizzare i dispositivi che avevano preparato la copia offline. L’inventario iniziale conta 452 eventi in attesa di replica e zero consegnati. Il dominio Appwrite è `studio55.fra.appwrite.run`. La rinomina del repository esistente è in attesa di permessi amministrativi.
