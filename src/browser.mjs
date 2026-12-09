@@ -1,5 +1,5 @@
 // Serialized as an independent browser script by the Worker.
-export function browser(studio,studioPricing,studioFrame) {
+export function browser(studio,studioPricing,studioFrame,offline) {
   const root = document.querySelector('#app');
   const message = document.querySelector('#message');
   const authOnly = ['contacts', 'consent_events'];
@@ -16,7 +16,7 @@ export function browser(studio,studioPricing,studioFrame) {
   const labels = {
     provider:'Modello', brief:'Brief', name:'Nome', title:'Titolo', slug:'Indirizzo pubblico', sector:'Settore', description:'Descrizione',
     price_cents:'Prezzo in centesimi', currency:'Valuta', body:'Testo', channel:'Canale', email:'Email',
-    password:'Password', activation_link:'Link ricevuto per email', phone:'Telefono', contact_id:'Contatto', decision:'Consenso', evidence:'Evidenza',
+    password:'Password', offline_key:'Passphrase offline', activation_link:'Link ricevuto per email', phone:'Telefono', contact_id:'Contatto', decision:'Consenso', evidence:'Evidenza',
     completed:'Completato', editorial_date:'Data editoriale', due_at:'Scadenza', starts_at:'Inizio', ends_at:'Fine', user_id:'ID utente',
     role:'Ruolo', draft:'Bozza', approved:'Approvata', published:'Pubblicata', archived:'Archiviata',
     granted:'Concesso', withdrawn:'Revocato', owner:'Titolare', admin:'Amministratore', editor:'Editor',
@@ -25,6 +25,11 @@ export function browser(studio,studioPricing,studioFrame) {
   const dates = ['due_at', 'starts_at', 'ends_at'];
   let config, token, activeWorkspace, activeSection = 'campaigns';
   let selectedCampaign;
+  let profile, refreshToken, vault, syncing, renewing;
+  let disconnected = !navigator.onLine;
+  const networkUnavailable = () => disconnected || !navigator.onLine;
+  const blockingError = text => Object.assign(Error(text),{network:false});
+
   const directStudio = location.pathname === '/studio';
   let studioTool = 'Oggi';
   let renderId = 0;
@@ -56,14 +61,25 @@ export function browser(studio,studioPricing,studioFrame) {
     return node;
   }
 
-  async function api(path, method = 'GET', data) {
+  async function api(path, method = 'GET', data, retry = true) {
     const isTable = path.startsWith('/rest/v1/') && !path.includes('/rpc/');
     const headers = {apikey:config.key, 'Content-Type':'application/json'};
     if (token) headers.Authorization = 'Bearer ' + token;
     if (isTable && method !== 'GET') headers.Prefer = 'return=representation';
-    const response = await fetch(config.url + path, {method, headers, cache:'no-store', body:data === undefined ? undefined : JSON.stringify(data)});
+    let response;
+    try {
+      response = await fetch(config.url + path, {method, headers, cache:'no-store', body:data === undefined ? undefined : JSON.stringify(data)});
+      disconnected = false;
+    } catch (error) {
+      disconnected = true;
+      throw Object.assign(Error('Connessione assente.'),{network:true,cause:error});
+    }
     if (!response.ok) {
-      if (response.status === 401 && token) showLogin();
+      if (response.status === 401 && token && refreshToken && retry) {
+        await renewSession();
+        return api(path,method,data,false);
+      }
+      if (response.status === 401 && token && !vault) showLogin();
       const errors = {
         400:'Controlla i valori inseriti.',401:'Credenziali o sessione non valide.',
         403:'Permessi insufficienti per questa operazione.',409:'Il dato esiste già o è collegato a un altro elemento.'
@@ -77,9 +93,204 @@ export function browser(studio,studioPricing,studioFrame) {
     return result;
   }
 
-  function rest(path, method, data) {
-    return api('/rest/v1/' + path, method, data);
+  function acceptSession(session) {
+    token = session.access_token;
+    refreshToken = session.refresh_token ?? null;
+    profile = session.user ?? profile;
   }
+
+  async function renewSession() {
+    if (!refreshToken) throw blockingError('Accedi online per riprendere la sincronizzazione.');
+    if (renewing) return renewing;
+    renewing = (async () => {
+      const session = await api('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:refreshToken},false);
+      if (!session?.access_token || (vault && session.user?.id !== vault.current().actor)) {
+        throw blockingError('Accedi online con l’account della copia locale.');
+      }
+      acceptSession(session);
+      if (vault) await vault.change(state=>{state.refresh=refreshToken;});
+    })().finally(()=>{renewing=undefined;});
+    return renewing;
+  }
+
+  async function refreshCopy(workspace) {
+    const currentVault = vault;
+    const target = filter('workspace_id',workspace.id);
+    const [role,...collections] = await Promise.all([
+      api('/rest/v1/rpc/workspace_access','POST',{target:workspace.id}),
+      ...offline.tables.map(async entity => {
+        const rows = [];
+        for (let offset=0;offset<10000;offset+=500) {
+          const page = await api('/rest/v1/'+entity+'?'+target+'&order=id.asc&limit=500&offset='+offset);
+          rows.push(...page);
+          if (page.length<500) return rows;
+        }
+        throw Error('La copia locale supera il limite di 10.000 righe in una sezione.');
+      })
+    ]);
+    if (!role) throw blockingError('L’azienda non è più disponibile al tuo account.');
+    await currentVault.change(state => {
+      if (state.queue.some(edit=>edit.target===workspace.id)) return;
+      state.roles[workspace.id]=role;
+      state.workspaces = state.workspaces.filter(row=>row.id!==workspace.id).concat(workspace);
+      state.snapshots[workspace.id] = Object.fromEntries(offline.tables.map((entity,index)=>[entity,collections[index]]));
+    });
+  }
+
+  async function synchronize() {
+    if (!vault || networkUnavailable()) return;
+    if (syncing) return syncing;
+    const currentVault = vault;
+    syncing = (async () => {
+      if (!token) await renewSession();
+      if (profile?.id !== currentVault.current().actor) throw blockingError('Accedi con l’account della copia locale.');
+      const touched = new Set();
+      while (vault===currentVault && currentVault.current().queue.length) {
+        const edit = currentVault.current().queue[0];
+        const outcome = await api('/rest/v1/rpc/apply_studio_edit','POST',edit);
+        if (outcome !== 'applied') {
+          throw blockingError(outcome==='conflict'
+            ? 'Conflitto con una modifica online. Le modifiche locali sono conservate in Lavoro offline.'
+            : 'Il tuo ruolo non consente più di sincronizzare queste modifiche.');
+        }
+        touched.add(edit.target);
+        await currentVault.change(state=>{state.queue=state.queue.filter(row=>row.operation!==edit.operation);});
+      }
+      if (vault!==currentVault) return;
+      for (const target of touched) {
+        const workspace = currentVault.current().workspaces.find(row=>row.id===target);
+        if (workspace) await refreshCopy(workspace);
+      }
+    })().finally(()=>{syncing=undefined;});
+    return syncing;
+  }
+
+  async function rest(path, method = 'GET', data) {
+    const [entity,query] = path.split('?');
+    const workspace = method==='POST' ? data?.workspace_id : new URLSearchParams(query).get('workspace_id')?.slice(3);
+    const available = vault?.current();
+    if (available?.snapshots[workspace] && offline.tables.includes(entity) &&
+        (method==='POST' || method==='PATCH') && data && !('status' in data)) {
+      let staged;
+      await vault.change(state=>{staged=offline.stage(state,path,method,data);});
+      if (!networkUnavailable()) {
+        try { await synchronize(); } catch (error) { message.textContent=error.message; }
+      }
+      return staged;
+    }
+
+    function readLocal() {
+      if (!vault) throw Error('Accedi online o sblocca una copia offline.');
+      const local = vault.current();
+      if (entity==='rpc/workspace_access') return local.roles[data.target] ?? null;
+      if (method==='GET') return offline.localRows(local,path);
+      throw Error('Questa operazione richiede una connessione.');
+    }
+    if (networkUnavailable()) return readLocal();
+    if (available?.queue.some(edit=>edit.target===workspace) && offline.tables.includes(entity)) {
+      return readLocal();
+    }
+    try {
+      return await api('/rest/v1/' + path, method, data);
+    } catch (error) {
+      if (error.network && (method==='GET' || entity==='rpc/workspace_access')) return readLocal();
+      throw error;
+    }
+  }
+
+  function offlineControls(parent, workspace) {
+    const details = element('details',undefined,parent);
+    element('summary','Lavoro offline',details);
+    const state = vault?.current();
+    const available = state?.snapshots[workspace.id];
+    const pending = state?.queue.length ?? 0;
+    const status = element('p',available
+      ? 'Copia cifrata su questo dispositivo · ' + pending + ' modifiche in attesa'
+      : 'Scarica campagne, roadmap, listino, contenuti e prompt per questo dispositivo.',details);
+    if (available) status.dataset.offlinePending = 'true';
+    if (!vault) {
+      if (networkUnavailable()) return;
+      const enable = form(details,['offline_key'],{},async values => {
+        profile ??= await api('/auth/v1/user');
+        if (!profile?.email || !profile?.id) throw Error('Accedi con un account verificato.');
+        vault = await offline.get(profile.email,values.offline_key,profile.id);
+        await vault.change(copy=>{copy.refresh=refreshToken;});
+        await synchronize();
+        await refreshCopy(workspace);
+        await dashboard();
+      },'Abilita offline');
+      enable.elements.offline_key.minLength = 12;
+    } else {
+      button(available ? 'Sincronizza e aggiorna copia' : 'Scarica questa azienda',async () => {
+        if (!navigator.onLine) throw Error('Attendi il ritorno della connessione.');
+        disconnected=false;
+        await synchronize();
+        await refreshCopy(workspace);
+        await dashboard();
+      },details);
+      if (pending) {
+        button('Esporta modifiche in attesa',() => {
+          const blob = new Blob([JSON.stringify(vault.current().queue,null,2)],{type:'application/json'});
+          const href = URL.createObjectURL(blob);
+          const link = element('a');
+          link.href=href;
+          link.download='studio-modifiche-in-attesa.json';
+          link.click();
+          setTimeout(()=>URL.revokeObjectURL(href),1000);
+        },details);
+        if (!networkUnavailable()) button('Ricarica la copia online',async () => {
+          if (!confirm('Rimuovere le modifiche locali in attesa per questa azienda e ricaricare la versione online?')) return;
+          const previous = vault.current().queue;
+          await vault.change(copy=>{copy.queue=previous.filter(edit=>edit.target!==workspace.id);});
+          await refreshCopy(workspace);
+          await dashboard();
+        },details);
+      }
+      button('Rimuovi copia dal dispositivo',async () => {
+        if (!confirm('Rimuovere la copia offline di tutte le aziende di questo account da questo dispositivo? '+pending+' modifiche locali in attesa andranno perse.')) return;
+        await vault.forget();
+        vault=undefined;
+        if (networkUnavailable()) showLogin();
+        else await dashboard();
+      },details);
+    }
+  }
+
+  function showOfflineLogin() {
+    root.replaceChildren();
+    element('h2','Sblocca lo Studio offline',root);
+    const unlock = form(root,['email','offline_key'],{},async values => {
+      if (!indexedDB) throw Error('Questo browser non dispone di spazio offline.');
+      vault = await offline.get(values.email,values.offline_key);
+      refreshToken = vault.current().refresh;
+      token = undefined;
+      profile = undefined;
+      disconnected = true;
+      await workspaces(directStudio);
+      if (navigator.onLine) reconnect();
+    },'Sblocca');
+    unlock.elements.email.required = true;
+    button('Torna all’accesso',showLogin,root);
+  }
+
+  function reconnect() {
+    if (!vault) return;
+    disconnected=false;
+    void run(async () => {
+      await synchronize();
+      const badge = document.querySelector('.studio-online');
+      if (badge) badge.textContent = 'Studio online';
+      const status = document.querySelector('[data-offline-pending]');
+      if (status && vault) status.textContent = 'Copia cifrata su questo dispositivo · ' + vault.current().queue.length + ' modifiche in attesa';
+    });
+  }
+
+  window.addEventListener('online',reconnect);
+  window.addEventListener('offline',()=>{
+    disconnected=true;
+    const badge = document.querySelector('.studio-online');
+    if (badge) badge.textContent='Studio offline';
+  });
 
   function field(form, key, value, options) {
     const group = element('div', undefined, form);
@@ -93,6 +304,7 @@ export function browser(studio,studioPricing,studioFrame) {
       input = element('textarea', undefined, group);
     } else {
       input = element('input', undefined, group);
+      if (key === 'offline_key') { input.type='password';input.autocomplete='off'; }
       if (['password','email'].includes(key)) {
         input.type = key;
         input.autocomplete = key === 'password' ? 'current-password' : 'email';
@@ -110,7 +322,7 @@ export function browser(studio,studioPricing,studioFrame) {
     input.id = 'field-' + ++fieldId;
     label.htmlFor = input.id;
     input.value = String(value ?? '');
-    input.required = ['name','title','password','slug','user_id','evidence','contact_id','currency','brief','activation_link'].includes(key);
+    input.required = ['name','title','password','slug','user_id','evidence','contact_id','currency','brief','activation_link','offline_key'].includes(key);
     if (key === 'activation_link') {
       input.type = 'url';
       input.autocomplete = 'off';
@@ -158,16 +370,20 @@ export function browser(studio,studioPricing,studioFrame) {
     document.body.classList.toggle('studio-page',directStudio);
     root.classList.toggle('studio-login',directStudio);
     token = undefined;
+    refreshToken = undefined;
+    profile = undefined;
     activeWorkspace = undefined;
+    vault = undefined;
     root.replaceChildren();
     element(directStudio ? 'h1' : 'h2',directStudio ? 'Studio Marketing' : 'Accesso amministrazione',root);
     const login = form(root, ['email','password'], {}, async credentials => {
-      token = (await api('/auth/v1/token?grant_type=password','POST',credentials)).access_token;
+      acceptSession(await api('/auth/v1/token?grant_type=password','POST',credentials));
       await rest('rpc/claim_spiaggia55_workspace','POST',{});
       await workspaces(directStudio);
     }, 'Accedi');
     login.elements.email.required = true;
     button('Attiva da email',showEmailActivation,root);
+    if ('indexedDB' in window) button('Apri offline',showOfflineLogin,root);
   }
 
   async function workspaces(autoOpen = false) {
@@ -180,7 +396,7 @@ export function browser(studio,studioPricing,studioFrame) {
     root.replaceChildren();
     element('h2','Le tue aziende',root);
     button('Esci', async () => {
-      try { await api('/auth/v1/logout','POST'); } finally { showLogin(); }
+      try { if (!networkUnavailable() && token) await api('/auth/v1/logout','POST'); } finally { showLogin(); }
     }, root);
     for (const workspace of rows) {
       const row = element('article',undefined,root);
@@ -189,6 +405,7 @@ export function browser(studio,studioPricing,studioFrame) {
       button('Apri', () => enterWorkspace(workspace), row);
       element('a','Pagina pubblica',row).href = '/p/' + encodeURIComponent(workspace.slug);
     }
+    if (networkUnavailable()) return;
     element('h3','Nuova azienda',root);
     form(root, ['name','slug','sector'], {}, async values => {
       await rest('workspaces','POST',values);
@@ -210,15 +427,16 @@ export function browser(studio,studioPricing,studioFrame) {
   async function dashboard() {
     const id = ++renderId;
     const workspace = activeWorkspace;
-    const section = activeSection;
+    const section = networkUnavailable() && !offline.tables.includes(activeSection) ? 'studio' : activeSection;
     const role = await rest('rpc/workspace_access','POST',{target:workspace.id});
     if (id !== renderId) return;
     if (!role) return workspaces();
     const manage = role === 'owner' || role === 'admin';
     const write = manage || role === 'editor';
-    const tabs = ['studio',...Object.keys(sections).filter(key => manage || !authOnly.includes(key))];
-    if (role === 'owner') tabs.push('settings');
-    const {frame,panel} = studioFrame(workspace,section,studioTool,tabs,openSection,{element,button,write,workspaces:()=>workspaces()});
+    const offlineNow = networkUnavailable();
+    const tabs = ['studio',...Object.keys(sections).filter(key => offlineNow ? offline.tables.includes(key) : manage || !authOnly.includes(key))];
+    if (!offlineNow && role === 'owner') tabs.push('settings');
+    const {frame,panel} = studioFrame(workspace,section,studioTool,tabs,openSection,{element,button,write,offlineNow,workspaces:()=>workspaces()});
     async function openSection(key,recordId,tool) {
       const previous = activeSection;
       const previousCampaign = selectedCampaign;
@@ -238,8 +456,9 @@ export function browser(studio,studioPricing,studioFrame) {
         frame.inert = false;
       }
     }
+    offlineControls(panel,workspace);
     if (tabs.includes(section)) {
-      if (section === 'studio') await studio(panel,workspace,{element,button,rest,run,openSection,write,
+      if (section === 'studio') await studio(panel,workspace,{element,button,rest,run,openSection,write,offlineNow,accountId:profile?.id ?? vault?.current().actor,
         requestAI:(method,data)=>fetch('/api/ai',{method,headers:{
           Authorization:'Bearer ' + token,'Content-Type':'application/json'
         },body:data===undefined ? undefined : JSON.stringify(data)})
@@ -350,12 +569,12 @@ export function browser(studio,studioPricing,studioFrame) {
           await dashboard();
         },'Salva',options).querySelector('input,textarea,select').focus();
       },card);
-      if (manage && !consent) button('Elimina',async () => {
+      if (!networkUnavailable() && manage && !consent) button('Elimina',async () => {
         if (!confirm('Eliminare questo elemento?')) return;
         await rest(path,'DELETE');
         await dashboard();
       },card);
-      if (manage && campaigns) {
+      if (!networkUnavailable() && manage && campaigns) {
         campaignActions(card,row,path);
         if (row.status === 'published') socialLinks(card,row,workspace.slug);
       }
@@ -373,7 +592,7 @@ export function browser(studio,studioPricing,studioFrame) {
     } else if (consent && !contacts.length) {
       element('p','Aggiungi un contatto nel CRM per registrare il suo consenso.',view);
     }
-    if (campaigns && write) addDraftTool(view,workspace);
+    if (!networkUnavailable() && campaigns && write) addDraftTool(view,workspace);
   }
 
   function campaignActions(card, row, path) {
@@ -394,11 +613,17 @@ export function browser(studio,studioPricing,studioFrame) {
     const url = new URL('/p/' + encodeURIComponent(slug) + '#campagna-' + row.id, location.origin);
     const links = [
       ['Apri pagina pubblica',url.href],
+      ['Condividi su WhatsApp','https://api.whatsapp.com/send?' + new URLSearchParams({text:row.title + ' ' + url.href})],
+      ['Condividi su Facebook','https://www.facebook.com/sharer/sharer.php?' + new URLSearchParams({u:url.href})],
       ['Prepara post su Bluesky','https://bsky.app/intent/compose?' + new URLSearchParams({text:row.title.slice(0,180) + ' ' + url.href})],
       ['Condividi su LinkedIn','https://www.linkedin.com/sharing/share-offsite/?' + new URLSearchParams({url:url.href})]
     ];
     const nav = element('nav',undefined,card);
     nav.setAttribute('aria-label','Condivisione campagna');
+    if (navigator.share) button('Condividi dal dispositivo',async () => {
+      try { await navigator.share({title:row.title,url:url.href}); }
+      catch (error) { if (error.name!=='AbortError') throw error; }
+    },nav);
     for (const [label, href] of links) {
       const link = element('a',label,nav);
       link.href = href;
@@ -503,6 +728,7 @@ export function browser(studio,studioPricing,studioFrame) {
   async function activateAccount(accessToken) {
     token = accessToken;
     const user = await api('/auth/v1/user');
+    profile = user;
     if (!user?.email || !user.email_confirmed_at) {
       showLogin();
       throw Error('Verifica l’indirizzo email prima di attivare l’account.');
@@ -533,6 +759,7 @@ export function browser(studio,studioPricing,studioFrame) {
     const response = await fetch('/config',{cache:'no-store'});
     if (!response.ok) throw Error('Configurazione non disponibile.');
     config = await response.json();
+    if (!navigator.onLine) { showOfflineLogin(); return; }
     if (emailLinkTypes.includes(linkType) && isEmailHash(emailHash) && !callback.has('error_code')) {
       root.replaceChildren();
       element('h2','Imposta la password',root);

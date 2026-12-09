@@ -96,7 +96,7 @@ export function studioFrame(workspace, section, tool, tabs, openSection, ui) {
     }
   });
   el('span',workspace.name,top);
-  const online = el('span','Studio online',top);
+  const online = el('span',ui.offlineNow ? 'Studio offline' : 'Studio online',top);
   online.className = 'studio-online';
   const panel = el('div',undefined,workspacePage);
   panel.className = 'studio-main';

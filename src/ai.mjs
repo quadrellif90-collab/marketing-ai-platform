@@ -25,8 +25,12 @@ function providers(env) {
     label:'Gemini · Flash-Lite',
     url:'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent',
     headers:{'x-goog-api-key':env.GEMINI_API_KEY},
-    body:messages=>({systemInstruction:{parts:[{text:messages[0].content}]},contents:[{parts:[{text:messages[1].content}]}],generationConfig:{maxOutputTokens:512}}),
+    body:messages=>({systemInstruction:{parts:[{text:messages[0].content}]},contents:messages.slice(1).map(item=>({role:item.role==='assistant'?'model':'user',parts:[{text:item.content}]})),generationConfig:{maxOutputTokens:512}}),
     read:result=>result.candidates?.[0]?.content?.parts?.map(part=>part.text??'').join('')
+  });
+  if (env.OPENAI_API_KEY && env.OPENAI_API_ENABLED === 'true') values.set('openai',{
+    label:'OpenAI · ' + (env.OPENAI_MODEL || 'gpt-4.1-mini'),
+    ...openAI('https://api.openai.com/v1/chat/completions',env.OPENAI_API_KEY,env.OPENAI_MODEL || 'gpt-4.1-mini')
   });
   if (env.CUSTOM_AI_URL && env.CUSTOM_AI_KEY && env.CUSTOM_AI_MODEL && env.CUSTOM_AI_ZERO_COST === 'true') {
     const url = new URL(env.CUSTOM_AI_URL);
@@ -56,14 +60,17 @@ export async function aiGateway(request, env) {
     return json({providers:[...available].map(([id,{label}])=>({id,label})).concat({id:'manual',label:'Modello manuale'})});
   }
   if (request.method !== 'POST') return json({error:'Method not allowed'},405);
-  const text = await boundedText(request,8000);
+  const text = await boundedText(request,38000);
   if (text === null) return json({error:'Request too large'},413);
   let input;
   try { input = JSON.parse(text); } catch { return json({error:'Invalid JSON'},400); }
-  const {workspace_id, prompt, provider} = input ?? {};
+  const {workspace_id, prompt, provider, history=[]} = input ?? {};
   if (typeof workspace_id !== 'string' || !uuid.test(workspace_id) || typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000) {
     return json({error:'Invalid workspace or prompt'},400);
   }
+  if (!Array.isArray(history) || history.length>6 || history.some(message=>
+    !['user','assistant'].includes(message?.role) || typeof message?.content!=='string' || message.content.length>1400
+  )) return json({error:'Invalid conversation'},400);
   const selected = available.get(provider);
   if (!selected && provider !== 'manual') return json({error:'Provider unavailable'},400);
   const check = await fetch(env.SUPABASE_URL + '/rest/v1/rpc/' + (selected ? 'reserve_ai_request' : 'workspace_access'),{
@@ -79,7 +86,7 @@ export async function aiGateway(request, env) {
     return json({provider:'manual',draft:manualDraft});
   }
   if (!allowed) return json({error:'Daily quota reached',provider:'manual',draft:manualDraft},429);
-  const messages = [{role:'system',content:instruction},{role:'user',content:prompt.trim()}];
+  const messages = [{role:'system',content:instruction},...history.map(({role,content})=>({role,content})),{role:'user',content:prompt.trim()}];
   try {
     let draft;
     if (selected.run) {

@@ -31,3 +31,5 @@ Il flusso **Attiva da email** consente di riscattare un link Auth del progetto d
 Il workspace Spiaggia 55 è attivo. L’importazione idempotente della base del 2027 è documentata in docs/operations.md. L’archivio della PWA originale è locale al dispositivo. Usa un backup JSON recente e riconcilia eventuali modifiche prima di aggiornare record già migrati.
 
 Il layout originale è condiviso da tutti i workspace su /studio. Proposte AI usa il settore corrente e salva una bozza nel tenant attivo. ChatGPT si apre separatamente e non riceve il brief tramite URL.
+
+Il guscio offline, la copia cifrata per dispositivo e il contratto di applicazione idempotente sono descritti in docs/operations.md. Mantieni i dati CRM fuori dalla copia locale e lascia le pubblicazioni online con conferma. La migrazione studio_offline_edits verifica il ruolo al momento della sincronizzazione.

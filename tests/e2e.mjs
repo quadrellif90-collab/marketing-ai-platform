@@ -18,6 +18,8 @@ if (live && (!process.env.E2E_EMAIL || !process.env.E2E_PASSWORD || !process.env
 const records = new Map();
 let emailRedemptions = 0;
 const workspaceId = '30000000-0000-4000-8000-000000000001';
+const testUser = {id:'30000000-0000-4000-8000-000000000002',email};
+const receipts = new Set();
 let url = process.env.E2E_URL;
 const local = live ? null : createServer(async (req,res) => {
   try {
@@ -29,8 +31,9 @@ const local = live ? null : createServer(async (req,res) => {
     const method = req.method;
     let response;
     if (path === '/auth/v1/token') {
-      assert.deepEqual(JSON.parse(raw),{email,password});
-      response = Response.json({access_token:'test-session'});
+      if (target.searchParams.get('grant_type') === 'refresh_token') assert.deepEqual(JSON.parse(raw),{refresh_token:'mock-refresh'});
+      else assert.deepEqual(JSON.parse(raw),{email,password});
+      response = Response.json({access_token:'test-session',refresh_token:'mock-refresh',user:testUser});
     } else if (path === '/auth/v1/verify') {
       assert.deepEqual(JSON.parse(raw),{token_hash:'a'.repeat(56),type:'recovery'});
       emailRedemptions++;
@@ -47,6 +50,22 @@ const local = live ? null : createServer(async (req,res) => {
     } else if (path === '/rest/v1/rpc/reserve_ai_request') {
       assert.equal(req.headers.authorization,'Bearer test-session');
       response = Response.json(true);
+    } else if (path === '/rest/v1/rpc/apply_studio_edit') {
+      assert.equal(req.headers.authorization,'Bearer test-session');
+      const edit = JSON.parse(raw);
+      const rows = records.get(edit.entity) ?? [];
+      if (!records.has(edit.entity)) records.set(edit.entity,rows);
+      if (!receipts.has(edit.operation)) {
+        const existing = rows.find(row=>row.id===edit.record_id);
+        if (existing) {
+          for (const [key,value] of Object.entries(edit.before_values)) assert.equal(existing[key] ?? null,value);
+          Object.assign(existing,edit.changes);
+        } else {
+          rows.push({id:edit.record_id,workspace_id:edit.target,status:'draft',...edit.changes});
+        }
+      }
+      receipts.add(edit.operation);
+      response = Response.json('applied');
     } else if (path === '/rest/v1/rpc/claim_spiaggia55_workspace') {
       assert(['Bearer test-session','Bearer invite-test-token'].includes(req.headers.authorization));
       response = Response.json(null);
@@ -222,7 +241,7 @@ try {
   await visitor.getByRole('heading',{name:'Verifica tecnica QA'}).waitFor();
 
   await page.getByRole('button',{name:'Archivia',exact:true}).click();
-  await page.getByText('Archiviata',{exact:true}).waitFor();
+  await page.getByRole('article').filter({hasText:'Verifica tecnica QA'}).getByText('Archiviata',{exact:true}).waitFor();
   await visitor.reload();
   await visitor.getByText('Nessuna campagna attiva.',{exact:true}).waitFor();
 
@@ -297,12 +316,44 @@ try {
     assert.equal(await page.getByRole('link',{name:'Apri ChatGPT'}).getAttribute('href'),'https://chatgpt.com/');
     await page.getByRole('button',{name:'Genera nello Studio',exact:true}).click();
     await page.waitForFunction(()=>[...document.querySelectorAll('textarea')].some(node=>node.value==='Proposta AI per Palestra Aurora'));
+    await page.getByLabel('Come vuoi rivedere la bozza?',{exact:true}).fill('Semplifica il testo');
+    await page.getByRole('button',{name:'Genera nello Studio',exact:true}).click();
+    await page.getByText('Conversazione con il modello',{exact:true}).click();
+    await page.getByText(/Mantieni il brief seguente e applica questa revisione: Semplifica il testo/).waitFor();
     await page.getByLabel('Testo della bozza',{exact:true}).fill('Scopri la prima lezione.');
     await page.getByRole('button',{name:'Salva come bozza'}).click();
     await page.getByRole('heading',{name:'Corso prova',exact:true}).waitFor();
     const saved = records.get('campaigns').find(row=>row.title==='Corso prova');
     assert.equal(saved.workspace_id,records.get('workspaces').find(row=>row.slug==='qa-palestra-aurora').id);
     assert.equal(saved.status,'draft');
+    await page.getByText('Lavoro offline',{exact:true}).click();
+    await page.getByLabel('Passphrase offline',{exact:true}).fill('only-for-browser-test');
+    await page.getByRole('button',{name:'Abilita offline',exact:true}).click();
+    await page.getByText('Copia cifrata su questo dispositivo · 0 modifiche in attesa',{exact:true}).waitFor({state:'attached'});
+    await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
+    await page.context().setOffline(true);
+    await page.goto(url+'/studio');
+    await page.getByRole('heading',{name:'Sblocca lo Studio offline'}).waitFor();
+    await page.getByLabel('Email',{exact:true}).fill(email);
+    await page.getByLabel('Passphrase offline',{exact:true}).fill('only-for-browser-test');
+    await page.getByRole('button',{name:'Sblocca',exact:true}).click();
+    await page.getByRole('heading',{name:'Il tuo studio marketing'}).waitFor();
+    await page.getByRole('button',{name:'Campagne',exact:true}).click();
+    const card = page.getByRole('article').filter({hasText:'Corso prova'});
+    await card.getByRole('button',{name:'Modifica',exact:true}).click();
+    await card.getByLabel('Titolo',{exact:true}).fill('Corso aggiornato offline');
+    await card.getByRole('button',{name:'Salva',exact:true}).click();
+    await page.getByRole('heading',{name:'Corso aggiornato offline',exact:true}).waitFor();
+    assert.equal(saved.title,'Corso prova');
+    await page.reload();
+    await page.getByLabel('Email',{exact:true}).fill(email);
+    await page.getByLabel('Passphrase offline',{exact:true}).fill('only-for-browser-test');
+    await page.getByRole('button',{name:'Sblocca',exact:true}).click();
+    await page.getByRole('heading',{name:'Il tuo studio marketing'}).waitFor();
+    await page.context().setOffline(false);
+    await page.getByText('Studio online',{exact:true}).waitFor();
+    assert.equal(saved.title,'Corso aggiornato offline');
+
   }
   console.log('Browser E2E: sign-in, workspace, content, CRM opt-out, manual AI, approval, publication, archive, PWA and responsive layout passed.');
 } finally {

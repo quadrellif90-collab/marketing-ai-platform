@@ -158,19 +158,101 @@ export async function studio(view, workspace, ui, pricing, tool = 'Oggi') {
     const draft = field(panel,'Testo della bozza','textarea');
     draft.maxLength = 8000;
     draft.rows = 10;
+    const endpoint = 'http://localhost:11434';
+    const preference = ui.accountId ? 'studio-model:' + ui.accountId : null;
+    let remembered,deviceModel;
+    if (preference) {
+      try {
+        remembered = localStorage.getItem(preference);
+        deviceModel = localStorage.getItem(preference+':ollama');
+      } catch { /* Model choice still works for this session. */ }
+    }
+    const model = field(panel,'Modello AI','select','',[
+      ['','Automatica · online'],['ollama','Ollama · sul tuo computer']
+    ]);
+    const localModel = field(panel,'Modello installato in Ollama','input',deviceModel ?? '');
+    localModel.placeholder = 'Es. llama3.2';
+    localModel.maxLength = 100;
+    const refine = field(panel,'Come vuoi rivedere la bozza?','input','');
+    refine.maxLength = 800;
+    const turns = [];
+    const conversation = el('details',undefined,panel);
+    conversation.hidden = true;
+    el('summary','Conversazione con il modello',conversation);
+    const historyPanel = el('div',undefined,conversation);
+    button('Nuova conversazione',() => {
+      turns.length=0;
+      historyPanel.replaceChildren();
+      conversation.hidden=true;
+    },conversation);
+    const studioContext = () => {
+      if (!refine.value.trim()) return buildPrompt();
+      return 'Mantieni il brief seguente e applica questa revisione: ' + refine.value.trim() + '\n\n' + buildPrompt().slice(0,1000);
+    };
+
+    if (ui.offlineNow || remembered==='ollama') model.value='ollama';
+    if (!ui.offlineNow) {
+      void ui.requestAI('GET').then(async response => {
+        if (!response.ok) return;
+        const {providers} = await response.json();
+        for (const item of providers.filter(item=>item.id!=='manual')) el('option',item.label,model).value = item.id;
+        if ([...model.options].some(option=>option.value===remembered) && !model.value) model.value=remembered;
+      }).catch(()=>{});
+    }
+    function modelFields() {
+      localModel.parentElement.hidden = model.value !== 'ollama';
+    }
+    model.addEventListener('change',() => {
+      if (preference) { try { localStorage.setItem(preference,model.value); } catch { /* Session-only. */ } }
+      modelFields();
+    });
+    modelFields();
+    localModel.addEventListener('change',()=>{
+      if (preference) { try { localStorage.setItem(preference+':ollama',localModel.value); } catch { /* Session-only. */ } }
+    });
     button('Genera nello Studio',async () => {
-      const input = buildPrompt();
-      const available = await ui.requestAI('GET');
-      if (!available.ok) throw Error('Il generatore non è disponibile. Puoi usare il brief in ChatGPT.');
-      const {providers} = await available.json();
-      const provider = providers.find(item=>item.id!=='manual');
-      if (!provider) throw Error('Il generatore non è configurato. Copia il brief e usalo in ChatGPT.');
-      const response = await ui.requestAI('POST',{workspace_id:workspace.id,provider:provider.id,prompt:input});
-      const result = await response.json();
-      if (!response.ok || result.provider==='manual') {
-        throw Error('Quota raggiunta o generatore indisponibile. Puoi usare il brief in ChatGPT.');
+      const input = studioContext();
+      let generated;
+      if (model.value==='ollama') {
+        const name = localModel.value.trim();
+        if (!name || !/^[\w./:-]+$/.test(name)) throw Error('Indica il nome del modello già installato in Ollama.');
+        let response;
+        try {
+          response = await fetch(endpoint+'/api/chat',{
+            method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',
+            body:JSON.stringify({model:name,stream:false,messages:[...turns,{role:'user',content:input}]}),
+            signal:AbortSignal.timeout(60000)
+          });
+        } catch {
+          throw Error('Avvia Ollama su questo computer e autorizza l’indirizzo dello Studio nelle sue origini CORS.');
+        }
+        if (!response.ok) throw Error('Ollama ha rifiutato la richiesta. Controlla il modello installato.');
+        generated = (await response.json()).message?.content;
+      } else {
+        const available = await ui.requestAI('GET');
+        if (!available.ok) throw Error('Il generatore online non è disponibile.');
+        const {providers} = await available.json();
+        const provider = model.value || providers.find(item=>item.id!=='manual')?.id;
+        if (!provider) throw Error('Il generatore non è configurato. Copia il brief e usalo in ChatGPT.');
+        const response = await ui.requestAI('POST',{workspace_id:workspace.id,provider,prompt:input,history:turns});
+        const result = await response.json();
+        if (!response.ok || result.provider==='manual') {
+          throw Error('Quota raggiunta o generatore indisponibile. Puoi usare il brief in ChatGPT.');
+        }
+        generated = result.draft;
       }
-      draft.value = result.draft;
+      if (typeof generated!=='string'||!generated.trim()) throw Error('Il modello non ha restituito una bozza.');
+      draft.value = generated.slice(0,8000);
+      turns.push({role:'user',content:input.slice(0,1400)},{role:'assistant',content:generated.slice(0,1400)});
+      if (turns.length>6) turns.splice(0,turns.length-6);
+      historyPanel.replaceChildren();
+      for (const turn of turns) {
+        el('h5',turn.role==='user'?'Tu':'Assistente',historyPanel);
+        el('pre',turn.content,historyPanel);
+      }
+      conversation.hidden=false;
+
+      refine.value='';
       draft.focus();
     },panel);
     button('Salva come bozza',async () => {
@@ -339,10 +421,20 @@ export async function studio(view, workspace, ui, pricing, tool = 'Oggi') {
       image = next;
       draw();
     }));
-    button('Scarica PNG',async () => {
+    async function pngFile() {
       const png = await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
       if (!png) throw Error('Impossibile creare il PNG.');
-      download('grafica-' + format.value + '.png',png,'image/png');
+      return new File([png],'grafica-' + format.value + '.png',{type:'image/png'});
+    }
+    button('Scarica PNG',async () => {
+      const file = await pngFile();
+      download(file.name,file,file.type);
+    },panel);
+    if (navigator.share && navigator.canShare) button('Condividi grafica',async () => {
+      const files = [await pngFile()];
+      if (!navigator.canShare({files})) throw Error('Questo dispositivo richiede di scaricare prima il PNG.');
+      try { await navigator.share({files}); }
+      catch (error) { if (error.name!=='AbortError') throw error; }
     },panel);
     selectCampaign();
   }

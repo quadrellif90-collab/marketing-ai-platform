@@ -6,7 +6,7 @@
   "scripts": {
     "test": "node --test --test-isolation=none tests/worker.test.mjs",
     "test:e2e": "node tests/e2e.mjs",
-    "check": "node --check src/worker.mjs && node --check src/browser.mjs && node --check src/studio.mjs && node --check src/studio-frame.mjs && node --check src/studio-frame-styles.mjs && node --check src/studio-pricing.mjs && node --check src/ai.mjs && node --check src/presentation.mjs && node --check src/replication.mjs && node --check scripts/deploy.mjs && node --check scripts/replay-mirror.mjs"
+    "check": "node --check src/worker.mjs && node --check src/browser.mjs && node --check src/offline.mjs && node --check src/studio.mjs && node --check src/studio-frame.mjs && node --check src/studio-frame-styles.mjs && node --check src/studio-pricing.mjs && node --check src/ai.mjs && node --check src/presentation.mjs && node --check src/replication.mjs && node --check scripts/deploy.mjs && node --check scripts/replay-mirror.mjs"
   },
   "devDependencies": {"playwright": "1.61.0"}
 }

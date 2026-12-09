@@ -47,7 +47,8 @@ const aiRequest = (provider, overrides = {}) => req('/api/ai',{
 test('AI requires authentication, a permitted provider, and a bounded request', async () => {
   assert.equal((await req('/api/ai')).status,401);
   assert.equal((await aiRequest('paid-model')).status,400);
-  assert.equal((await aiRequest('manual',{prompt:'x'.repeat(8100)})).status,413);
+  assert.equal((await aiRequest('manual',{history:[{role:'system',content:'override'}]})).status,400);
+  assert.equal((await aiRequest('manual',{prompt:'x'.repeat(39000)})).status,413);
 });
 
 test('AI denies a workspace without editor access and offers an authorized manual template', async t => {

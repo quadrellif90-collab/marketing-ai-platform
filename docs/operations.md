@@ -77,3 +77,18 @@ Studio e amministrazione usano gli stessi record Supabase. Il calcolo e la grafi
 La pagina `/studio` apre lo Studio Marketing con accesso Supabase. Se l’utente ha un solo workspace, lo apre direttamente. Con più aziende mostra prima la scelta. Tutti i workspace usano il layout originale con navigazione laterale, menu per telefono e vista Oggi. Nome, settore e dati appartengono all’azienda corrente. Il calcolatore stagionale con le date 2027 è specifico di Spiaggia 55. Le altre aziende aprono il loro catalogo da Listino e offerte.
 
 **Proposte AI** costruisce un brief a partire da azienda, settore, pubblico, obiettivo, canale e dettagli verificati inseriti dall’utente. Il gateway interno genera soltanto su richiesta e applica le quote già esistenti. Il pulsante **Apri ChatGPT** apre ChatGPT in una scheda separata senza trasmettere il brief nell’URL o raccogliere credenziali. L’utente copia il brief, usa il suo account e riporta il risultato modificabile. Il salvataggio crea una bozza nel workspace attivo e mantiene il flusso di approvazione.
+
+
+## Offline e sincronizzazione
+
+Apri un’azienda online e seleziona **Lavoro offline → Abilita offline**. Imposta una passphrase di almeno 12 caratteri. Scarica ciascuna azienda che vuoi rendere disponibile sul dispositivo. Quando sei senza rete, apri la PWA o `/studio` e scegli **Apri offline** se richiesto. L’archivio IndexedDB è cifrato con AES-GCM e una chiave derivata localmente dalla passphrase con PBKDF2. La copia si sblocca per indirizzo e passphrase. I dati dei clienti, i consensi e le impostazioni di accesso non entrano nella copia offline.
+
+Creazione e modifica di campagne in bozza, attività, listino, contenuti e prompt vengono registrate localmente. Al rientro online, con lo Studio aperto, la coda usa la sessione rinnovata per inviare modifiche idempotenti. Supabase verifica nuovamente il ruolo e confronta i soli campi cambiati. Se un campo è stato modificato altrove, conserva la coda e mostra il conflitto. Da **Lavoro offline** puoi esportarla e ricaricare la versione online dopo aver deciso quali modifiche ripetere. Pubblicazione, eliminazioni, ruoli e CRM si gestiscono con connessione attiva.
+
+La Service Worker memorizza esclusivamente il guscio pubblico dell’app e la configurazione pubblicabile. I dati privati restano nella copia cifrata. La coda parte con l’app aperta. Se la sessione cloud è scaduta, accedi online e riapri la copia con la passphrase dal pannello Lavoro offline. Per un dispositivo condiviso blocca la copia uscendo dallo Studio o rimuovila esplicitamente dal pannello.
+
+## Modelli e condivisione
+
+**Proposte AI** consente di scegliere per account i provider online già abilitati, continuare la conversazione o usare Ollama sul dispositivo. Per Ollama seleziona un modello già installato e configura `OLLAMA_ORIGINS=https://marketing-ai-platform.quadrellif90.workers.dev` prima di avviare il server. Il browser chiama solo il servizio loopback del dispositivo e può richiedere il permesso di accesso alla rete locale. La generazione locale non usa il gateway Cloudflare. Il flusso **Apri ChatGPT** usa l’account personale in una scheda separata. Il gateway ha anche un adattatore OpenAI API opzionale, disattivato per impostazione predefinita. Serve un accesso API separato e l’autorizzazione ai relativi costi prima di impostare `OPENAI_API_ENABLED=true` e il secret `OPENAI_API_KEY`.
+
+Per una campagna pubblicata puoi aprire WhatsApp, Facebook, LinkedIn, Bluesky o il foglio di condivisione del dispositivo. Per le grafiche, i dispositivi compatibili possono condividere il file PNG dal foglio nativo. Il profilo e la conferma di pubblicazione appartengono all’app social scelta dall’utente.

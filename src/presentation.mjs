@@ -47,7 +47,7 @@ export function appShell(supabaseUrl, headers, studioPage = false) {
   const origin = supabaseUrl ? new URL(supabaseUrl).origin : '';
   return html(title, `<header><h1>${title}</h1><p>Gestisci le attività di marketing delle tue aziende.</p></header><div id="app">Caricamento…</div><p id="message" role="status"></p><noscript>Attiva JavaScript per accedere all’amministrazione.</noscript>`,
     '<meta name="theme-color" content="#122c42"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><script src="/app.js" defer></script>',
-    headers, `${documentPolicy}; connect-src 'self' ${origin}`);
+    headers, `${documentPolicy}; connect-src 'self' ${origin} http://localhost:11434 http://127.0.0.1:11434`);
 }
 
 const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
@@ -69,31 +69,50 @@ const manifest = {
   icons:[192,512].map(size=>({src:`/icon-${size}.png`, sizes:`${size}x${size}`, type:'image/png', purpose:'any maskable'}))
 };
 
-const serviceWorker = `
-self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+function serviceWorker(revision) {
+  return `
+const cacheName = ${JSON.stringify('marketing-studio-shell-'+revision)};
+const shell = ['/', '/studio', '/app.js', '/style.css', '/config', '/manifest.webmanifest','/icon-192.png','/icon-512.png'];
+self.addEventListener('install', event => event.waitUntil((async () => {
+  const cache = await caches.open(cacheName);
+  await cache.addAll(shell.map(path=>new Request(path,{cache:'reload'})));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', event => event.waitUntil((async () => {
+  for (const key of await caches.keys()) {
+    if (key.startsWith('marketing-studio-shell-') && key!==cacheName) await caches.delete(key);
+  }
+  await self.clients.claim();
+})()));
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
-  if (event.request.mode !== 'navigate' || url.origin !== self.location.origin || url.pathname !== '/') return;
-  event.respondWith(fetch(event.request).catch(() => new Response(
-    '<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Offline</title><h1>Connessione assente</h1><p>Riconnettiti a Internet e ricarica la pagina per accedere.</p></html>',
-    {status:503,headers:{'content-type':'text/html; charset=utf-8','cache-control':'no-store'}}
-  )));
+  if (event.request.method!=='GET' || url.origin!==self.location.origin ||
+      !shell.includes(url.pathname) || (event.request.mode==='navigate' && !['/','/studio'].includes(url.pathname))) return;
+  event.respondWith((async () => {
+    const cache = await caches.open(cacheName);
+    const cached = await cache.match(url.pathname);
+    if (cached) return cached;
+    try { return await fetch(event.request); }
+    catch {
+      return new Response('Connessione assente. Apri lo Studio online per preparare questo dispositivo.',{status:503});
+    }
+  })());
 });
 `;
+}
 
 const icons = {
   192: 'iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAIAAADdvvtQAAABwklEQVR42u3aMQ2AMBRF0WpAByowhEWEYKMDTOwskC68lpNcBc1Zmv/KNC9Sc8UTCCABJIAEkASQABJAAkgCSAAJIAEkASSABJAAkgASQAJIAAkgCSABJIAEkASQABJAAkgCSAAJIAEkASSABJAAEkASQAJIAAkgCSABJIAEkASQABJAAkgCSAAJIAEkASSABJAAEkASQALooXoe4wUQQAABBBBAAAEEEEAAAQQQQAABBBBAAAEEEEAAuYUJIAEkgCSABJAAEkACSAJIAAkgASQBJIAEkACSABJAAkgAGdUb1QMEEEAAAQQQQAABBBBAAAEEEEAAAQQQQAABBBBAAkgASQAJIAEkgCSABJAAEkASQAJIAAkgASQB1HHrvt0CSI10emEEULqecEM20R/3Rk+yIYD60BNrCCCAAPqHnkxDAAEEEEAAAQQQQAABBBBAvvEAAQQQQE4ZCrmkOqbKnEMGZQAJIAEkgCSABJAAEkACSAJIAAkgASQBJIAEkACSABJAAkgASQAJIAEkgASQVxBAAkgACSAJIAEkgASQBJAAEkACSAJIAAkgASQBJIAEkAASQBJAAkgACSAJIAEkgDRuFzHAxa0HNPn8AAAAAElFTkSuQmCC',
   512: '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',
 };
 
-export function pwaAsset(path) {
+export function pwaAsset(path, revision = 'local') {
   const cache = {'cache-control':'no-cache','x-content-type-options':'nosniff'};
   if (path === '/manifest.webmanifest') {
     return new Response(JSON.stringify(manifest), {headers:{...cache,'content-type':'application/manifest+json'}});
   }
   if (path === '/sw.js') {
-    return new Response(serviceWorker, {headers:{...cache,'content-type':'application/javascript; charset=utf-8'}});
+    return new Response(serviceWorker(revision), {headers:{...cache,'content-type':'application/javascript; charset=utf-8'}});
   }
   const size = /^\/icon-(192|512)\.png$/.exec(path)?.[1];
   if (size) return new Response(Uint8Array.from(atob(icons[size]), char=>char.charCodeAt(0)), {headers:{...cache,'content-type':'image/png'}});
