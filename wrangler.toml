@@ -1,4 +1,4 @@
-name = "marketing-ai-platform"
+name = "studio55"
 main = "src/worker.mjs"
 compatibility_date = "2025-01-01"
 workers_dev = true

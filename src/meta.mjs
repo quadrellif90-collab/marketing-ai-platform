@@ -1,3 +1,4 @@
+import { publishedOrigin } from './branding.mjs';
 import { boundedText } from './request-body.mjs';
 import { campaignDetails, campaignLink, dbJSON, encryptionKey, error, reply, reservePost,
   seal, socialContext, socialText, storeReceipt, unseal } from './social.mjs';
@@ -196,7 +197,7 @@ export async function meta(request,env) {
     return error('Collega la pagina o il profilo professionale in Integrazioni.',409);
   }
   const profileName=network==='instagram' ? '@'+secret.instagram.username : secret.name;
-  const text=socialText(details.record,campaignLink(url.origin,details.slug,campaign),network==='instagram' ? 2200 : 3000);
+  const text=socialText(details.record,campaignLink(publishedOrigin(env,url),details.slug,campaign),network==='instagram' ? 2200 : 3000);
   if (profileName!==body.expectedProfile || text!==body.expectedText) {
     return error('La pagina o il testo è cambiato. Controlla il contenuto e conferma di nuovo.',409);
   }

@@ -3,18 +3,18 @@ import { execFileSync } from 'node:child_process';
 
 const {
   CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account,
-  SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, PRODUCTION_URL, GITHUB_SHA
+  SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, PRODUCTION_URL
 } = process.env;
 if (![token,account,SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,PRODUCTION_URL].every(Boolean)) {
   throw Error('Missing deploy configuration');
 }
 if (!SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_')) throw Error('A publishable Supabase key is required');
-const revision = GITHUB_SHA || execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
-const target = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(account) + '/workers/scripts/marketing-ai-platform';
+const revision = execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
+const target = 'https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(account) + '/workers/scripts/studio55';
 const metadata = {
   main_module:'worker.mjs', compatibility_date:'2025-01-01', keep_bindings:['plain_text','secret_text'],
   bindings:[
-    ...Object.entries({SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,APP_REVISION:revision})
+    ...Object.entries({SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,APP_REVISION:revision,STUDIO_PRIMARY_ORIGIN:new URL(PRODUCTION_URL).origin})
       .map(([name,text])=>({name,text,type:'plain_text'})),
     {name:'AI',type:'ai'}
   ],

@@ -294,7 +294,7 @@ try {
   if (!live) {
     const directStudio = await browser.newPage();
     await directStudio.goto(url+'/studio');
-    await directStudio.getByRole('heading',{name:'Studio Marketing',exact:true}).waitFor();
+    await directStudio.getByRole('heading',{name:'Studio55',exact:true}).waitFor();
     await directStudio.getByLabel('Email',{exact:true}).fill(email);
     await directStudio.getByLabel('Password',{exact:true}).fill(password);
     await directStudio.getByRole('button',{name:'Accedi',exact:true}).click();

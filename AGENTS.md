@@ -1,4 +1,6 @@
-# Marketing AI Platform — agent handoff
+# Studio55
+
+**Marketing AI Platform**
 
 Owner: Filippo Quadrelli. Private commercial project. Keep required infrastructure subscriptions at EUR 0; never activate paid tiers or paid advertising without explicit authorization. Use a single shared codebase for businesses across industries, including Spiaggia 55 Bellaria. Read README, docs and migrations before changes. Verify live resources, do not duplicate them. Commit tests and changes and distinguish verified work from planned work.
 
@@ -13,14 +15,14 @@ Use least privilege and RLS, never expose service credentials. Test isolation, e
 
 ## Stato operativo e ripresa
 
-La nuova applicazione ha un Worker dedicato su `marketing-ai-platform.quadrellif90.workers.dev`. Usa il riferimento reso da `/health` per identificare la revisione live. Il database è Studio55 Platform (`aaqawcgyallmpecwavpw`); confronta sempre i numeri delle migrazioni locali con quelli applicati prima di rilasciare. README, [operazioni](docs/operations.md) e [roadmap](docs/roadmap.md) riportano istruzioni e verifiche.
+La produzione usa il Worker `studio55` su `studio55.quadrellif90.workers.dev`. Mantieni l’indirizzo precedente come accesso di transizione per le copie PWA offline già preparate. Usa il riferimento reso da `/health` per identificare la revisione live. Il database è Studio55 Platform (`aaqawcgyallmpecwavpw`); confronta sempre i numeri delle migrazioni locali con quelli applicati prima di rilasciare. README, [operazioni](docs/operations.md) e [roadmap](docs/roadmap.md) riportano istruzioni e verifiche.
 
 La registrazione dei ruoli è gestita dal titolare per utenti Supabase esistenti. Per pubblicare, passa da bozza ad approvata e conferma la pubblicazione. Le date controllano la visibilità pubblica anche quando il Worker non esegue Cron. La condivisione assistita apre la revisione sul canale. L’AI opera sul brief fornito dall’utente tramite limite atomico globale, aziendale e personale. Mantieni i provider opzionali disattivati finché l’account specifico offre un limite gratuito verificabile.
 
 Il mirror Appwrite e i backup restano soggetti al collaudo con risorse e accessi reali. Il feed del mirror è ristretto a `service_role`; verifica integrità, ritardo e ripristino prima di abilitare la replica o usare Appwrite durante un incidente. Usa soltanto dati sintetici per i collaudi e rimuovili al termine.
 
 
-Il collaudo live del 2026-12-08 è registrato nella roadmap. La CI GitHub ospitata è bloccata prima dell’avvio del job da una condizione di fatturazione o limite di spesa. Usa il runner esistente con `CI_RUNNER` se disponibile senza costi aggiuntivi, oppure ripeti le verifiche nell’ambiente Cloud e distribuisci tramite il connettore. La messa in servizio integrale resta aperta fino alla verifica reale di replica, backup, CI e integrazioni social con i rispettivi accessi.
+GitHub conserva soltanto i sorgenti e lo storico. Verifica e rilascia direttamente su Cloudflare dal checkout o tramite il connettore. La messa in servizio integrale resta aperta fino alla verifica reale di replica, backup e integrazioni social con i rispettivi accessi.
 
 Il ripristino da dump cifrato è riproducibile con `tests/backup-restore.sh`. Il comando `scripts/replay-mirror.mjs` ricostruisce uno snapshot dai documenti cifrati Appwrite. I due collaudi usano dati sintetici. La roadmap distingue questi collaudi dall’attivazione e dal ripristino con i dati reali.
 
@@ -36,4 +38,4 @@ Il guscio offline, la copia cifrata per dispositivo e il contratto di applicazio
 
 Il pannello Integrazioni usa impostazioni per workspace protette da RLS. Le chiavi OpenAI personali transitano per la sola richiesta con conferma di costo e restano in memoria nel browser. I collegamenti social supportano la condivisione assistita. La pubblicazione diretta da profilo personale LinkedIn usa OAuth e richiede un’app Developer con entrambi i prodotti, le credenziali Worker e un collaudo con profilo autorizzato. Mantieni i token cifrati per utente e azienda e la prenotazione dell’invio prima di ogni chiamata al provider.
 
-L’integrazione Meta ha priorità per Facebook e Instagram professionale. Riutilizza la stessa migrazione di base per isolamento, cifratura e ricevute. Verifica prima di riattivare l’integrazione che `META_CONFIG_ID` rilasci token utente per Instagram e che il token Pagina sia usato per Facebook. L’app Meta e il collaudo esterno restano da attivare. La console Appwrite ha richiesto accesso, la chiamata senza sessione ha restituito HTTP 401 e l’ambiente non disponeva di un connettore con accesso ad Appwrite. GitHub ha confermato il blocco del runner ospitato prima degli step e la connessione GitHub non può amministrare i runner.
+L’integrazione Meta ha priorità per Facebook e Instagram professionale. Riutilizza la stessa migrazione di base per isolamento, cifratura e ricevute. Verifica prima di riattivare l’integrazione che `META_CONFIG_ID` rilasci token utente per Instagram e che il token Pagina sia usato per Facebook. L’app Meta e il collaudo esterno restano da attivare. La console Appwrite ha richiesto accesso, la chiamata senza sessione ha restituito HTTP 401 e l’ambiente non disponeva di un connettore con accesso ad Appwrite. La connessione GitHub ha rifiutato la rinomina del repository con HTTP 403. Conserva lo stesso repository e aggiorna i remoti solo dopo la rinomina amministrativa.

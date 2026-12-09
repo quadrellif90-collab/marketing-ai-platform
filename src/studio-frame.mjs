@@ -1,6 +1,6 @@
 // The visual frame follows the original, owner-provided Spiaggia 55 Studio.
 export function studioFrame(workspace, section, tool, tabs, openSection, ui) {
-  const {element:el,button} = ui;
+  const {element:el,button,brand:product} = ui;
   const frame = el('div');
   frame.className = 'studio-frame';
   const skip = el('a','Vai al contenuto',frame);
@@ -11,13 +11,12 @@ export function studioFrame(workspace, section, tool, tabs, openSection, ui) {
   const brand = el('div',undefined,sidebar);
   brand.className = 'studio-brand';
   const beach = workspace.slug === 'spiaggia-55-bellaria';
-  const initials = workspace.name.trim().split(/\s+/).slice(0,2).map(word=>word[0] ?? '').join('').toLocaleUpperCase('it-IT');
-  const mark = el('span',beach ? '55' : initials || 'M',brand);
+  const mark = el('span','55',brand);
   mark.setAttribute('aria-hidden','true');
   mark.className = 'studio-mark';
   const name = el('div',undefined,brand);
-  el('strong',beach ? 'Spiaggia 55' : workspace.name,name);
-  el('small','MARKETING STUDIO',name);
+  el('strong',product.name,name);
+  el('small',product.subtitle,name);
   const season = el('p',beach ? 'Estate 2027' : workspace.sector || 'Marketing',sidebar);
   season.className = 'studio-season';
   if (beach) el('span','Bellaria',season);

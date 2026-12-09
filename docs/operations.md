@@ -4,8 +4,8 @@
 
 | Servizio | Risorsa |
 | --- | --- |
-| GitHub | `quadrellif90-collab/marketing-ai-platform`, branch `main` |
-| Cloudflare | `marketing-ai-platform` sul sottodominio Workers esistente |
+| GitHub | `quadrellif90-collab/marketing-ai-platform`, branch `main`, copia dei sorgenti |
+| Cloudflare | Worker `studio55` su `studio55.quadrellif90.workers.dev` |
 | Supabase | `aaqawcgyallmpecwavpw` (Studio55 Platform, Francoforte) |
 | Appwrite | Configurazione da completare con il progetto autorizzato |
 
@@ -18,7 +18,7 @@ Crea o identifica il primo account reale in Supabase Auth con l’identità conf
 Il catalogo esporta le voci visualizzate in CSV e JSON e tramite stampa del browser in PDF. I prezzi sono memorizzati in centesimi. L’area advertising gestisce piani. Dopo approvazione e conferma, il database pubblica sul sito solo le campagne comprese nella finestra di visibilità. La condivisione su Bluesky e LinkedIn apre l’interfaccia del canale con conferma.
 
 
-Per gli inviti Auth, configura `https://marketing-ai-platform.quadrellif90.workers.dev/` tra le destinazioni autorizzate in Supabase e selezionala come redirect dell’invito. All’apertura del link la dashboard chiede all’utente di confermare l’indirizzo e scegliere una password. Il token del link viene rimosso dalla barra degli indirizzi e tenuto in memoria per completare l’attivazione. Verifica che il redirect di Supabase punti alla dashboard prima di inviare l’invito.
+Per gli inviti Auth, configura `https://studio55.quadrellif90.workers.dev/` tra le destinazioni autorizzate in Supabase e selezionala come redirect dell’invito. All’apertura del link la dashboard chiede all’utente di confermare l’indirizzo e scegliere una password. Il token del link viene rimosso dalla barra degli indirizzi e tenuto in memoria per completare l’attivazione. Verifica che il redirect di Supabase punti alla dashboard prima di inviare l’invito.
 
 
 Se il redirect è indisponibile, l’utente può scegliere **Attiva da email** e incollare il link originale di verifica nella dashboard. La pagina accetta solo link del progetto configurato e verifica il codice direttamente con Supabase. Per l’attivazione iniziale di Spiaggia 55 l’operatore può assegnare l’ID Auth designato in `private.spiaggia55_claim`. Solo l’account corrispondente, dopo verifica email, può riscattare la riga. L’attivazione crea il workspace, quindi consuma l’assegnazione nella stessa transazione.
@@ -33,7 +33,11 @@ Per `POST /mcp` usa il JWT utente nell’header `Authorization: Bearer …`. Il 
 
 ## CI, deploy e rollback
 
-La CI esegue controlli sintattici, test Worker e browser Chromium. Il workflow `Deploy Cloudflare production` ripete i test prima del deploy e verifica la revisione su `/health`. Configura le variabili GitHub Actions `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `PRODUCTION_URL` e il secret `CLOUDFLARE_API_TOKEN` con permessi di scrittura Workers per l’account di produzione. Il connettore Cloudflare può distribuire a mano lo stesso entry point. Puoi assegnare `CI_RUNNER` a un runner già disponibile senza costi aggiuntivi per gli eventi push e il deploy su main. Le verifiche delle pull request usano il runner ospitato. Registra la revisione e le migrazioni in ogni rilascio.
+Esegui `npm run check`, `npm test` e `npm run test:e2e` nel checkout di rilascio. Distribuisci direttamente con il connettore Cloudflare o `node scripts/deploy.mjs` con `CLOUDFLARE_ACCOUNT_ID`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` e `PRODUCTION_URL` impostati e `CLOUDFLARE_API_TOKEN` come secret dell'ambiente. Il comando verifica la revisione su `/health`. GitHub conserva il sorgente. I workflow Actions di verifica e deploy sono rimossi.
+
+L'indirizzo canonico è `https://studio55.quadrellif90.workers.dev`. Imposta `STUDIO_PRIMARY_ORIGIN` su questo valore anche nel Worker precedente. L'indirizzo `https://marketing-ai-platform.quadrellif90.workers.dev` resta disponibile per sincronizzare le copie offline già presenti e per i link pubblici esistenti. Sul vecchio Worker imposta `STUDIO_LEGACY_ADDRESS=true` per mostrare il link al nuovo indirizzo. Apri prima la piattaforma precedente e completa la sincronizzazione della coda sul dispositivo, poi accedi al nuovo indirizzo e prepara nuovamente la copia offline. Le sessioni, l'archivio IndexedDB e l'installazione PWA seguono l'origine del browser.
+
+Il nome previsto del repository è `quadrellif90-collab/studio55`. Al momento la rinomina amministrativa è bloccata dal permesso della connessione GitHub. Dopo la rinomina usa `git remote set-url origin https://github.com/quadrellif90-collab/studio55.git` anche nelle copie offline. Mantieni i branch e lo storico del repository esistente.
 
 Per il rollback seleziona la versione Worker precedente dalle distribuzioni Cloudflare e verifica `/health`, autenticazione e campagna pubblica. Mantieni le migrazioni additive per consentire il rollback del Worker. Se devi modificare dati o schema, prova prima il ripristino in PostgreSQL isolato.
 
@@ -53,7 +57,7 @@ L’outbox Supabase accoda automaticamente gli eventi delle tabelle marketing co
 
 Usa una collezione Appwrite privata con campi `version` intero, `sequence` stringa di 19 caratteri, `nonce` stringa di 24 caratteri e `ciphertext` stringa abbastanza capiente per le righe cifrate. Conserva la chiave AES e le credenziali fuori dal repository. Configura `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_DATABASE_ID`, `APPWRITE_COLLECTION_ID`, `APPWRITE_API_KEY`, `REPLICATION_AES_KEY` (Base64 di 32 byte) e `SUPABASE_REPLICATION_KEY` (server-side). Configura un Cron Cloudflare solo dopo aver verificato permessi, capacità e destinazione Appwrite. Controlla il ritardo tramite `replication_queue_status` con ruolo di servizio. Definisci la conservazione dei documenti cifrati per aggiornamenti e cancellazioni.
 
-Il failover richiede un ripristino controllato con un solo primario in scrittura, verifica del ritardo, assegnazione degli utenti sul primario nuovo, prova di restore e piano di rientro. Il mirroring riguarda il dataset applicativo. Le sessioni Auth e i file Storage richiedono procedure dedicate.
+Il failover richiede un ripristino controllato con un solo primario in scrittura, verifica del ritardo, assegnazione degli utenti sul primario nuovo, prova di restore e piano di rientro. Il mirroring riguarda il dataset applicativo. Le sessioni Auth e i file Storage richiedono procedure dedicate. Per un secondo indirizzo Appwrite, riusa il progetto autorizzato e verifica l’hosting, l’accesso e la procedura di attivazione del dataset ripristinato. La sincronizzazione del giornale cifrato, da sola, non espone l’applicazione su un dominio Appwrite.
 
 
 ## Importazione Studio Marketing 2027
@@ -89,7 +93,7 @@ Il service worker memorizza esclusivamente il guscio pubblico dell’app e la co
 
 ## Modelli e condivisione
 
-**Proposte AI** consente di scegliere per account i provider online già abilitati, continuare la conversazione o usare Ollama sul dispositivo. Per Ollama seleziona un modello già installato e configura `OLLAMA_ORIGINS=https://marketing-ai-platform.quadrellif90.workers.dev` prima di avviare il server. Il browser chiama solo il servizio loopback del dispositivo e può richiedere il permesso di accesso alla rete locale. La generazione locale non usa il gateway Cloudflare. Il flusso **Apri ChatGPT** usa l’account personale in una scheda separata. Il gateway ha anche un adattatore OpenAI API opzionale, disattivato per impostazione predefinita. Serve un accesso API separato e l’autorizzazione ai relativi costi prima di impostare `OPENAI_API_ENABLED=true` e il secret `OPENAI_API_KEY`.
+**Proposte AI** consente di scegliere per account i provider online già abilitati, continuare la conversazione o usare Ollama sul dispositivo. Per Ollama seleziona un modello già installato e configura `OLLAMA_ORIGINS=https://studio55.quadrellif90.workers.dev` prima di avviare il server. Il browser chiama solo il servizio loopback del dispositivo e può richiedere il permesso di accesso alla rete locale. La generazione locale non usa il gateway Cloudflare. Il flusso **Apri ChatGPT** usa l’account personale in una scheda separata. Il gateway ha anche un adattatore OpenAI API opzionale, disattivato per impostazione predefinita. Serve un accesso API separato e l’autorizzazione ai relativi costi prima di impostare `OPENAI_API_ENABLED=true` e il secret `OPENAI_API_KEY`.
 
 Per una campagna pubblicata puoi aprire WhatsApp, Facebook, LinkedIn, Bluesky o il foglio di condivisione del dispositivo. Per le grafiche, i dispositivi compatibili possono condividere il file PNG dal foglio nativo. Il profilo e la conferma di pubblicazione appartengono all’app social scelta dall’utente.
 
@@ -104,7 +108,7 @@ I profili social dell’azienda sono collegamenti configurabili a Instagram, Fac
 
 ### Pubblicazione diretta da un profilo LinkedIn
 
-Registra l’app esistente dello Studio nel portale LinkedIn Developers oppure crea un’app dello Studio se manca. Abilita **Sign In with LinkedIn using OpenID Connect** e **Share on LinkedIn**. Registra `https://marketing-ai-platform.quadrellif90.workers.dev/oauth/linkedin` tra i redirect consentiti. Configura `LINKEDIN_CLIENT_ID`, `LINKEDIN_REDIRECT_URI`, il secret `LINKEDIN_CLIENT_SECRET` e il secret `LINKEDIN_TOKEN_KEY` con 32 byte casuali codificati Base64 sul Worker esistente.
+Registra l’app esistente dello Studio nel portale LinkedIn Developers oppure crea un’app dello Studio se manca. Abilita **Sign In with LinkedIn using OpenID Connect** e **Share on LinkedIn**. Registra `https://studio55.quadrellif90.workers.dev/oauth/linkedin` tra i redirect consentiti. Configura `LINKEDIN_CLIENT_ID`, `LINKEDIN_REDIRECT_URI`, il secret `LINKEDIN_CLIENT_SECRET` e il secret `LINKEDIN_TOKEN_KEY` con 32 byte casuali codificati Base64 sul Worker esistente.
 
 In **Amministrazione → Integrazioni → Pubblicazione da LinkedIn**, titolari e amministratori possono autorizzare il proprio profilo personale per l’azienda aperta. Il collegamento scade con il token. Per rimuoverlo dallo Studio usa **Scollega profilo LinkedIn**. LinkedIn gestisce la revoca dell’app presso il provider. Lo Studio conserva il token cifrato per utente e azienda. Le policy SQL sono esercitate da `tests/linkedin.sql` con rollback.
 
@@ -112,7 +116,7 @@ Dalla scheda di una campagna pubblica e attiva, **Pubblica dal profilo LinkedIn*
 
 ### Pubblicazione diretta da Facebook e Instagram
 
-In Meta for Developers usa l’app aziendale dello Studio. Configura Facebook Login con redirect esatto `https://marketing-ai-platform.quadrellif90.workers.dev/oauth/meta`. Per Facebook Login for Business, usa una configurazione che rilascia un token utente. Richiedi `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic` e `instagram_content_publish`. Per utenti e aziende esterni al team dell’app, completa la revisione dei permessi e gli adempimenti disponibili nel pannello Meta, inclusi informativa e istruzioni di cancellazione. [Facebook Login for Business](https://developers.facebook.com/docs/facebook-login/facebook-login-for-business/)
+In Meta for Developers usa l’app aziendale dello Studio. Configura Facebook Login con redirect esatto `https://studio55.quadrellif90.workers.dev/oauth/meta`. Per Facebook Login for Business, usa una configurazione che rilascia un token utente. Richiedi `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, `instagram_basic` e `instagram_content_publish`. Per utenti e aziende esterni al team dell’app, completa la revisione dei permessi e gli adempimenti disponibili nel pannello Meta, inclusi informativa e istruzioni di cancellazione. [Facebook Login for Business](https://developers.facebook.com/docs/facebook-login/facebook-login-for-business/)
 
 Sul Worker configura `META_APP_ID`, `META_REDIRECT_URI`, il secret `META_APP_SECRET` e il secret `META_TOKEN_KEY` con 32 byte casuali codificati Base64. Imposta `META_CONFIG_ID` per Facebook Login for Business. Mantieni la redazione delle query nei log del Worker perché i callback OAuth contengono codici temporanei.
 

@@ -1,3 +1,4 @@
+import { studioBrand } from './branding.mjs';
 import { studioFrameStyles } from './studio-frame-styles.mjs';
 
 const documentPolicy = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
@@ -17,7 +18,7 @@ button:disabled{opacity:.55;cursor:default}:focus-visible{outline:3px solid #006
 nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}nav button[aria-current]{background:#122c42}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:var(--muted)}
 @media print{body{background:white}main{padding:0}header,nav,button,form,#message{display:none!important}article{break-inside:avoid;border:0;padding:0}}
-a{color:var(--accent);text-underline-offset:.2em}#message{font-weight:600}p{overflow-wrap:anywhere}.campaign-copy{white-space:pre-wrap}
+a{color:var(--accent);text-underline-offset:.2em}#message{font-weight:600}p{overflow-wrap:anywhere}.studio-address-notice{margin:0;padding:.65rem 1rem;background:#fff3d5;color:#2d230c}.campaign-copy{white-space:pre-wrap}
 
 .studio{--studio-ink:#172a58;--studio-blue:#1638b8;color:var(--studio-ink);padding-block:1rem}
 .studio-intro{padding:1.2rem;background:#e8efff;border:1px solid #cbd9ff;border-radius:.75rem}
@@ -43,17 +44,19 @@ function html(title, content, assets, responseHeaders, policy = documentPolicy, 
   });
 }
 
-export function appShell(supabaseUrl, headers, studioPage = false) {
-  const title = studioPage ? 'Studio Marketing' : 'Marketing AI Platform';
+export function appShell(supabaseUrl, headers, {canonical,legacy=false} = {}) {
+  const {name,subtitle} = studioBrand;
   const origin = supabaseUrl ? new URL(supabaseUrl).origin : '';
-  return html(title, `<header><h1>${title}</h1><p>Gestisci le attività di marketing delle tue aziende.</p></header><div id="app">Caricamento…</div><p id="message" role="status"></p><noscript>Attiva JavaScript per accedere all’amministrazione.</noscript>`,
-    '<meta name="theme-color" content="#122c42"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><script src="/app.js" defer></script>',
+  const canonicalLink = canonical ? `<link rel="canonical" href="${escape(canonical)}">` : '';
+  const notice = legacy && canonical ? `<p class="studio-address-notice">Il nuovo indirizzo di Studio55 è disponibile. <a href="${escape(canonical)}">Apri Studio55</a></p>` : '';
+  return html(name+' · '+subtitle, `${notice}<header><h1>${name}</h1><p>${subtitle}</p></header><div id="app">Caricamento…</div><p id="message" role="status"></p><noscript>Attiva JavaScript per accedere all’amministrazione.</noscript>`,
+    canonicalLink+`<meta name="application-name" content="${name}"><meta name="theme-color" content="#122c42"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><script src="/app.js" defer></script>`,
     headers, `${documentPolicy}; connect-src 'self' ${origin} http://localhost:11434 http://127.0.0.1:11434`);
 }
 
 const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 
-export async function publicPage(slug, env, headers) {
+export async function publicPage(slug, env, headers, canonical) {
   const query = new URLSearchParams({workspace_slug: `eq.${slug}`, select: 'id,title,body', order: 'starts_at.desc.nullslast,id.asc', limit: '100'});
   const response = await fetch(`${env.SUPABASE_URL}/rest/v1/public_campaigns?${query}`, {
     headers: {apikey: env.SUPABASE_PUBLISHABLE_KEY}, signal: AbortSignal.timeout(6000)
@@ -61,11 +64,12 @@ export async function publicPage(slug, env, headers) {
   if (!response.ok) throw Error('Public campaign read failed');
   const campaigns = await response.json();
   const content = campaigns.map(({id,title,body}) => `<article id="campagna-${escape(id ?? '')}"><h2>${escape(title)}</h2><p class="campaign-copy">${escape(body)}</p></article>`).join('');
-  return html('Campagne attive', `<header><h1>Campagne attive</h1></header>${content || '<p>Nessuna campagna attiva.</p>'}`, '', headers);
+  return html('Campagne attive · '+studioBrand.name, `<header><p>${studioBrand.name} · ${studioBrand.subtitle}</p><h1>Campagne attive</h1></header>${content || '<p>Nessuna campagna attiva.</p>'}`,
+    canonical ? `<link rel="canonical" href="${escape(canonical)}">` : '', headers);
 }
 
 const manifest = {
-  id:'/', name:'Marketing AI Platform', short_name:'Marketing AI', start_url:'/', scope:'/',
+  id:'/', name:studioBrand.name, short_name:studioBrand.name, description:studioBrand.subtitle, start_url:'/', scope:'/',
   lang:'it', display:'standalone', theme_color:'#122c42', background_color:'#f2f6f7',
   icons:[192,512].map(size=>({src:`/icon-${size}.png`, sizes:`${size}x${size}`, type:'image/png', purpose:'any maskable'}))
 };

@@ -1,5 +1,5 @@
 // Serialized as an independent browser script by the Worker.
-export function browser(studio,studioPricing,studioFrame,offline,integrations,socialText) {
+export function browser(studio,studioPricing,studioFrame,offline,integrations,socialText,brand) {
   const root = document.querySelector('#app');
   const message = document.querySelector('#message');
   const authOnly = ['contacts', 'consent_events'];
@@ -377,7 +377,8 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations,so
     activeWorkspace = undefined;
     vault = undefined;
     root.replaceChildren();
-    element(directStudio ? 'h1' : 'h2',directStudio ? 'Studio Marketing' : 'Accesso amministrazione',root);
+    element(directStudio ? 'h1' : 'h2',directStudio ? brand.name : 'Accesso amministrazione',root);
+    if (directStudio) element('p',brand.subtitle,root);
     const login = form(root, ['email','password'], {}, async credentials => {
       acceptSession(await api('/auth/v1/token?grant_type=password','POST',credentials));
       await rest('rpc/claim_spiaggia55_workspace','POST',{});
@@ -460,7 +461,7 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations,so
     const tabs = ['studio',...Object.keys(sections).filter(key => offlineNow ? offline.tables.includes(key) : manage || !authOnly.includes(key))];
     if (!offlineNow && manage) tabs.push('integrations');
     if (!offlineNow && role === 'owner') tabs.push('settings');
-    const {frame,panel} = studioFrame(workspace,section,studioTool,tabs,openSection,{element,button,write,offlineNow,workspaces:()=>workspaces()});
+    const {frame,panel} = studioFrame(workspace,section,studioTool,tabs,openSection,{element,button,write,offlineNow,brand,workspaces:()=>workspaces()});
     async function openSection(key,recordId,tool) {
       const previous = activeSection;
       const previousCampaign = selectedCampaign;
@@ -637,7 +638,7 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations,so
   function socialLinks(card, row, workspace, profiles) {
     const now = Date.now();
     if ((row.starts_at && Date.parse(row.starts_at) > now) || (row.ends_at && Date.parse(row.ends_at) <= now)) return;
-    const url = new URL('/p/' + encodeURIComponent(workspace.slug) + '#campagna-' + row.id, location.origin);
+    const url = new URL('/p/' + encodeURIComponent(workspace.slug) + '#campagna-' + row.id, config.primaryOrigin || location.origin);
     const links = [
       ['Apri pagina pubblica',url.href],
       ['Condividi su WhatsApp','https://api.whatsapp.com/send?' + new URLSearchParams({text:row.title + ' ' + url.href})],

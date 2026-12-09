@@ -1,4 +1,4 @@
-# Roadmap
+# Roadmap Studio55
 
 | Area | Stato |
 | --- | --- |
@@ -10,9 +10,9 @@
 | Cataloghi, listini, CRM, contenuti, prompt e advertising | CRUD con policy per azienda. Listini CSV, JSON e stampa PDF. Advertising come piano operativo. |
 | Campagne, pagine pubbliche e automazioni | Approvazione, conferma, archiviazione e finestra di visibilità. Condivisione assistita. Pubblicazione diretta da Facebook, Instagram professionale e LinkedIn con conferma e ricevuta per rete. |
 | AI e MCP | Gateway autenticato con quote, fallback manuale e MCP in sola lettura. Workers AI, modello manuale e MCP verificati in produzione. Provider esterni configurabili con chiavi dedicate. |
-| Cloudflare e Supabase | Worker dedicato e migrazioni applicate a Studio55 Platform. Usa `/health` come riferimento per la revisione effettiva. |
+| Cloudflare e Supabase | Worker `studio55` sul nuovo indirizzo principale e migrazioni applicate a Studio55 Platform. Usa `/health` come riferimento per la revisione effettiva. |
 | Appwrite | Feed, consegna cifrata e ricostruzione verificati con un giornale sintetico. Accesso al progetto, Cron, prova di replica reale e failover da completare. |
-| Sicurezza, CI/CD e backup | RLS e test transazionali verificati su Supabase. GitHub ha bloccato il runner ospitato prima degli step per un problema di pagamento o limite di spesa. Ripristino cifrato verificato in un PostgreSQL 17 isolato con dati sintetici. Restano configurazione del runner e dei secret GitHub, backup di produzione e prova del relativo ripristino. |
+| Sicurezza, CI/CD e backup | RLS e test transazionali verificati su Supabase. GitHub è usato per il backup del sorgente. Rilascio diretto da Cloudflare. Ripristino cifrato verificato in un PostgreSQL 17 isolato con dati sintetici. Restano backup di produzione e prova del relativo ripristino. |
 | Avvio commerciale | Workspace assegnato al titolare. Importazione della base originale verificata con 30 bozze, 32 attività, 384 tariffe, 4 contenuti e 1 prompt. Eventuali modifiche salvate sul dispositivo richiedono il backup JSON dell’Archivio originale. Registrazione pubblica da collaudare con una destinazione SMTP autorizzata. |
 
 Il rilascio del 2026-12-08 ha pubblicato `fab3075f936118ea01af59e4944901a12c362d54`. Il collaudo HTTPS ha verificato login, ruolo aziendale, opt-out CRM, MCP, Workers AI, approvazione, pubblicazione e archiviazione. L’account e il workspace sintetici sono stati rimossi. Il browser locale ha verificato anche l’installabilità e i layout a 375 e 1280 px. Chromium non ha accettato il certificato del proxy nell’esecuzione browser remota. Il test HTTPS di produzione ha usato il trust store dell’ambiente.
@@ -24,3 +24,5 @@ La migrazione `20261209091027_linkedin_social_connections` è applicata a Supaba
 La migrazione `20261209091842_meta_social_connections` è applicata a Supabase. Il test Node verifica la scelta della pagina e la pubblicazione su Facebook e Instagram con Graph API simulata. Chromium verifica l’apertura del callback e la scelta e rimozione della pagina. Il collaudo esterno attende l’accesso Meta Developer e una pagina di prova. Per Instagram è richiesto un URL JPEG pubblico.
 
 Il [job GitHub](https://github.com/quadrellif90-collab/marketing-ai-platform/actions/runs/48268372239) è stato bloccato prima degli step. La connessione GitHub non dispone di permessi amministrativi sui runner. Appwrite richiede una sessione Cloud con accesso all’organizzazione. Nessun piano a pagamento è stato attivato. Per il backup reale servono accesso TLS PostgreSQL, chiave pubblica age e destinazione esterna autorizzata.
+
+Studio55 è il nome pubblico e Marketing AI Platform il sottotitolo. Il Worker usa il nome `studio55` e l’indirizzo precedente consente di sincronizzare i dispositivi che avevano preparato la copia offline. L’inventario iniziale conta 452 eventi in attesa di replica e zero consegnati. Il dominio Appwrite richiede accesso al progetto collegato e collaudo di hosting e replica. La rinomina del repository esistente è in attesa di permessi amministrativi.

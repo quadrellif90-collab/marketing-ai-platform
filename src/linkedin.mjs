@@ -1,3 +1,4 @@
+import { publishedOrigin } from './branding.mjs';
 import { boundedText } from './request-body.mjs';
 
 const provider = 'linkedin';
@@ -86,7 +87,7 @@ export async function linkedin(request,env) {
     ]);
     if (previous) return reply(previous);
     if (!details) return error('La campagna deve essere pubblica e attiva.',409);
-    const link = campaignLink(url.origin,details.slug,campaign);
+    const link = campaignLink(publishedOrigin(env,url),details.slug,campaign);
     const text = socialText(details.record,link);
     const secret = profile && await unseal(key,scope+':token',profile.token_box);
     if (!(secret?.expires>Date.now())) return error('Collega il tuo profilo LinkedIn nelle Integrazioni.',409);
