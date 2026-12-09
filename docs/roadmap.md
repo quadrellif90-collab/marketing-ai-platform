@@ -30,3 +30,5 @@ Studio55 è il nome pubblico e Marketing AI Platform il sottotitolo. Il Worker u
 Nel rilascio `2cda1a9` lo Studio è stato collaudato sui due host con autenticazione Supabase, pagine pubbliche e asset PWA. La prima replica Appwrite ha consegnato 452 eventi e la ricostruzione verificata comprende 30 campagne e 384 voci di listino. Il piano Appwrite risulta Free. Il connettore Cloudflare non dispone dell’accesso alla fatturazione.
 
 La coda di produzione è stata verificata a zero dopo il collaudo. Il trigger Cloudflare è registrato ogni cinque minuti. L’esecuzione automatica del campione non è comparsa durante la finestra di verifica. Verifica le invocazioni pianificate e il ritardo dell’outbox prima di usare la replica come piano di ripristino operativo.
+
+La ripresa del sorgente è documentata nel README e il ramo `lavoro-offline` segue l’ultimo riferimento di consegna. Per Meta, il callback pubblico e la chiave di cifratura sono impostati sul Worker Cloudflare. L’accesso al pannello Meta e le credenziali dell’app Developer restano da configurare per il collaudo con una pagina reale.
