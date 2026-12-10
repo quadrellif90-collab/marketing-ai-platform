@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { offerEngine } from '../src/offer.mjs';
+import { nativeStudio } from '../src/studio-native.mjs';
+
+const origin='https://studio55.fra.appwrite.run';
+const env={APPWRITE_FUNCTION_API_ENDPOINT:'https://appwrite.example/v1',APPWRITE_FUNCTION_PROJECT_ID:'studio55'};
+const root='/laboratorio/';
+const request=(path,{method='GET',data,cookie,source=origin}={})=>nativeStudio(
+  new Request(origin+root+path,{method,headers:{origin:source,...(cookie?{cookie:'__Host-studio55='+cookie}:{})},
+    body:data===undefined?undefined:JSON.stringify(data)}),env,'runtime-key');
+
+const input={brand:'Spiaggia 55',offer:'Settimana al mare',price:'279',list:'320',cost:'190',floor:'270',margin:'30'};
+test('campaign variants use verified discounts and enforce floors and margins',()=>{
+  const engine=offerEngine();
+  const offer=engine.build({...input,comparable:true});
+  assert.equal(offer.price,27900);
+  assert.equal(offer.saving,4100);
+  assert.equal(offer.variants.length,3);
+  assert.equal(offer.variants[1].headline,'Risparmia 41,00 € su Settimana al mare');
+  assert.equal(engine.build(input).saving,null);
+  assert.throws(()=>engine.build({...input,price:'260'}),/minimo/);
+  assert.throws(()=>engine.build({...input,margin:'35'}),/margine/);
+});
+
+test('native studio serves its assets and rejects cross-origin writes and missing sessions',async()=>{
+  const dashboard=await request('');
+  assert.match(await dashboard.text(),/Laboratorio campagne/);
+  assert.match(dashboard.headers.get('content-security-policy'),/script-src 'self'/);
+  const scripts=await(await request('studio.js')).text();
+  assert.match(scripts,/Scarica JPG|Studio55/);
+  assert.equal((await request('api/auth/login',{method:'POST',data:{},source:'https://other.invalid'})).status,403);
+  assert.equal((await request('api/me')).status,401);
+});
+
+test('native Appwrite authentication keeps session secrets in a secure cookie',async t=>{
+  t.mock.method(globalThis,'fetch',(url,options)=>{
+    assert.match(url,/\/account\/sessions\/email$/);
+    assert.equal(options.headers['X-Appwrite-Key'],'runtime-key');
+    const data=JSON.parse(options.body);
+    assert.deepEqual(data,{email:'owner@example.invalid',password:'password test'});
+    return Response.json({secret:'private-secret',expire:new Date(Date.now()+3600000).toISOString()});
+  });
+  const result=await request('api/auth/login',{method:'POST',data:{email:'owner@example.invalid',password:'password test'}});
+  assert.equal(result.status,200);
+  assert.match(result.headers.get('set-cookie'),/__Host-studio55=private-secret;.*Secure; HttpOnly; SameSite=Lax/);
+  assert.deepEqual(await result.json(),{});
+});
+
+test('private campaign reads check team authorization and public pages require published status',async t=>{
+  let published=false;
+  t.mock.method(globalThis,'fetch',(url,options)=>{
+    if(url.endsWith('/account')) {
+      assert.equal(options.headers['X-Appwrite-Session'],'unrelated');
+      assert.ok(!options.headers['X-Appwrite-Key']);
+      return Response.json({$id:'other'});
+    }
+    if(url.endsWith('/studio-workspaces/rows/team'))return Response.json({$id:'team',payload:'{"name":"Private","catalog":[]}'});
+    if(url.includes('/teams/team/memberships'))return Response.json({memberships:[]});
+    if(url.endsWith('/studio-campaigns/rows/campaign'))return Response.json({$id:'campaign',studio:'team',
+      payload:JSON.stringify({input,title:'Test',copy:'<script>test</script>',status:published?'published':'draft'})});
+    assert.fail('Unexpected outbound request: '+url);
+  });
+  assert.equal((await request('api/aziende/team/campagne/campaign',{cookie:'unrelated'})).status,403);
+  assert.equal((await request('campagna/campaign')).status,404);
+  published=true;
+  const response=await request('campagna/campaign');
+  assert.equal(response.status,200);
+  assert.match(await response.text(),/&lt;script&gt;test&lt;\/script&gt;/);
+});

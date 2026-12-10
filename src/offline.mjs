@@ -1,5 +1,5 @@
 // Serialized with the dashboard. The service worker caches only the public shell.
-export function offlineStudio() {
+export function offlineStudio(namespace = 'marketing-studio-offline') {
   const tables = ['campaigns','roadmap_tasks','catalog_items','content_assets','prompts'];
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
@@ -7,7 +7,7 @@ export function offlineStudio() {
 
   function open() {
     database ??= new Promise((resolve,reject) => {
-      const request = indexedDB.open('marketing-studio-offline',1);
+      const request = indexedDB.open(namespace,1);
       request.onupgradeneeded = () => request.result.createObjectStore('vaults');
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);

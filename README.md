@@ -4,13 +4,14 @@
 
 Piattaforma commerciale privata per più aziende e settori. Il primo workspace è Spiaggia 55 Bellaria. L’applicazione usa Cloudflare Workers e il progetto Supabase Studio55 Platform in Francoforte.
 
+- [Laboratorio campagne su Appwrite](https://studio55.fra.appwrite.run/laboratorio/)
 - [Indirizzo principale su Cloudflare](https://studio55.quadrellif90.workers.dev/studio)
-- [Indirizzo secondario su Appwrite](https://studio55.fra.appwrite.run/studio)
+- [Interfaccia precedente su Appwrite](https://studio55.fra.appwrite.run/studio)
 - [Istruzioni per gli agenti](AGENTS.md)
 - [Esercizio, collaudo e ripristino](docs/operations.md)
 - [Roadmap e stato](docs/roadmap.md)
 
-GitHub conserva i sorgenti e la cronologia. Il rilascio avviene direttamente su Cloudflare.
+GitHub conserva i sorgenti e la cronologia. Il laboratorio nativo si rilascia nella funzione Appwrite esistente. Cloudflare continua a ospitare lo Studio precedente durante la transizione.
 
 ## Sviluppo
 

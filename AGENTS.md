@@ -45,3 +45,11 @@ Per riprendere da un altro agente usa `main` e le istruzioni nel README. Il ramo
 Meta usa il dominio canonico Cloudflare. Sul Worker sono già impostati `META_REDIRECT_URI` e `META_TOKEN_KEY`. Per completare l’attivazione serve accesso all’app Meta Developer esistente, inserimento di `META_APP_ID` e del secret `META_APP_SECRET`, ed eventualmente `META_CONFIG_ID` se viene usato Facebook Login for Business. Mantieni la stessa chiave di cifratura dopo l’attivazione per preservare i collegamenti.
 
 Il flusso Campagne prepara e mostra la creatività prima della pubblicazione. Il Laboratorio salva il JPEG nella bozza e Meta usa il media pubblico della campagna su Facebook e Instagram. Mantieni conferma esplicita, salvataggio atomico e isolamento delle bozze. Il JPEG separato va incluso nei dump PostgreSQL.
+
+## Laboratorio campagne nativo Appwrite
+
+Il nuovo punto di accesso Appwrite è `/laboratorio/`. L’entry point `appwrite.mjs` serve il laboratorio e mantiene `/studio` per l’archivio Supabase precedente. I rilasci di questa versione vanno sulla funzione Appwrite `studio55`, con gli scope precedenti del mirror e `rows.read`, `rows.write`, `sessions.write`. Includi HTML e CSS nell’archivio di rilascio. Il piano Free consente l’uso delle tabelle private nel database già esistente `studio55-mirror`. La creazione di un secondo database è stata rifiutata dal limite Free.
+
+Appwrite Auth fornisce sessioni e Appwrite Teams separa le aziende. Verifica il ruolo in ogni endpoint autenticato e conserva la credenziale Appwrite solo nel cookie HttpOnly del dominio. Il motore offerte calcola prezzo, sconto e margine. Mantieni locale l’AI opzionale con Ollama o LM Studio, senza API a pagamento. Le anteprime e gli export delle tre varianti funzionano anche senza AI. Mantieni il costo obbligatorio a zero.
+
+Per dati preesistenti, importa il JSON di Studio55 dal pannello Archivio e importazione dopo l’accesso. L’importer riusa i valori del listino e salva le vecchie campagne come bozze. Verifica i dati prima di pubblicarle. I dati Supabase e quelli Appwrite hanno identità e salvataggi distinti durante la transizione.

@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import worker from './src/worker.mjs';
+import { nativeStudio } from './src/studio-native.mjs';
 import { validSequence } from './src/replication.mjs';
 
 const bridge='/_internal/journal';
@@ -57,7 +58,10 @@ export default async function studio55({req,res}, bindings = process.env) {
     method,headers,
     body:method==='GET' || method==='HEAD' ? undefined : req.bodyBinary
   });
-  const result=await (url.pathname===bridge || url.pathname.startsWith(bridge+'/')
+  const native=url.pathname==='/' && method==='GET'
+    ? new Response(null,{status:302,headers:{location:'/laboratorio/','cache-control':'no-store'}})
+    : await nativeStudio(request,bindings,headers.get('x-appwrite-key'));
+  const result=native ?? await (url.pathname===bridge || url.pathname.startsWith(bridge+'/')
     ? journal(request,bindings,headers.get('x-appwrite-key'))
     : worker.fetch(request,bindings));
   return res.binary(Buffer.from(await result.arrayBuffer()),result.status,Object.fromEntries(result.headers));

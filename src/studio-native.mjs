@@ -1,0 +1,303 @@
+import { readFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { boundedText } from './request-body.mjs';
+import { offerEngine } from './offer.mjs';
+import { drawCreative } from './creative.mjs';
+import { offlineStudio } from './offline.mjs';
+import { nativeBrowser } from './studio-native-browser.mjs';
+
+const root='/laboratorio/';
+const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
+const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
+const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
+const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()});`;
+const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:1234; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
+const draftStatus = ['draft','published','archived'];
+const db='/tablesdb/studio55-mirror/tables/';
+const cookie='__Host-studio55';
+const json=(value,status=200,extra={})=>Response.json(value,{status,headers:{...sharedHeaders,...extra}});
+const bad=(message,status=400)=>json({error:message},status);
+const safeID=value=>typeof value==='string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,35}$/.test(value);
+const clean=(value,max)=>typeof value==='string' ? value.trim().slice(0,max) : '';
+const escape=value=>String(value??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'})[c]);
+const query=(filters,limit=100,cursor)=>'?' + new URLSearchParams([
+  ...Object.entries(filters).map(([attribute,values])=>['queries[]',JSON.stringify({method:'equal',attribute,values})]),
+  ['queries[]',JSON.stringify({method:'limit',values:[limit]})],
+  ...(cursor ? [['queries[]',JSON.stringify({method:'cursorAfter',values:[cursor]})]] : [])
+]);
+const row=(table,id)=>db+table+'/rows'+(id ? '/'+id : '');
+const unpack=value=>({...JSON.parse(value.payload),id:value.$id,updatedAt:value.$updatedAt});
+const sessionCookie=(value,seconds)=>`${cookie}=${encodeURIComponent(value)}; Max-Age=${seconds}; Path=/; Secure; HttpOnly; SameSite=Lax`;
+
+class NativeError extends Error {
+  constructor(status,message){super(message);this.status=status;}
+}
+
+function appwrite(bindings,runtime,session) {
+  const endpoint=bindings.APPWRITE_FUNCTION_API_ENDPOINT;
+  const project=bindings.APPWRITE_FUNCTION_PROJECT_ID;
+  if (!endpoint || !project) throw new NativeError(503,'Servizio Appwrite non disponibile.');
+  return async (path,{method='GET',data,admin=false,missing=false}={})=>{
+    if (admin && !runtime) throw new NativeError(503,'Configurazione del server incompleta.');
+    const headers={'X-Appwrite-Project':project,'content-type':'application/json'};
+    if (admin) headers['X-Appwrite-Key']=runtime;
+    else if (session) headers['X-Appwrite-Session']=session;
+    const response=await fetch(endpoint.replace(/\/$/,'')+path,{method,headers,
+      body:data===undefined ? undefined : JSON.stringify(data),redirect:'error',signal:AbortSignal.timeout(8500)});
+    if (missing && response.status===404) return null;
+    if (!response.ok) {
+      const problem=await response.json().catch(()=>({}));
+      const messages={400:'Controlla i dati inseriti.',401:'Accesso o credenziali non validi.',403:'Permessi insufficienti.',
+        404:'Elemento non trovato.',409:'Dati già presenti o aggiornati altrove.',429:'Limite temporaneo raggiunto. Riprova più tardi.'};
+      if (!messages[response.status]) console.error('Studio55 Appwrite',method,path.split('?')[0],response.status,problem.type);
+      throw new NativeError(response.status,messages[response.status] || 'Servizio Appwrite temporaneamente non disponibile.');
+    }
+    return response.status===204 ? null : response.json();
+  };
+}
+
+function assets(path, revision) {
+  if (path===root) return new Response(html,{headers:htmlHeaders});
+  if (path===root+'studio.js') return new Response(js,{headers:{...sharedHeaders,'content-type':'application/javascript; charset=utf-8'}});
+  if (path===root+'studio.css') return new Response(css,{headers:{...sharedHeaders,'content-type':'text/css; charset=utf-8'}});
+  if (path===root+'manifest.webmanifest') return json({
+    name:'Studio55',short_name:'Studio55',description:'Marketing AI Platform',id:root,start_url:root,scope:root,
+    display:'standalone',background_color:'#f6f3eb',theme_color:'#122b48',
+    icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png'},{src:'/icon-512.png',sizes:'512x512',type:'image/png'}]
+  });
+  if (path===root+'sw.js') return new Response(`
+const key = ${JSON.stringify('studio55-native-'+revision)};
+const files = ${JSON.stringify([root,root+'studio.js',root+'studio.css',root+'manifest.webmanifest'])};
+self.addEventListener('install', e=>e.waitUntil((async()=>{const cache=await caches.open(key);await cache.addAll(files);await self.skipWaiting();})()));
+self.addEventListener('activate', e=>e.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('studio55-native-')&&name!==key)await caches.delete(name);await self.clients.claim();})()));
+self.addEventListener('fetch', e=>{const url=new URL(e.request.url);if(e.request.method==='GET'&&url.origin===self.location.origin&&files.includes(url.pathname))e.respondWith((async()=>{try{return await fetch(e.request);}catch{return (await caches.open(key)).match(url.pathname);}})());});
+`,{headers:{...sharedHeaders,'content-type':'application/javascript; charset=utf-8'}});
+}
+
+function campaignInput(data) {
+  const input={};
+  for (const [name,max] of Object.entries({offer:120,brand:80,benefit:560,audience:120,period:120,conditions:800,
+    goal:16,price:16,list:16,floor:16,cost:16,margin:16})) input[name]=clean(data.input?.[name],max);
+  input.comparable=data.input?.comparable===true;
+  let variants;
+  if (data.imported===true && data.status==='draft' && !input.price) {
+    if (!input.offer || !input.brand) throw new NativeError(400,'L’archivio richiede azienda e nome dell’offerta.');
+    variants=[{id:'experience',headline:input.offer,body:''}];
+  } else {
+    try { variants=offerEngine().build(input).variants; }
+    catch (error) { throw new NativeError(400,error.message); }
+  }
+  const selection=variants.find(item=>item.id===data.mode) ?? variants[0];
+  const title=clean(data.title,120)||selection.headline;
+  const copy=clean(data.copy,4000)||selection.body;
+  const image=data.image??'';
+  if (typeof image!=='string' || (image && (image.length>350000 || !/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(image)))) {
+    throw new NativeError(400,'La grafica allegata deve essere un JPEG compresso.');
+  }
+  return {input,mode:selection.id,title,copy,image,booking:data.booking===true};
+}
+
+export async function nativeStudio(request,bindings,runtimeKey) {
+  const url=new URL(request.url);
+  const path=url.pathname;
+  try {
+    if (path==='/laboratorio') return Response.redirect(url.origin+root,308);
+    if (!path.startsWith(root)) return null;
+    if (request.method==='GET') {
+      const asset=assets(path,bindings.APP_REVISION||'local');
+      if (asset) return asset;
+    }
+    const match=/^campagna\/([a-zA-Z0-9_-]{1,36})(\/immagine\.jpg|\/richiesta)?$/.exec(path.slice(root.length));
+    const action=path.startsWith(root+'api/') ? path.slice((root+'api/').length).split('/') : [];
+    if (!match && !action.length) return bad('Pagina non trovata.',404);
+    if (request.method!=='GET' && request.headers.get('origin')!==url.origin) return bad('Origine non autorizzata.',403);
+    const token=request.headers.get('cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookie+'='))?.slice(cookie.length+1);
+    const client=appwrite(bindings,runtimeKey,token && decodeURIComponent(token));
+    const system=(path,options={})=>client(path,{...options,admin:true});
+    const get=async (table,id)=>system(row(table,id),{missing:true});
+    const add=(table,id,data)=>system(row(table),{method:'POST',data:{rowId:id,data,permissions:[]}});
+    const update=(table,id,data)=>system(row(table,id),{method:'PATCH',data:{data}});
+    async function body(limit=500000) {
+      const raw=await boundedText(request,limit);
+      if (raw===null) throw new NativeError(413,'Il contenuto supera il limite consentito.');
+      try {
+        const value=JSON.parse(raw);
+        if (!value || Array.isArray(value) || typeof value!=='object') throw Error();
+        return value;
+      } catch {
+        throw new NativeError(400,'Richiesta non valida.');
+      }
+    }
+
+    if (match) {
+      const [,id,part]=match;
+      const data=await get('studio-campaigns',id);
+      const item=data && unpack(data);
+      if (!item || item.status!=='published') return bad('Campagna non disponibile.',404);
+      if (part==='/immagine.jpg' && request.method==='GET' && item.image) {
+        return new Response(Buffer.from(item.image,'base64'),{headers:{...sharedHeaders,'content-type':'image/jpeg'}});
+      }
+      if (!part && request.method==='GET') return publicCampaign(item);
+      if (part==='/richiesta' && item.booking && request.method==='POST') {
+        return booking(item,data.studio,await body(6000),add);
+      }
+      return bad('Operazione non disponibile.',404);
+    }
+
+    const [group,id,part,itemId]=action;
+    if (group==='auth' && request.method==='POST') {
+      if (id==='logout') {
+        if (token) await client('/account/sessions/current',{method:'DELETE',missing:true}).catch(e=>{if(e.status!==401)throw e;});
+        return json({},200,{'set-cookie':sessionCookie('',0)});
+      }
+      const data=await body(5000);
+      const email=clean(data.email,254).toLowerCase();
+      const password=typeof data.password==='string' ? data.password : '';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length<8 || password.length>256) {
+        return bad('Inserisci un’email e una password di almeno 8 caratteri.');
+      }
+      if (id==='register') await client('/account',{method:'POST',data:{userId:randomUUID(),email,password,name:clean(data.name,80)}});
+      else if (id!=='login') return bad('Operazione non disponibile.',404);
+      const session=await system('/account/sessions/email',{method:'POST',data:{email,password}});
+      if (!session.secret) throw new NativeError(503,'Appwrite non ha restituito una sessione.');
+      return json({},200,{'set-cookie':sessionCookie(session.secret,Math.max(1,Math.floor((Date.parse(session.expire)-Date.now())/1000)))});
+    }
+
+    if (!token) return bad('Accedi a Studio55.',401);
+    const account=await client('/account');
+    if (group==='accetta-invito' && request.method==='POST') {
+      const invite=await body(3000);
+      if (!safeID(invite.teamId) || !safeID(invite.membershipId) || invite.userId!==account.$id ||
+        !clean(invite.secret,512) || invite.secret.length>512) return bad('Invito non valido.');
+      await client('/teams/'+invite.teamId+'/memberships/'+invite.membershipId+'/status',{
+        method:'PATCH',data:{userId:account.$id,secret:invite.secret}
+      });
+      return json({});
+    }
+    if (group==='me' && request.method==='GET') return json({id:account.$id,name:account.name,email:account.email});
+    if (group!=='aziende' || (id && !safeID(id)) || (itemId && !safeID(itemId))) return bad('Pagina non trovata.',404);
+    if (!id && request.method==='GET') {
+      const {teams}=await client('/teams'+query({},50));
+      if (!teams.length) return json([]);
+      const {rows}=await system(row('studio-workspaces')+query({'$id':teams.map(team=>team.$id)},50));
+      return json(rows.map(unpack).map(({id,name})=>({id,name})));
+    }
+    if (!id && request.method==='POST') {
+      const input=await body(10000);
+      const name=clean(input.name,80);
+      if (!name || !safeID(input.id)) return bad('Inserisci il nome dell’azienda.');
+      const current=await client('/teams/'+input.id,{missing:true});
+      if (current) await role(client,input.id,account.$id,true);
+      else {
+        const {total}=await client('/teams'+query({},1));
+        if (total>=30) return bad('Limite di aziende raggiunto.',409);
+        await client('/teams',{method:'POST',data:{teamId:input.id,name}});
+      }
+      const existing=await get('studio-workspaces',input.id);
+      if (!existing) await add('studio-workspaces',input.id,{payload:JSON.stringify({name,catalog:[]})});
+      return json({id:input.id,name},201);
+    }
+
+    const workspace=await get('studio-workspaces',id);
+    if (!workspace) return bad('Azienda non trovata.',404);
+    const access=await role(client,id,account.$id);
+    if (!part && request.method==='GET') return json({...unpack(workspace),role:access});
+    if (part==='listino' && request.method==='PUT') {
+      if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
+      const data=await body(190000);
+      if (!Array.isArray(data.catalog) || data.catalog.length>1000) return bad('Il listino supporta fino a 1000 voci.');
+      const studio=unpack(workspace);
+      if (data.version!==studio.updatedAt) return bad('Il listino è cambiato. Ricaricalo prima di salvare.',409);
+      const catalog=data.catalog.map(item=>{
+        if (!item || !Number.isSafeInteger(item.price) || item.price<0 || item.price>999999999 || !clean(item.name,160)) {
+          throw new NativeError(400,'Una voce del listino contiene un prezzo o un nome non valido.');
+        }
+        return {name:clean(item.name,160),price:item.price};
+      });
+      return json(unpack(await update('studio-workspaces',id,{payload:JSON.stringify({name:studio.name,catalog})})));
+    }
+
+    if (part==='richieste' && request.method==='GET') {
+      if (!['owner','admin'].includes(access)) return bad('Permessi insufficienti.',403);
+      const offset=url.searchParams.get('after');
+      if (offset && !safeID(offset)) return bad('Pagina non valida.');
+      const {rows}=await system(row('studio-requests')+query({studio:[id]},50,offset));
+      return json(rows.map(unpack));
+    }
+
+    if (part==='membri' && request.method==='POST') {
+      if (access!=='owner') return bad('Invito riservato al titolare.',403);
+      const data=await body(3000);
+      const email=clean(data.email,254);
+      const memberRole=clean(data.role,16);
+      if (!['admin','editor','viewer'].includes(memberRole) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Controlla l’invito.');
+      await client('/teams/'+id+'/memberships',{method:'POST',data:{email,roles:[memberRole],url:url.origin+root}});
+      return json({},201);
+    }
+
+    if (part!=='campagne') return bad('Pagina non trovata.',404);
+    if (!itemId && request.method==='GET') {
+      const offset=url.searchParams.get('after');
+      if (offset && !safeID(offset)) return bad('Pagina non valida.');
+      const {rows}=await system(row('studio-campaigns')+query({studio:[id]},30,offset));
+      return json(rows.map(record=>{const {title,status,updatedAt,id:campaign}=unpack(record);return {id:campaign,title,status,updatedAt};}));
+    }
+    if (!itemId) return bad('Specifica la campagna.',400);
+    const existing=await get('studio-campaigns',itemId);
+    if (existing && existing.studio!==id) return bad('Campagna non trovata.',404);
+    if (request.method==='GET') return existing ? json(unpack(existing)) : bad('Campagna non trovata.',404);
+    if (request.method!=='PUT') return bad('Metodo non consentito.',405);
+    if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
+    const input=await body();
+    const current=existing ? unpack(existing) : null;
+    if ((current?.updatedAt??null)!==(input.version??null)) return bad('La campagna è cambiata. Riaprila prima di salvare.',409);
+    if (input.status && !draftStatus.includes(input.status)) return bad('Stato non valido.');
+    const status=input.status||'draft';
+    if ((status!=='draft' || current?.status==='published') && !['owner','admin'].includes(access)) {
+      return bad('Pubblicazione riservata a titolari e amministratori.',403);
+    }
+    const item={...campaignInput(input),status};
+    const payload={payload:JSON.stringify(item)};
+    const saved=existing ? await update('studio-campaigns',itemId,payload) : await add('studio-campaigns',itemId,{studio:id,...payload});
+    return json(unpack(saved),existing ? 200 : 201);
+  } catch (error) {
+    if (error instanceof NativeError && error.status<500) return bad(error.message,error.status);
+    return bad('Servizio temporaneamente non disponibile. Riprova tra poco.',503);
+  }
+}
+
+async function role(client,id,user,forceOwner=false) {
+  let membership;
+  try {
+    ({memberships:membership}=await client('/teams/'+id+'/memberships'+query({userId:[user]},2)));
+  } catch (error) {
+    if (error.status===404 || error.status===401) throw new NativeError(403,'Azienda non accessibile.');
+    throw error;
+  }
+  const member=membership.find(item=>item.userId===user && item.confirm);
+  const found=['owner','admin','editor','viewer'].find(value=>member?.roles.includes(value));
+  if (!found || (forceOwner && found!=='owner')) throw new NativeError(403,'Azienda non accessibile.');
+  return found;
+}
+
+function publicCampaign(item) {
+  const engine=offerEngine();
+  const {price}=engine.build(item.input);
+  const media=root+'campagna/'+item.id+'/immagine.jpg';
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public"><main><p>${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p><p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p><p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${root}campagna/${item.id}/richiesta"><h2>Chiedi disponibilità</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Dettagli della richiesta<textarea name="note" maxlength="800"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><label class="inline"><input name="consent" type="checkbox" required> Autorizzo l’uso dei dati per rispondere a questa richiesta.</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
+}
+
+async function booking(item,studio,data,add) {
+  const name=clean(data.name,100);
+  const email=clean(data.email,254).toLowerCase();
+  if (data.website) return json({message:'Richiesta ricevuta.'},201);
+  if (!data.consent || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Inserisci nome, email e consenso.');
+  const id=createHash('sha256').update(item.id+':'+email+':'+new Date().toISOString().slice(0,10)).digest('hex').slice(0,36);
+  try {
+    await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,name,email,note:clean(data.note,800),date:new Date().toISOString()})});
+  } catch (error) {
+    if (error.status!==409) throw error;
+  }
+  return json({message:'Richiesta ricevuta. L’azienda ti risponderà via email.'},201);
+}

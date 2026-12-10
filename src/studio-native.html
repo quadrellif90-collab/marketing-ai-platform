@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#122b48">
+  <meta name="description" content="Studio55, il tuo laboratorio per offerte, campagne e prenotazioni.">
+  <title>Studio55 · Marketing AI Platform</title>
+  <link rel="manifest" href="/laboratorio/manifest.webmanifest">
+  <link rel="stylesheet" href="/laboratorio/studio.css">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <script src="/laboratorio/studio.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="brand" href="/laboratorio/"><span aria-hidden="true">55</span><strong>Studio55<small>Marketing AI Platform</small></strong></a>
+    <div><button id="leave" class="quiet" hidden>Esci</button></div>
+  </header>
+  <main>
+    <section id="welcome" class="welcome">
+      <div class="intro"><p class="eyebrow">Laboratorio campagne</p><h1>Le tue offerte,<br>pronte da raccontare.</h1><p>Prepara l’offerta, confronta le proposte e porta con te testo e grafica.</p></div>
+      <form id="auth" class="card">
+        <h2>Accedi a Studio55</h2>
+        <label>Email<input name="email" type="email" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" minlength="8" autocomplete="current-password" required></label>
+        <label id="registration-name" hidden>Nome<input name="name" autocomplete="name" maxlength="80"></label>
+        <button id="auth-submit">Accedi</button>
+        <button type="button" class="quiet" id="toggle-auth">Crea account</button>
+        <details><summary>Apri la copia offline</summary>
+          <label>Email della copia<input id="offline-email" type="email"></label>
+          <label>Passphrase offline<input id="offline-password" type="password"></label>
+          <button type="button" id="open-vault" class="quiet">Sblocca copia</button>
+        </details>
+      </form>
+    </section>
+    <section id="studio" hidden>
+      <div class="workspace-bar">
+        <div><p class="eyebrow">Studio operativo</p><h1>Laboratorio campagne</h1></div>
+        <div class="workspace-tools"><label>Azienda<select id="workspaces"></select></label><button id="new-workspace" type="button" class="quiet">Nuova azienda</button></div>
+      </div>
+      <form id="workspace-form" class="card compact" hidden><label>Nome dell’azienda<input name="name" required maxlength="80" placeholder="Es. Spiaggia 55 Bellaria"></label><button>Crea azienda</button><button type="button" id="cancel-workspace" class="quiet">Annulla</button></form>
+      <section id="workspace-panels" hidden>
+        <nav class="tabs" aria-label="Sezioni dello Studio">
+          <button data-panel="builder" aria-current="page">Crea campagna</button>
+          <button data-panel="history">Campagne salvate</button>
+          <button data-panel="catalog">Listino</button>
+          <button data-panel="inbox">Richieste</button>
+          <button data-panel="prefs">Impostazioni</button>
+        </nav>
+        <section id="builder" class="layout">
+          <form id="brief" class="card flow">
+            <h2>Definisci l’offerta</h2>
+            <label>Obiettivo<select name="goal"><option value="book">Più prenotazioni</option><option value="sell">Più vendite</option><option value="return">Far tornare i clienti</option></select></label>
+            <label>Nome dell’offerta<input name="offer" maxlength="120" required placeholder="Es. Una settimana al mare"></label>
+            <label>Vantaggio da mettere in evidenza<textarea name="benefit" rows="2" maxlength="560" placeholder="Es. Ombrellone e due lettini inclusi"></textarea></label>
+            <div class="pair"><label>Pubblico<input name="audience" maxlength="120" placeholder="Es. Famiglie"></label><label>Periodo<input name="period" maxlength="120" placeholder="Es. Dal 7 al 13 giugno"></label></div>
+            <label>Condizioni<textarea name="conditions" rows="2" maxlength="800" placeholder="Es. Offerta valida in zona C"></textarea></label>
+            <h3>Prezzi e margine</h3>
+            <div class="pair"><label>Prezzo obiettivo (€)<input name="price" inputmode="decimal" required placeholder="279"></label><label>Listino (€)<input name="list" inputmode="decimal" placeholder="320"></label></div>
+            <label class="inline"><input name="comparable" type="checkbox"> Il listino si riferisce alla stessa offerta e alle stesse condizioni</label>
+            <details><summary>Vincoli interni</summary>
+              <div class="pair"><label>Prezzo minimo (€)<input name="floor" inputmode="decimal"></label><label>Costo (€)<input name="cost" inputmode="decimal"></label></div>
+              <label>Margine minimo (%)<input name="margin" inputmode="decimal"></label>
+            </details>
+            <button>Genera tre proposte</button>
+          </form>
+          <section class="card flow" aria-labelledby="preview-title">
+            <div class="preview-head"><div><p class="eyebrow">Testo e immagine</p><h2 id="preview-title">Proposte</h2></div><output id="metrics"></output></div>
+            <p id="blank">Compila l’offerta per vedere tre modi di presentarla.</p>
+            <div id="output" hidden>
+              <div id="variants" class="variant-tabs" aria-label="Varianti"></div>
+              <div class="creative-frame"><canvas id="art" role="img" aria-label="Anteprima della grafica"></canvas></div>
+              <div class="pair">
+                <label>Formato<select id="format"><option value="feed">Post verticale</option><option value="square">Quadrato</option><option value="story">Storia</option><option value="wide">Orizzontale</option></select></label>
+                <label>Foto facoltativa<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
+              </div>
+              <label>Titolo<input id="headline" maxlength="120"></label>
+              <label>Testo della campagna<textarea id="copy" rows="5" maxlength="4000"></textarea></label>
+              <div class="actions"><button id="download" type="button">Scarica JPG</button><button id="copy-text" type="button" class="quiet">Copia testo</button><button id="download-all" type="button" class="quiet">Scarica tutte le varianti</button></div>
+              <details id="ai-panel"><summary>Rielabora con un’AI sul dispositivo</summary>
+                <div class="pair"><label>Motore<select id="local-ai"><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option></select></label><label>Modello<input id="model" placeholder="Es. llama3.2" maxlength="100"></label></div>
+                <button id="enhance" type="button" class="quiet">Rielabora il testo</button><p class="hint">Il modello deve essere avviato sul dispositivo. Verifica prezzi e condizioni nella proposta.</p>
+              </details>
+              <div class="publish-box"><label class="inline"><input id="booking" type="checkbox"> Raccogli richieste di prenotazione nella pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="publish" type="button" class="quiet">Pubblica pagina</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a></div>
+            </div>
+          </section>
+        </section>
+        <section id="history" class="card" hidden><h2>Campagne salvate</h2><div id="campaigns"></div><button id="more-campaigns" class="quiet" hidden>Carica altre campagne</button></section>
+        <section id="catalog" class="card" hidden>
+          <h2>Listino</h2>
+          <form id="catalog-form" class="pair"><label>Voce<input name="name" required maxlength="160"></label><label>Prezzo (€)<input name="price" required inputmode="decimal"></label><button>Aggiungi al listino</button></form>
+          <label>Cerca nel listino<input id="catalog-filter" type="search"></label><div id="catalog-list"></div>
+        </section>
+        <section id="inbox" class="card" hidden><h2>Richieste di prenotazione</h2><div id="requests"></div><button id="more-requests" class="quiet" hidden>Carica altre richieste</button></section>
+        <section id="prefs" class="card flow" hidden>
+          <h2>Impostazioni azienda</h2>
+          <details><summary>Uso offline</summary>
+            <p>La copia di lavoro è cifrata su questo dispositivo. Le modifiche in coda vengono inviate al rientro online con la sessione attiva.</p>
+            <label>Passphrase offline<input id="vault-passphrase" type="password" minlength="12" placeholder="Almeno 12 caratteri"></label>
+            <button id="configure-vault" class="quiet">Attiva o sblocca la copia</button><button id="sync" class="quiet">Sincronizza bozze</button>
+          </details>
+          <details id="members-menu"><summary>Invita un membro</summary>
+            <form id="invite" class="pair"><label>Email<input type="email" name="email" required></label><label>Ruolo<select name="role"><option value="editor">Editor</option><option value="viewer">Lettore</option><option value="admin">Amministratore</option></select></label><button>Invia invito</button></form>
+          </details>
+          <details><summary>Archivio e importazione</summary>
+            <label>Archivio JSON Studio55<input id="import-file" type="file" accept="application/json,.json"></label><button id="import" class="quiet">Importa nell’azienda aperta</button>
+            <button id="backup" class="quiet">Esporta listino e campagne</button>
+          </details>
+        </section>
+      </section>
+    </section>
+  </main>
+  <p id="message" class="notice" role="status" hidden></p>
+</body>
+</html>

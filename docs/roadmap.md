@@ -34,3 +34,7 @@ La coda di produzione è stata verificata a zero dopo il collaudo. Il trigger Cl
 La ripresa del sorgente è documentata nel README e il ramo `lavoro-offline` segue l’ultimo riferimento di consegna. Per Meta, il callback pubblico e la chiave di cifratura sono impostati sul Worker Cloudflare. L’accesso al pannello Meta e le credenziali dell’app Developer restano da configurare per il collaudo con una pagina reale.
 
 La pubblicazione delle campagne mostra anteprima con grafica e testo. Lo Studio compone il JPEG mancante e permette di salvarne uno personalizzato dal Laboratorio. La pagina pubblica serve l’immagine nella finestra attiva e Meta usa il JPEG per i post organici. Il collaudo Meta con una pagina reale richiede ancora l’attivazione dell’app Developer.
+
+## Laboratorio campagne Appwrite
+
+Il laboratorio nativo su `/laboratorio/` comprende account Appwrite, aziende, listino, motore prezzi, varianti, export, pagina pubblica e richieste interne. I motori facoltativi sono Ollama e LM Studio sul dispositivo. Il database Free riusa la risorsa esistente con tabelle separate. L’importazione personale del catalogo e delle bozze precedenti è disponibile da JSON.
