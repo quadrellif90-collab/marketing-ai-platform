@@ -1,5 +1,4 @@
-export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,file,planner}) {
-  const panel=get('assistant');
+export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,file,planner,imageProviders}) {
   const form=get('assistant-brief');
   const provider=get('assistant-provider');
   const key=get('assistant-key');
@@ -8,10 +7,12 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   const actionList=get('assistant-actions');
   const history=get('assistant-history');
   const photo=get('assistant-photo');
-  let activeWorkspace, current, pending, image, photoBlob, records=[], selected;
+  const imageProvider=get('assistant-image-provider');
+  const imageStatus=get('assistant-photo-status');
+  let activeWorkspace, current, pending, image, photoBlob, photoRun, records=[], selected;
   const canEdit=()=>['owner','admin','editor'].includes(workspace()?.role);
   function actions() {
-    get('assistant-revise').hidden=!canEdit()||isOffline();
+    get('assistant-revise').hidden=!current||!canEdit()||isOffline();
     get('assistant-remove').hidden=isOffline()||!['owner','admin'].includes(workspace()?.role)||
       !records.some(item=>item.id===current?.id);
   }
@@ -23,9 +24,15 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   }
   function show(entry) {
     current=entry;
+    for (const id of ['assistant-strategy','assistant-actions','assistant-result-copy','assistant-use','assistant-export']) get(id).hidden=!entry;
     actions();
     clearImage();
+    imageStatus.textContent='';
     get('assistant-result').hidden=false;
+    if(!entry) {
+      get('assistant-result-title').textContent='Immagine generata';
+      return;
+    }
     get('assistant-result-title').textContent=entry.plan.title;
     get('assistant-strategy').textContent=entry.plan.strategy;
     get('assistant-copy').value=entry.plan.copy;
@@ -61,8 +68,10 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const id=company.id;
     form.querySelector('button').hidden=!canEdit();
     if(activeWorkspace!==id) {
+      photoRun?.abort();
       activeWorkspace=id;records=[];selected=null;current=null;pending=null;clearImage();form.reset();
       toggleProvider();
+      toggleImageProvider();
       get('assistant-result').hidden=true;get('assistant-save').hidden=true;
       renderHistory();
     }
@@ -76,6 +85,14 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     renderHistory();
     actions();
     get('assistant-more').hidden=items.length!==20;
+    const queued=queuedPhoto(id);
+    if(queued&&!photoRun&&canEdit()){
+      if(get('assistant-result').hidden){
+        const entry=items.find(item=>item.id===queued.task);
+        show(entry??null);
+      }
+      if((current?.id??null)===(queued.task??null)) runPhoto('',null,queued).catch(error=>{imageStatus.textContent=error.message;});
+    }
   }
 
   async function updateMemory() {
@@ -98,6 +115,19 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     get('assistant-model-field').hidden=!['ollama','lmstudio'].includes(provider.value);
   }
   provider.addEventListener('change',toggleProvider);
+  function toggleImageProvider() {
+    get('assistant-horde-settings').hidden=imageProvider.value!=='horde';
+    get('assistant-local-image-field').hidden=imageProvider.value!=='localai';
+  }
+  imageProvider.addEventListener('change',toggleImageProvider);
+  function photoConfig() {
+    const online=imageProvider.value==='horde';
+    if(online&&isOffline())throw Error('AI Horde richiede una connessione.');
+    try {return imageProviders.config({provider:imageProvider.value,key:get('assistant-horde-key').value.trim(),
+      model:get(online?'assistant-horde-model':'assistant-local-image-model').value.trim(),
+      demo:get('assistant-image-demo').checked});}
+    catch(error) {get('assistant-photo-settings').open=true;throw error;}
+  }
   const localModel=(kind,name,prompt)=>{
     const ollama=kind==='ollama';
     return fetch(ollama?'http://127.0.0.1:11434/api/generate':'http://127.0.0.1:1234/v1/chat/completions',{
@@ -112,10 +142,13 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     },()=>{throw Error('Avvia il motore locale e consenti all’indirizzo Studio55 di accedervi.');});
   };
 
-  bind(form,'submit',async()=>{
+  bind(form,'submit',async event=>{
     if(pending)throw Error('Salva o esporta prima il piano in lavorazione.');
     const company=workspace();
     if(!canEdit())throw Error('Permessi insufficienti.');
+    const withPhoto=event.submitter?.value!=='plan';
+    if(withPhoto&&(photoRun||queuedPhoto(company.id)))throw Error('C’è già un’immagine in lavorazione per questa azienda.');
+    const settings=withPhoto?photoConfig():null;
     const raw=Object.fromEntries(new FormData(form));
     const data=planner.brief(raw);
     const kind=provider.value;
@@ -138,13 +171,17 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const entry={id:crypto.randomUUID(),workspace:company.id,brief:data,plan,note:raw.note,
       provider:kind==='remote'?'remote':kind==='template'?'template':'local'};
     show(entry);
+    const visual=get('assistant-visual').value.trim()||plan.imagePrompt;
+    imagePrompt.value=visual;
     if(isOffline()) {
       notice('Piano pronto. Esportalo per conservarlo su questo dispositivo.');
+      if(withPhoto)await runPhoto(visual,settings);
       return;
     }
     pending=entry;
     get('assistant-save').hidden=false;
     await updateMemory();
+    if(withPhoto&&workspace()?.id===company.id)await runPhoto(visual,settings);
   });
 
   bind(get('assistant-more'),'click',()=>load(true));
@@ -174,37 +211,88 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     file('studio55-piano-marketing.json',JSON.stringify({...current,plan:{...current.plan,copy:get('assistant-copy').value,imagePrompt:imagePrompt.value}},null,2),'application/json');
     if(pending){pending=null;get('assistant-save').hidden=true;}
   });
-  bind(get('assistant-photo-generate'),'click',async()=>{
-    const entry=current;
-    const company=workspace().id;
-    const prompt=imagePrompt.value.trim();
-    if(!prompt)throw Error('Inserisci la descrizione dell’immagine.');
-    let response;
+  function queuedPhoto(company) {
     try {
-      response=await fetch('http://127.0.0.1:7860/sdapi/v1/txt2img',{
-        method:'POST',headers:{'content-type':'application/json'},redirect:'error',signal:AbortSignal.timeout(240000),
-        body:JSON.stringify({prompt,negative_prompt:'text, watermark, logo, distorted objects',width:768,height:768,steps:20,batch_size:1})
-      });
-    } catch {throw Error('Avvia Stable Diffusion sul dispositivo con API e CORS attivi.');}
-    if(!response.ok)throw Error('Stable Diffusion non ha restituito un’immagine.');
-    const result=await response.json();
-    const encoded=result?.images?.[0];
-    if(typeof encoded!=='string'||encoded.length>12_000_000||!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) {
-      throw Error('Il motore ha restituito un formato immagine non valido.');
+      const job=JSON.parse(sessionStorage.getItem('studio55-image-'+company));
+      return imageProviders.validID(job?.id)?job:null;
+    } catch {return null;}
+  }
+  function rememberPhoto(company,job) {
+    try {
+      if(job)sessionStorage.setItem('studio55-image-'+company,JSON.stringify(job));
+      else sessionStorage.removeItem('studio55-image-'+company);
+    } catch { /* The current tab can still display the result. */ }
+  }
+  async function runPhoto(prompt,settings,queued) {
+    if(photoRun)throw Error('Un’immagine è già in lavorazione.');
+    const company=workspace().id;
+    const task=current?.id??null;
+    if(queued && (queued.task??null)!==task)throw Error('Apri il piano associato per riprendere la generazione.');
+    const controller=new AbortController();
+    photoRun=controller;
+    get('assistant-photo-generate').disabled=true;
+    get('assistant-image-only').disabled=true;
+    imageStatus.textContent='Creazione dell’immagine in corso…';
+    const sameView=()=>workspace()?.id===company&&(current?.id??null)===task;
+    try {
+      const result=queued?{job:queued.id}:await imageProviders.start(prompt,settings,controller.signal);
+      let blob=result.image;
+      if(result.job){
+        rememberPhoto(company,{id:result.job,task});
+        for(let attempt=0;attempt<120&&sameView();attempt++){
+          const progress=await imageProviders.status(result.job,controller.signal);
+          if(progress.image){blob=progress.image;break;}
+          imageStatus.textContent=progress.position?'In coda su AI Horde · posizione '+progress.position:'AI Horde sta preparando l’immagine…';
+          await new Promise(resolve=>setTimeout(resolve,15000));
+        }
+        if(!sameView())return;
+        if(!blob){
+          imageStatus.textContent='La foto è ancora in coda. Seleziona «Genera immagine» per ricontrollarla.';
+          return;
+        }
+        rememberPhoto(company,null);
+      }
+      if(!sameView())return;
+      const decoded=await createImageBitmap(blob);
+      if(!sameView()){decoded.close();return;}
+      const canvas=el('canvas');
+      const ratio=Math.min(1,1536/Math.max(decoded.width,decoded.height));
+      canvas.width=Math.max(1,Math.round(decoded.width*ratio));
+      canvas.height=Math.max(1,Math.round(decoded.height*ratio));
+      canvas.getContext('2d').drawImage(decoded,0,0,canvas.width,canvas.height);decoded.close();
+      const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
+      if(!jpg || !sameView())return;
+      clearImage();
+      photoBlob=jpg;
+      image=URL.createObjectURL(jpg);
+      photo.src=image;photo.hidden=false;
+      get('assistant-download-photo').href=image;get('assistant-download-photo').hidden=false;
+      imageStatus.textContent='Immagine pronta per la revisione.';
+    } catch(error) {
+      if(error.terminal)rememberPhoto(company,null);
+      if(sameView()) imageStatus.textContent=error instanceof TypeError
+        ?'Controlla la rete o che il motore locale sia in esecuzione.':error.message;
+    } finally {
+      if(photoRun===controller)photoRun=null;
+      get('assistant-photo-generate').disabled=false;
+      get('assistant-image-only').disabled=false;
     }
-    const source=Uint8Array.from(atob(encoded),char=>char.charCodeAt(0));
-    const decoded=await createImageBitmap(new Blob([source],{type:'image/png'}));
-    if(current!==entry||workspace()?.id!==company){decoded.close();return;}
-    const canvas=el('canvas');canvas.width=decoded.width;canvas.height=decoded.height;
-    canvas.getContext('2d').drawImage(decoded,0,0);decoded.close();
-    const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
-    if(!jpg || current!==entry || workspace()?.id!==company)return;
-    clearImage();
-    photoBlob=jpg;
-    image=URL.createObjectURL(jpg);
-    photo.src=image;photo.hidden=false;
-    get('assistant-download-photo').href=image;get('assistant-download-photo').hidden=false;
-    notice('Immagine pronta per la revisione.');
+  }
+  bind(get('assistant-photo-generate'),'click',async()=>{
+    const queued=queuedPhoto(workspace().id);
+    const prompt=imagePrompt.value.trim();
+    if(!queued&&!prompt)throw Error('Inserisci la descrizione dell’immagine.');
+    await runPhoto(prompt,queued?null:photoConfig(),queued);
+  });
+  bind(get('assistant-image-only'),'click',async()=>{
+    const pending=queuedPhoto(workspace().id);
+    const prompt=get('assistant-visual').value.trim();
+    if(!prompt&&!pending)throw Error('Inserisci una descrizione visiva.');
+    if(pending?.task)throw Error('Apri il piano associato per riprendere la generazione.');
+    const settings=pending?null:photoConfig();
+    show(null);
+    imagePrompt.value=prompt;
+    await runPhoto(prompt,settings,pending);
   });
   bind(get('assistant-use'),'click',async()=>{
     if(!current)return;

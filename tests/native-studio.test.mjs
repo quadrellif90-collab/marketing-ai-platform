@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { offerEngine } from '../src/offer.mjs';
 import { nativeStudio } from '../src/studio-native.mjs';
 import { marketingPlan } from '../src/marketing-plan.mjs';
+import { imageProviders } from '../src/image-providers.mjs';
 
 const origin='https://studio55.fra.appwrite.run';
 const env={APPWRITE_FUNCTION_API_ENDPOINT:'https://appwrite.example/v1',APPWRITE_FUNCTION_PROJECT_ID:'studio55'};
@@ -67,6 +68,32 @@ test('marketing plan validates output and reuses relevant task memory',()=>{
   assert.equal(plan.actions.length,3);
   assert.match(engine.prompt(brief,company,[{brief,plan,note:'Usare il calendario estivo'}]),/calendario estivo/);
   assert.throws(()=>engine.read({...plan,actions:[{when:'Oggi'}]}),/incompleto/);
+});
+
+test('AI Horde requires a personal token or consent and retrieves image bytes from the same API',async t=>{
+  const images=imageProviders();
+  const id='00000000-0000-4000-8000-000000000000';
+  assert.throws(()=>images.config({provider:'horde',key:''}),/demo pubblica/);
+  assert.throws(()=>images.config({provider:'horde',key:'0000000000'}),/anonimo/);
+  const settings=images.config({provider:'horde',key:'',demo:true});
+  let ready=false;
+  t.mock.method(globalThis,'fetch',(url,options)=>{
+    assert.match(url,/^https:\/\/aihorde\.net\/api\/v2\/generate\//);
+    if(url.endsWith('/async')){
+      assert.equal(options.headers.apikey,'0000000000');
+      assert.equal(JSON.parse(options.body).r2,false);
+      return Response.json({id});
+    }
+    assert.equal(options.headers.apikey,undefined);
+    if(url.endsWith('/check/'+id))return Response.json({done:ready,queue_position:2});
+    return Response.json({generations:[{state:'ok',model:'SDXL 1.0',img:'iVBORw0KGgo='}]});
+  });
+  assert.deepEqual(await images.start('Limone su un tavolo',settings),{job:id});
+  assert.deepEqual(await images.status(id),{position:2});
+  ready=true;
+  const result=await images.status(id);
+  assert.equal(result.image.type,'image/png');
+  assert.deepEqual([...new Uint8Array(await result.image.arrayBuffer())],[137,80,78,71,13,10,26,10]);
 });
 
 test('assistant history is tenant scoped and repeat writes do not duplicate tasks',async t=>{

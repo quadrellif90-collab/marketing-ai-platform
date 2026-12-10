@@ -9,3 +9,7 @@ L’Appwrite pubblico ha attivato il commit `4d43f68`. Chromium ha verificato su
 Le foto usano Stable Diffusion WebUI sul PC. Il modello si installa separatamente. La risposta del motore fotografico è stata simulata nei test browser. L’account Desktop Commander `DESKTOP-STOSU0D` risultava offline e il clone sul PC resta aperto. La guida di configurazione è nel README.
 
 Per il prossimo incarico aggiorna questo registro indicando risultati, verifica effettiva, dipendenze aperte e revisioni interessate.
+
+## 10 dicembre 2026 · Foto direttamente nell’Assistente
+
+Aggiunti il comando per generare solo la foto e il flusso piano più foto. Il provider online è AI Horde gratuito, con selezione modello, coda nello Studio e demo anonima esplicita. Le alternative locali sono Stable Diffusion e LocalAI. Il browser invia al provider il solo prompt fotografico. I test coprono consenso, protocollo, ricezione dell’immagine e passaggio nel laboratorio.

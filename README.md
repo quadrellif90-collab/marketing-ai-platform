@@ -17,7 +17,13 @@ Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la p
 
 Apri **Assistente AI** nel workspace. Da un incarico produce strategia, azioni, metriche, testo e direzione fotografica. Ogni piano completato online entra nella memoria aziendale. Seleziona un piano salvato per riprenderlo, oppure salva una revisione per registrare il testo e le decisioni aggiornati. Puoi trasferire testo e foto al laboratorio prima di pubblicare.
 
-Il percorso di base funziona con la bozza guidata. Ollama e LM Studio supportano modelli locali. OpenRouter Free usa la chiave personale. Per creare foto da testo avvia [Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) sul PC con `--api --cors-allow-origins https://studio55.fra.appwrite.run,http://127.0.0.1:3000`. Usa un modello fotografico già installato e mantieni il servizio su `127.0.0.1:7860`. Il browser può chiedere accesso al servizio locale. Una foto può richiedere diversi minuti sul PC.
+Scegli **Genera piano e immagine** oppure **Genera solo l’immagine**. La foto viene mostrata e scaricata dentro Studio55. Nel **Motore per le immagini** puoi scegliere AI Horde online, Stable Diffusion locale o LocalAI.
+
+- [AI Horde](https://aihorde.net/register) usa una coda comunitaria gratuita. Inserisci il token personale gratuito e scegli il modello fotografico. La demo anonima richiede una scelta esplicita, perché AI Horde condivide le generazioni anonime. La coda può richiedere diversi minuti. La scheda conserva il riferimento del lavoro in corso anche dopo un aggiornamento della pagina.
+- [Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) usa un modello già installato sul PC. Avvialo su `127.0.0.1:7860` con `--api --cors-allow-origins https://studio55.fra.appwrite.run,http://127.0.0.1:3000`.
+- [LocalAI](https://localai.io/) usa un modello immagini locale con API compatibile OpenAI su `127.0.0.1:8080`. Abilita CORS per l’origine Studio55 e indica il nome del modello.
+
+Per il testo del piano puoi usare la bozza guidata, Ollama, LM Studio o OpenRouter Free con una chiave personale. Il modello scelto per il testo può essere diverso da quello per l’immagine.
 
 GitHub conserva i sorgenti e la cronologia. Il rilascio usa la funzione Appwrite esistente. Cloudflare mantiene i vecchi link e il recupero dal dispositivo. Il database precedente su Supabase è stato sospeso e resta disponibile per il recupero amministrativo.
 

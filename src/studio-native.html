@@ -68,15 +68,31 @@
               <label>Motore<select id="assistant-provider"><option value="template">Bozza guidata</option><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option><option value="remote">OpenRouter Free</option></select></label>
               <label id="assistant-model-field" hidden>Nome del modello locale<input id="assistant-model" maxlength="100"></label>
               <label id="assistant-key-field" hidden>Chiave personale OpenRouter<input id="assistant-key" type="password" maxlength="160" autocomplete="off"></label>
-              <button>Prepara il piano</button>
+              <details id="assistant-photo-settings"><summary>Motore per le immagini</summary>
+                <label>Servizio immagini<select id="assistant-image-provider"><option value="horde">AI Horde online</option><option value="stable">Stable Diffusion locale</option><option value="localai">LocalAI</option></select></label>
+                <div id="assistant-horde-settings">
+                  <label>Modello online<select id="assistant-horde-model"><option value="">Automatico</option><option>SDXL 1.0</option><option>AlbedoBase XL (SDXL)</option><option>Juggernaut XL</option></select></label>
+                  <label>Token gratuito AI Horde<input id="assistant-horde-key" type="password" maxlength="80" autocomplete="off"></label>
+                  <label class="inline"><input id="assistant-image-demo" type="checkbox"> Usa la demo anonima. AI Horde condivide le immagini generate in questa modalità.</label>
+                  <p class="hint">Invia solo una descrizione visiva senza dati riservati. <a href="https://aihorde.net/register" target="_blank" rel="noopener noreferrer">Ottieni un token gratuito</a></p>
+                </div>
+                <label id="assistant-local-image-field" hidden>Modello LocalAI<input id="assistant-local-image-model" maxlength="100"></label>
+              </details>
+              <label>Descrizione visiva facoltativa<textarea id="assistant-visual" rows="2" maxlength="1000" placeholder="Es. Foto editoriale di un ombrellone giallo in riva al mare, luce del mattino"></textarea></label>
+              <div class="actions">
+                <button type="submit" value="both">Genera piano e immagine</button>
+                <button type="submit" value="plan" class="quiet">Prepara il piano</button>
+                <button id="assistant-image-only" type="button" class="quiet">Genera solo l’immagine</button>
+              </div>
             </form>
             <section id="assistant-result" class="card flow" hidden>
               <h2 id="assistant-result-title">Piano marketing</h2>
               <p id="assistant-strategy" class="campaign-copy"></p>
               <ol id="assistant-actions"></ol>
-              <label>Testo della campagna<textarea id="assistant-copy" rows="6" maxlength="2200"></textarea></label>
+              <label id="assistant-result-copy">Testo della campagna<textarea id="assistant-copy" rows="6" maxlength="2200"></textarea></label>
               <label>Descrizione della foto<textarea id="assistant-image-prompt" rows="4" maxlength="1000"></textarea></label>
-              <button id="assistant-photo-generate" type="button" class="quiet">Genera foto con Stable Diffusion locale</button>
+              <button id="assistant-photo-generate" type="button" class="quiet">Genera immagine</button>
+              <p id="assistant-photo-status" role="status"></p>
               <img id="assistant-photo" alt="Creatività generata per la campagna" hidden>
               <div class="actions">
                 <a id="assistant-download-photo" download="studio55-foto.jpg" hidden>Scarica foto</a>

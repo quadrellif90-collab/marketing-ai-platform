@@ -7,13 +7,14 @@ import { offlineStudio } from './offline.mjs';
 import { nativeBrowser } from './studio-native-browser.mjs';
 import { marketingPlan } from './marketing-plan.mjs';
 import { marketingBrowser } from './marketing-browser.mjs';
+import { imageProviders } from './image-providers.mjs';
 
 const root='/laboratorio/';
 const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
 const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
-const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})());`;
-const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})());`;
+const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://aihorde.net http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860 http://127.0.0.1:8080; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const draftStatus = ['draft','published','archived'];
 const db='/tablesdb/studio55-mirror/tables/';

@@ -1,4 +1,4 @@
-export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBrowser,planner) {
+export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBrowser,planner,imageProviders) {
   const root='/laboratorio/';
   const get=id=>document.getElementById(id);
   async function send(path,method='GET',data) {
@@ -613,7 +613,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     brief.elements.list.value=asInput(rate.price);
     brief.elements.comparable.checked=false;
   });
-  const assistant=marketingBrowser({get,el,bind,notice,api,workspace:()=>studio,isOffline:offlineSnapshot,file,planner,
+  const assistant=marketingBrowser({get,el,bind,notice,api,workspace:()=>studio,isOffline:offlineSnapshot,file,planner,imageProviders,
     async applyCampaign(plan,data,photo){
       studio.opened=null;reset();
       brief.elements.offer.value=data.offer;
