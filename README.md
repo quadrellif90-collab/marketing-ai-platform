@@ -28,10 +28,20 @@ cd Studio55
 
 Per una copia già presente usa `git switch lavoro-offline` e `git pull --ff-only` mentre sei online. Salva il lavoro offline con commit locali. Al ritorno della rete, pubblica i commit sul ramo con `git push origin lavoro-offline`, quindi integra le modifiche in `main` attraverso il normale flusso di revisione. Se il ramo è divergente, riconcilia la cronologia prima del push.
 
-L’agente che riprende il progetto parte da `main`, legge [AGENTS.md](AGENTS.md) e consulta la [roadmap](docs/roadmap.md) per distinguere il rilascio confermato dalle operazioni ancora aperte. Configura i segreti del rilascio nativo in Appwrite. Per avviare i test offline prepara Node.js, le dipendenze e Chromium quando sei connesso.
+### Avviare Studio55 sul PC
 
-Usa Node.js 24. Esegui `npm ci`, `npm run check`, `npm test` e `npx playwright install chromium` seguito da `npm run test:e2e`. La prova browser locale usa dati sintetici e un server locale. `tests/database.sql` esercita le policy sul database Supabase dentro una transazione con rollback.
+Usa Git e Node.js 24. Esegui `npm ci` una prima volta con la rete disponibile. Il server locale usa il codice del ramo corrente.
 
-Lo script `scripts/deploy-appwrite.mjs` prepara e pubblica il rilascio nativo. Verifica la revisione con [health](https://studio55.fra.appwrite.run/health). Le istruzioni per il Worker Supabase precedente sono nella guida operativa.
+```sh
+npm run dev
+```
+
+Apri [Studio55 locale](http://127.0.0.1:3000/laboratorio/). L’anteprima della schermata iniziale si avvia anche offline. Per usare accesso, aziende e campagne Appwrite, copia `.env.example` in `.env.local` e compila `APPWRITE_LOCAL_KEY`. Crea la chiave nel progetto Appwrite con gli scope `rows.read`, `rows.write` e `sessions.write`. La chiave resta sul tuo PC, e il server accetta connessioni solo da quel PC. Con il progetto `studio55` le modifiche della dashboard locale operano sui dati reali dell’azienda selezionata. Usa un’azienda di prova per lo sviluppo. La PWA di produzione mantiene il suo flusso di bozze offline.
+
+Prima del rilascio, esegui `npm run check`, `npm test` e `npx playwright install chromium` seguito da `npm run test:e2e`. Dopo aver ottenuto le dipendenze, puoi ripetere i test offline. L’agente che riprende il progetto parte da `main` e legge [AGENTS.md](AGENTS.md).
+
+### Pubblicare direttamente su Appwrite
+
+Per il rilascio usa una chiave diversa in `APPWRITE_DEPLOY_KEY`, con scope `functions.read` e `functions.write`. Dalla copia locale allineata al commit da distribuire, esegui `npm run deploy:appwrite` e confronta la revisione con [health](https://studio55.fra.appwrite.run/health). GitHub conserva il sorgente. Il Cloud di Codex o ChatGPT è facoltativo per l’intero flusso.
 
 Licenza proprietaria. Consulta [LICENSE](LICENSE).

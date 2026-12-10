@@ -15,6 +15,12 @@ Il server MCP nativo è `POST https://studio55.fra.appwrite.run/mcp`. Usa un JWT
 Rilascia con `node scripts/deploy-appwrite.mjs` oppure pubblica un archivio gzip di `appwrite.mjs`, `src/` e un `package.json` ESM sulla funzione esistente. Per un rollback seleziona il deployment precedente in Appwrite, poi verifica `/health`, autenticazione e pagine pubbliche. L’export per azienda in **Impostazioni** salva listino, campagne e archivio editoriale. L’import da UI recupera listino e bozze. Conserva l’export in una posizione privata separata.
 
 
+### Sviluppo e rilascio sul PC
+
+Segui il [README](../README.md) per clonare il ramo `lavoro-offline`, configurare `.env.local` e avviare l’anteprima. Per il rilascio usa `npm run deploy:appwrite`; il comando indica l’ID Appwrite del deployment e il commit, poi `/health` conferma quale revisione è attiva. In una nuova macchina puoi clonare anche da un file Git bundle con `git clone -b lavoro-offline /percorso/Studio55.bundle Studio55`. Dopo un clone dal bundle assegna al remote `origin` l’URL del repository GitHub in modo da poter inviare i commit quando torni online.
+
+I due endpoint Cloudflare conservano dati locali distinti perché ciascun browser separa le origini. Finché rimangono modifiche offline da esportare, `/recupero-offline` è utile su entrambi gli indirizzi. Il progetto Supabase è un archivio amministrativo sospeso. Nel database Appwrite risiedono i dati operativi e il journal cifrato di migrazione. Conserva le copie dei dati fuori da Git.
+
 ## Ambienti e revisione
 
 | Servizio | Risorsa |
@@ -24,7 +30,7 @@ Rilascia con `node scripts/deploy-appwrite.mjs` oppure pubblica un archivio gzip
 | Supabase | `aaqawcgyallmpecwavpw` (Studio55 Platform, Francoforte), sospeso dopo il porting |
 | Appwrite | Progetto `studio55` a Francoforte, piano Free, `studio55.fra.appwrite.run` |
 
-La revisione Appwrite collaudata è `bffa82b`. Il reindirizzamento Cloudflare usa la revisione `ce0b305` del relativo codice. Il Cron del Worker precedente è stato disattivato. Appwrite e l’organizzazione Supabase risultano sul piano Free. Per le risorse Cloudflare coinvolte non è stato attivato alcun servizio a pagamento. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
+La revisione Appwrite collaudata è `8200b32`. Il reindirizzamento Cloudflare usa la revisione `ce0b305` del relativo codice. Il Cron del Worker precedente è stato disattivato. Appwrite e l’organizzazione Supabase risultano sul piano Free. Per le risorse Cloudflare coinvolte non è stato attivato alcun servizio a pagamento. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
 
 ## Accesso e dati
 

@@ -50,3 +50,5 @@ Spiaggia 55 Bellaria è stata migrata nel Team nativo conservando UUID, email ve
 Per il vecchio dominio usa `redirect-worker.mjs` con il solo binding di revisione. Il recupero `/recupero-offline` legge IndexedDB sul dominio originale e non esporta token o sessioni. La funzione Appwrite offre `/mcp` con JWT utente e applica i ruoli di Appwrite Teams.
 
 Nella dashboard Appwrite, Oggi è la prima vista dell’azienda. Il calendario usa la data editoriale, indipendente dalla visibilità della pagina pubblica. Il brief riusa le voci di listino e può essere salvato senza prezzo. Il confronto con il listino richiede un prezzo obiettivo e la conferma di comparabilità. Le campagne migrate possono essere aperte con testo, canale e data originali.
+
+Il flusso ordinario usa GitHub per il sorgente, `npm run dev` su loopback per lo sviluppo e `npm run deploy:appwrite` per il rilascio dal PC. Usa `.env.local` ignorato da Git e credenziali Appwrite separate. La produzione non usa le variabili `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` o `STUDIO_PRIMARY_ORIGIN` nella funzione.
