@@ -623,10 +623,26 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     await navigator.clipboard.writeText(aiPrompt());
     notice('Brief copiato.');
   });
+  function applyAI(copy) {
+    if(typeof copy!=='string'||!copy.trim())throw Error('Il modello non ha restituito un testo.');
+    get('copy').value=copy.slice(0,3200).trim()+'\n\n'+active.short;
+    notice('Testo AI pronto per la revisione.');
+  }
+  bind(get('enhance-online'),'click',async()=>{
+    if(offlineSnapshot())throw Error('Per il modello online serve una connessione.');
+    const field=get('online-ai-key');
+    const key=field.value.trim();
+    field.value='';
+    if(!/^sk-or-[A-Za-z0-9_-]{20,150}$/.test(key))throw Error('Inserisci una chiave personale OpenRouter valida.');
+    const current=active;
+    const rewritten=await api(path('/riscrivi'),'POST',{key,prompt:aiPrompt()});
+    if(active===current) applyAI(rewritten.copy);
+  });
   bind(get('enhance'),'click',async()=>{
     const model=get('model').value.trim();
     if(!model||!/^[a-zA-Z0-9._:/-]{1,100}$/.test(model))throw Error('Indica un modello installato sul dispositivo.');
     const prompt=aiPrompt();
+    const current=active;
     const ollama=get('local-ai').value==='ollama';
     let response;
     try {
@@ -638,10 +654,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     } catch {throw Error('Avvia il motore locale e consenti all’indirizzo Studio55 di accedervi.');}
     if(!response.ok)throw Error('Il motore locale non ha generato il testo.');
     const decoded=await response.json();
-    const copy=ollama?decoded.response:decoded.choices?.[0]?.message?.content;
-    if(typeof copy!=='string'||!copy.trim())throw Error('Il motore locale non ha restituito un testo.');
-    get('copy').value=copy.slice(0,3200).trim()+'\n\n'+active.short;
-    notice('Testo AI pronto per la revisione.');
+    if(active===current) applyAI(ollama?decoded.response:decoded.choices?.[0]?.message?.content);
   });
   if ('serviceWorker' in navigator)navigator.serviceWorker.register(root+'sw.js').catch(()=>{});
   if(navigator.onLine&&!recovering)finishLogin().catch(error=>{if(error.status!==401)notice(error.message,true);});

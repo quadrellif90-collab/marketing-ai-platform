@@ -82,6 +82,11 @@
               <details id="ai-panel"><summary>Rielabora con l’AI</summary>
                 <div class="pair"><label>Motore<select id="local-ai"><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option></select></label><label>Modello<input id="model" placeholder="Es. llama3.2" maxlength="100"></label></div>
                 <button id="enhance" type="button" class="quiet">Genera con il modello locale</button>
+                <details id="online-ai"><summary>Modello online gratuito</summary>
+                  <label>Chiave personale OpenRouter<input id="online-ai-key" type="password" maxlength="160" autocomplete="off"></label>
+                  <button id="enhance-online" type="button" class="quiet">Genera con OpenRouter Free</button>
+                  <p class="hint">Il brief viene inviato a OpenRouter. La chiave viene usata per la generazione corrente.</p>
+                </details>
                 <div class="actions"><button id="copy-ai-brief" type="button" class="quiet">Copia brief per l’AI</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Apri ChatGPT</a></div>
                 <p class="hint">Per ChatGPT o un’altra AI online, incolla il brief con il tuo account e riporta il risultato in «Testo della campagna». Verifica prezzi e condizioni prima di pubblicare.</p>
               </details>

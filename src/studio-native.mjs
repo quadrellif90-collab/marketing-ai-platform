@@ -236,6 +236,23 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     if (!workspace) return bad('Azienda non trovata.',404);
     const access=await role(client,id,account.$id);
     if (!part && request.method==='GET') return json({...unpack(workspace),role:access});
+    if (part==='riscrivi' && request.method==='POST') {
+      if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
+      const {key,prompt}=await body(11000);
+      if (typeof key!=='string' || !/^sk-or-[A-Za-z0-9_-]{20,150}$/.test(key) ||
+          typeof prompt!=='string' || !prompt.trim() || prompt.length>4500) return bad('Controlla chiave e brief.');
+      const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(22000),
+        headers:{authorization:'Bearer '+key,'content-type':'application/json'},
+        body:JSON.stringify({model:'openrouter/free',messages:[{role:'user',content:prompt}],max_tokens:500,stream:false})
+      });
+      if ([401,403].includes(response.status)) return bad('OpenRouter ha rifiutato la chiave.',422);
+      if (response.status===429) return bad('Quota gratuita OpenRouter esaurita. Riprova più tardi.',429);
+      if (!response.ok) return bad('Modello gratuito temporaneamente non disponibile.',503);
+      const data=await response.json();
+      const copy=clean(data?.choices?.[0]?.message?.content,3200);
+      return copy ? json({copy}) : bad('Il modello non ha restituito un testo.',502);
+    }
     if (part==='listino' && request.method==='PUT') {
       if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
       const data=await body(190000);

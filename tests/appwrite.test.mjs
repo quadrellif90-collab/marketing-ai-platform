@@ -67,6 +67,27 @@ test('native MCP checks the Appwrite JWT and restricts campaign access to confir
   assert.equal(outbound.mock.callCount(),3);
 });
 
+test('native remote AI always sends the request to the free router',async t=>{
+  const config={...env,APPWRITE_FUNCTION_API_ENDPOINT:'https://appwrite.example/v1',APPWRITE_FUNCTION_PROJECT_ID:'studio55'};
+  const key='sk-or-'+('x'.repeat(43));
+  const outbound=t.mock.method(globalThis,'fetch',(url,options)=>{
+    if(url.endsWith('/account'))return Response.json({$id:'member'});
+    if(url.includes('/studio-workspaces/rows/team'))return Response.json({$id:'team',payload:'{"name":"Team"}'});
+    if(url.includes('/teams/team/memberships'))return Response.json({memberships:[{userId:'member',confirm:true,roles:['editor']}]});
+    assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');
+    assert.equal(options.headers.authorization,'Bearer '+key);
+    assert.equal(options.redirect,'error');
+    assert.equal(JSON.parse(options.body).model,'openrouter/free');
+    return Response.json({choices:[{message:{content:'Una nuova proposta'}}]});
+  });
+  const reply=await appwrite({req:{url:origin+'/laboratorio/api/aziende/team/riscrivi',method:'POST',
+    headers:{origin,cookie:'__Host-studio55=user-session','x-appwrite-key':'runtime-secret'},
+    bodyBinary:Buffer.from(JSON.stringify({key,prompt:'Brief sintetico',model:'provider/paid'}))},res},config);
+  assert.equal(reply.status,200);
+  assert.deepEqual(JSON.parse(reply.data),{copy:'Una nuova proposta'});
+  assert.equal(outbound.mock.callCount(),4);
+});
+
 test('Appwrite journal accepts only the replica credential and stores private envelopes',async t=>{
   const token='x'.repeat(43);
   const config={...env,APPWRITE_INGEST_TOKEN:token,APPWRITE_FUNCTION_API_ENDPOINT:'https://appwrite.example/v1',
