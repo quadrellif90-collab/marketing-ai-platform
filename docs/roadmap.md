@@ -38,3 +38,5 @@ La pubblicazione delle campagne mostra anteprima con grafica e testo. Lo Studio 
 ## Laboratorio campagne Appwrite
 
 Il laboratorio nativo su `/laboratorio/` comprende account Appwrite, aziende, listino, motore prezzi, varianti, export, pagina pubblica e richieste interne. I motori facoltativi sono Ollama e LM Studio sul dispositivo. Il database Free riusa la risorsa esistente con tabelle separate. L’importazione personale del catalogo e delle bozze precedenti è disponibile da JSON.
+
+Il collaudo HTTPS su Appwrite ha verificato accesso, azienda, listino, salvataggio, pubblicazione, richieste e archiviazione con dati QA. Chromium ha verificato larghezze 375 e 1280 px, download del kit, immagine pubblica e sincronizzazione di una bozza dopo il ritorno online. La risorsa è sul piano Free. Per le aziende già in Supabase, restano la registrazione nativa e l’importazione dell’archivio.

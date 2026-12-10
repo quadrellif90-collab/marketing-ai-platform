@@ -253,7 +253,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     else {
       const batch=await api(path('/campagne'+(more&&campaigns.length?'?after='+campaigns.at(-1).id:'')));
       campaigns=more ? [...campaigns,...batch] : batch;
-      get('more-campaigns').hidden=batch.length<30;
+      get('more-campaigns').hidden=batch.length<10;
     }
     renderHistory();
   }
@@ -378,7 +378,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     do {
       const batch=await api(path('/campagne'+(next?'?after='+next:'')));
       all.push(...batch);
-      next=batch.length===30 ? batch.at(-1).id : '';
+      next=batch.length===10 ? batch.at(-1).id : '';
     } while(next && all.length<500);
     return all;
   }

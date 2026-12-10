@@ -101,6 +101,10 @@ function campaignInput(data) {
 export async function nativeStudio(request,bindings,runtimeKey) {
   const url=new URL(request.url);
   const path=url.pathname;
+  if (request.method==='HEAD' && (path===root.slice(0,-1) || path.startsWith(root))) {
+    const response=await nativeStudio(new Request(request.url,{headers:request.headers}),bindings,runtimeKey);
+    return new Response(null,{status:response.status,headers:response.headers});
+  }
   try {
     if (path==='/laboratorio') return Response.redirect(url.origin+root,308);
     if (!path.startsWith(root)) return null;
@@ -270,7 +274,7 @@ export async function nativeStudio(request,bindings,runtimeKey) {
     if (!itemId && request.method==='GET') {
       const offset=url.searchParams.get('after');
       if (offset && !safeID(offset)) return bad('Pagina non valida.');
-      const {rows}=await system(row('studio-campaigns')+query({studio:[id]},30,offset));
+      const {rows}=await system(row('studio-campaigns')+query({studio:[id]},10,offset));
       return json(rows.map(record=>{const {title,status,updatedAt,id:campaign}=unpack(record);return {id:campaign,title,status,updatedAt};}));
     }
     if (!itemId) return bad('Specifica la campagna.',400);

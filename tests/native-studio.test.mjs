@@ -27,6 +27,10 @@ test('native studio serves its assets and rejects cross-origin writes and missin
   const dashboard=await request('');
   assert.match(await dashboard.text(),/Laboratorio campagne/);
   assert.match(dashboard.headers.get('content-security-policy'),/script-src 'self'/);
+  const head=await request('',{method:'HEAD'});
+  assert.equal(head.status,200);
+  assert.equal(await head.text(),'');
+
   const scripts=await(await request('studio.js')).text();
   assert.match(scripts,/Scarica JPG|Studio55/);
   assert.equal((await request('api/auth/login',{method:'POST',data:{},source:'https://other.invalid'})).status,403);
