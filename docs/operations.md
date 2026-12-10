@@ -18,11 +18,11 @@ Rilascia con `node scripts/deploy-appwrite.mjs` oppure pubblica un archivio gzip
 | Servizio | Risorsa |
 | --- | --- |
 | GitHub | `quadrellif90-collab/marketing-ai-platform`, branch `main`, copia dei sorgenti |
-| Cloudflare | Worker `studio55` su `studio55.quadrellif90.workers.dev` |
-| Supabase | `aaqawcgyallmpecwavpw` (Studio55 Platform, Francoforte) |
+| Cloudflare | Worker `studio55` e `marketing-ai-platform`, reindirizzamento e recupero locale |
+| Supabase | `aaqawcgyallmpecwavpw` (Studio55 Platform, Francoforte), sospeso dopo il porting |
 | Appwrite | Progetto `studio55` a Francoforte, piano Free, `studio55.fra.appwrite.run` |
 
-Il deploy usa Worker, Workers AI, Supabase PostgreSQL e Auth. Usa i piani gratuiti e limita la spesa obbligatoria a zero. Il repository non richiede componenti Cloudflare a pagamento, crediti AI esterni o acquisti pubblicitari. Il database può essere sospeso per inattività e gli endpoint possono restituire errori quando le quote gratuite si esauriscono. Verifica piano e fatturazione prima di associare provider facoltativi.
+La revisione Appwrite collaudata è `bffa82b`. Il reindirizzamento Cloudflare usa la revisione `ce0b305` del relativo codice. Il Cron del Worker precedente è stato disattivato. Appwrite e l’organizzazione Supabase risultano sul piano Free. Per le risorse Cloudflare coinvolte non è stato attivato alcun servizio a pagamento. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
 
 ## Accesso e dati
 

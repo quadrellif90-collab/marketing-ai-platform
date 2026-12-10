@@ -5,7 +5,7 @@
 Owner: Filippo Quadrelli. Private commercial project. Keep required infrastructure subscriptions at EUR 0; never activate paid tiers or paid advertising without explicit authorization. Use a single shared codebase for businesses across industries, including Spiaggia 55 Bellaria. Read README, docs and migrations before changes. Verify live resources, do not duplicate them. Commit tests and changes and distinguish verified work from planned work.
 
 ## Architecture
-Cloudflare Workers hosts app, API, MCP and scheduled jobs. Supabase PostgreSQL/Auth/Storage primary in Frankfurt, project aaqawcgyallmpecwavpw. Cloudflare account already has unrelated athletedata-free Worker; do not modify it. Appwrite hosts the secondary Studio55 address and an encrypted passive journal. Both addresses use one active Supabase source. Implement versioned idempotent outbox, deletions, lag monitoring, controlled failover and failback; auth passwords/sessions not automatically portable. Appwrite project studio55 in Frankfurt, organization Free.
+Appwrite Free project `studio55` in Frankfurt is the production host, Auth/Teams and TablesDB provider. Its native Studio runs at `https://studio55.fra.appwrite.run/laboratorio/`. Cloudflare Workers `studio55` and `marketing-ai-platform` preserve old links and host device-local recovery. They have no database bindings or scheduled tasks. Supabase `aaqawcgyallmpecwavpw` is the retired source, paused for recovery. Do not modify the unrelated `athletedata-free` Worker.
 
 ## Product
 Multi-tenant owner/admin/editor/viewer roles; catalog and PDF/CSV/JSON tariffs (verify prices), campaign drafts/approval/publication, prompts, roadmap, CRM with consent and opt-out, analytics, graphics, responsive PWA and public active campaigns per workspace. AI providers Workers AI, OpenRouter, Groq, Gemini, OpenAI-compatible endpoints and Ollama with explicit free-model allowlist, limits and manual template fallback. MCP scoped to tenant and authenticated; do not send customer PII to AI by default. No fake discounts or urgency. Publishing external campaigns requires confirmation and permissions. Coach Monday mornings, existing separate ChatGPT automation. Backup source/data, support agent changes from PC and iPhone.
@@ -15,14 +15,7 @@ Use least privilege and RLS, never expose service credentials. Test isolation, e
 
 ## Stato operativo e ripresa
 
-La produzione usa il Worker `studio55` su `studio55.quadrellif90.workers.dev`. Mantieni l’indirizzo precedente come accesso di transizione per le copie PWA offline già preparate. Usa il riferimento reso da `/health` per identificare la revisione live. Il database è Studio55 Platform (`aaqawcgyallmpecwavpw`); confronta sempre i numeri delle migrazioni locali con quelli applicati prima di rilasciare. README, [operazioni](docs/operations.md) e [roadmap](docs/roadmap.md) riportano istruzioni e verifiche.
-
-La registrazione dei ruoli è gestita dal titolare per utenti Supabase esistenti. Per pubblicare, passa da bozza ad approvata e conferma la pubblicazione. Le date controllano la visibilità pubblica anche quando il Worker non esegue Cron. La condivisione assistita apre la revisione sul canale. L’AI opera sul brief fornito dall’utente tramite limite atomico globale, aziendale e personale. Mantieni i provider opzionali disattivati finché l’account specifico offre un limite gratuito verificabile.
-
-La replica privata usa `STUDIO_REPLICATION_TOKEN` per l’outbox e `APPWRITE_INGEST_TOKEN` per la funzione Appwrite. Conserva la chiave di recupero AES nel Vault e nei secret Cloudflare. Verifica coda, Cron e ripristino prima di usare la replica come nuova fonte dati.
-
-
-GitHub conserva soltanto i sorgenti e lo storico. Verifica e rilascia direttamente su Cloudflare dal checkout o tramite il connettore. La messa in servizio integrale resta aperta fino al collaudo del failover dei dati, del backup di produzione e delle integrazioni social con i rispettivi accessi.
+Rilascia su Appwrite dal checkout, verifica `/health` e collauda almeno accesso, workspace, pubblicazione e offline. GitHub conserva i sorgenti su `main` e `lavoro-offline`. Consulta [operazioni](docs/operations.md) e [roadmap](docs/roadmap.md) per revisione e attività aperte. I vecchi endpoint e provvedimenti di replica riportati nelle sezioni storiche erano in uso prima del porting. Prima di pensare alla cancellazione definitiva di Supabase, conserva un backup separato con ripristino provato e verifica l’accesso del titolare.
 
 Il ripristino da dump cifrato è riproducibile con `tests/backup-restore.sh`. Il comando `scripts/replay-mirror.mjs` ricostruisce uno snapshot dai documenti cifrati Appwrite. Il ripristino del dump è verificato con dati sintetici. Il replay del giornale operativo è stato verificato su 452 eventi Appwrite. La roadmap distingue questi collaudi dall’attivazione e dal ripristino con i dati reali.
 

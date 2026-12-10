@@ -5,6 +5,7 @@
 Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bellaria. L’applicazione usa Appwrite Free a Francoforte per accesso, aziende, campagne e hosting.
 
 - [Apri Studio55](https://studio55.fra.appwrite.run/laboratorio/)
+- [Recupera le bozze dal vecchio indirizzo Studio55](https://studio55.quadrellif90.workers.dev/recupero-offline)
 - [Campagne pubbliche di Spiaggia 55 Bellaria](https://studio55.fra.appwrite.run/laboratorio/p/spiaggia-55-bellaria)
 - [Istruzioni per gli agenti](AGENTS.md)
 - [Esercizio, collaudo e ripristino](docs/operations.md)
@@ -12,7 +13,7 @@ Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bell
 
 Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la password precedente. Puoi creare campagne con varianti di testo e grafiche JPG, pubblicare pagine con richieste di prenotazione e lavorare sulle bozze offline. Ollama e LM Studio elaborano il testo dal dispositivo. Con ChatGPT o un altro servizio online puoi copiare il brief e riportare la risposta in Studio55.
 
-GitHub conserva i sorgenti e la cronologia. Il rilascio usa la funzione Appwrite esistente. Cloudflare e Supabase sono documentati per la compatibilità e il recupero dei dispositivi precedenti.
+GitHub conserva i sorgenti e la cronologia. Il rilascio usa la funzione Appwrite esistente. Cloudflare mantiene i vecchi link e il recupero dal dispositivo. Il database precedente su Supabase è stato sospeso e resta disponibile per il recupero amministrativo.
 
 ## Sviluppo
 
