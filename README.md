@@ -13,6 +13,12 @@ Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bell
 
 Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la password precedente. Dalla vista Oggi puoi aprire campagne, calendario e listino. Puoi creare campagne con varianti di testo e grafiche JPG, pubblicare pagine con richieste di prenotazione e lavorare sulle bozze offline. Ollama e LM Studio elaborano il testo dal dispositivo. OpenRouter Free usa una chiave personale e il solo router gratuito. Con ChatGPT o un altro servizio online puoi copiare il brief e riportare la risposta in Studio55.
 
+### Assistente AI
+
+Apri **Assistente AI** nel workspace. Da un incarico produce strategia, azioni, metriche, testo e direzione fotografica. Ogni piano completato online entra nella memoria aziendale. Seleziona un piano salvato per riprenderlo, oppure salva una revisione per registrare il testo e le decisioni aggiornati. Puoi trasferire testo e foto al laboratorio prima di pubblicare.
+
+Il percorso di base funziona con la bozza guidata. Ollama e LM Studio supportano modelli locali. OpenRouter Free usa la chiave personale. Per creare foto da testo avvia [Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) sul PC con `--api --cors-allow-origins https://studio55.fra.appwrite.run,http://127.0.0.1:3000`. Usa un modello fotografico già installato e mantieni il servizio su `127.0.0.1:7860`. Il browser può chiedere accesso al servizio locale. Una foto può richiedere diversi minuti sul PC.
+
 GitHub conserva i sorgenti e la cronologia. Il rilascio usa la funzione Appwrite esistente. Cloudflare mantiene i vecchi link e il recupero dal dispositivo. Il database precedente su Supabase è stato sospeso e resta disponibile per il recupero amministrativo.
 
 ## Sviluppo

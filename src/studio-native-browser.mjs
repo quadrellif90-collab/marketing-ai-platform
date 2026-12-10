@@ -1,4 +1,4 @@
-export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
+export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBrowser,planner) {
   const root='/laboratorio/';
   const get=id=>document.getElementById(id);
   async function send(path,method='GET',data) {
@@ -270,6 +270,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     const hero=el('div',undefined,panel);hero.className='intro-card';
     el('h2','Il tuo studio marketing',hero);
     el('p','Prepara campagne, prova modi diversi di presentare l’offerta e tieni a portata di mano le prossime attività.',hero);
+    button(hero,'Apri l’assistente AI',()=>{showPanel('assistant');return assistant.load();});
     button(hero,'Prepara una campagna',()=>{showPanel('builder');brief.elements.offer.focus();});
     const cards=el('div',undefined,panel);cards.className='overview-cards';
     const agenda=el('article',undefined,cards);agenda.className='card';
@@ -612,9 +613,21 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     brief.elements.list.value=asInput(rate.price);
     brief.elements.comparable.checked=false;
   });
+  const assistant=marketingBrowser({get,el,bind,notice,api,workspace:()=>studio,isOffline:offlineSnapshot,file,planner,
+    async applyCampaign(plan,data,photo){
+      studio.opened=null;reset();
+      brief.elements.offer.value=data.offer;
+      brief.elements.audience.value=data.audience;
+      brief.elements.channel.value=data.channel;
+      showPanel('builder');generate();
+      get('headline').value=plan.title;get('copy').value=plan.copy;
+      if(photo)await photoFrom(photo);
+      renderCanvas(get('art'),{...active,...edited()});
+    }
+  });
   for (const node of document.querySelectorAll('.tabs [data-panel]')) bind(node,'click',async()=>{
     const panel=node.dataset.panel;showPanel(panel);
-    if(panel==='today')renderToday();else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
+    if(panel==='today')renderToday();else if(panel==='assistant')await assistant.load();else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   bind(brief,'submit',()=>{revisions=new Map();generate();});
   get('format').addEventListener('change',()=>active&&renderCanvas(get('art'),{...active,...edited()}));

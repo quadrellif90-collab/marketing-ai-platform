@@ -17,3 +17,9 @@
 #today .overview-cards ul{padding-left:1.15rem;margin:0 0 .75rem}
 @media(min-width:861px) and (max-width:1120px){#builder.layout{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){#workspace-panels{display:block}#studio-menu{display:block;margin-bottom:.75rem}#studio-navigation{position:static;display:none}#studio-menu[aria-expanded=true]+#studio-navigation{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}}
+.assistant-memory{margin-top:1rem}
+#assistant-photo{display:block;width:min(100%,36rem);height:auto;border-radius:.65rem}
+#assistant-actions{padding-left:1.3rem}
+#assistant-actions li{margin-block:.65rem}
+#assistant-actions li p{margin-bottom:.2rem}
+#assistant-status:empty{display:none}

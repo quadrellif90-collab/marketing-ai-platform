@@ -57,3 +57,5 @@ L’Appwrite nativo supporta OpenRouter con il router gratuito e chiave personal
 Il flusso Appwrite riprende la vista Oggi e il menu laterale dello Studio. Il calendario recupera le date editoriali. Nel brief si può richiamare una voce di listino o preparare una campagna senza prezzo, con grafica ed export. La riscrittura AI riceve anche settore e canale.
 
 Lo sviluppo locale usa `npm run dev` e può puntare ad Appwrite. Il rilascio parte dal PC con `npm run deploy:appwrite`. GitHub e Appwrite sono sufficienti per il lavoro ordinario. La configurazione legacy Cloudflare e Supabase è stata rimossa dalla funzione Appwrite.
+
+L’Assistente AI produce piani strutturati e memorizza ogni task o revisione completati online. Offre un flusso senza chiavi, Ollama, LM Studio e OpenRouter Free per i piani. Il motore fotografico locale usa il prompt generato e passa il JPEG alla campagna. Il collaudo con un modello fotografico installato sul PC e la sincronizzazione offline della memoria dell’assistente sono attività aperte.

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { offerEngine } from '../src/offer.mjs';
 import { nativeStudio } from '../src/studio-native.mjs';
+import { marketingPlan } from '../src/marketing-plan.mjs';
 
 const origin='https://studio55.fra.appwrite.run';
 const env={APPWRITE_FUNCTION_API_ENDPOINT:'https://appwrite.example/v1',APPWRITE_FUNCTION_PROJECT_ID:'studio55'};
@@ -56,6 +57,49 @@ test('native Appwrite authentication keeps session secrets in a secure cookie',a
   assert.equal(result.status,200);
   assert.match(result.headers.get('set-cookie'),/__Host-studio55=private-secret;.*Secure; HttpOnly; SameSite=Lax/);
   assert.deepEqual(await result.json(),{});
+});
+
+test('marketing plan validates output and reuses relevant task memory',()=>{
+  const engine=marketingPlan();
+  const brief=engine.brief({task:'Lancio',offer:'Weekend',goal:'Prenotazioni',channel:'email'});
+  const company={name:'Albergo Prova',sector:'Ospitalità'};
+  const plan=engine.read(engine.draft(brief,company));
+  assert.equal(plan.actions.length,3);
+  assert.match(engine.prompt(brief,company,[{brief,plan,note:'Usare il calendario estivo'}]),/calendario estivo/);
+  assert.throws(()=>engine.read({...plan,actions:[{when:'Oggi'}]}),/incompleto/);
+});
+
+test('assistant history is tenant scoped and repeat writes do not duplicate tasks',async t=>{
+  const engine=marketingPlan();
+  const brief=engine.brief({task:'Lancio',offer:'Weekend',goal:'Prenotazioni',channel:'email'});
+  const data={brief,plan:engine.draft(brief,{name:'Studio'}),note:'Rivedere il piano',provider:'template'};
+  let saved, writes=0, permitted=true;
+  t.mock.method(globalThis,'fetch',(url,options)=>{
+    if(url.endsWith('/account'))return Response.json({$id:'member'});
+    if(url.endsWith('/studio-workspaces/rows/team'))return Response.json({$id:'team',payload:'{"name":"Team"}'});
+    if(url.includes('/teams/team/memberships'))return Response.json({memberships:permitted?[{userId:'member',confirm:true,roles:['editor']}]:[]});
+    if(url.endsWith('/studio-ai-tasks/rows/task'))return saved ? Response.json(saved) : new Response(null,{status:404});
+    if(url.endsWith('/studio-ai-tasks/rows')){
+      writes++;
+      const body=JSON.parse(options.body);
+      assert.deepEqual(body.permissions,[]);
+      assert.equal(body.data.studio,'team');
+      saved={$id:body.rowId,...body.data};
+      return Response.json(saved,{status:201});
+    }
+    if(url.includes('/studio-ai-tasks/rows?')){
+      assert(new URL(url).searchParams.getAll('queries[]').map(JSON.parse).some(x=>x.attribute==='studio'&&x.values[0]==='team'));
+      return Response.json({rows:[saved]});
+    }
+    assert.fail('Unexpected outbound request: '+url);
+  });
+  const args={method:'PUT',cookie:'editor',data};
+  assert.equal((await request('api/aziende/team/assistente/task',args)).status,201);
+  assert.equal((await request('api/aziende/team/assistente/task',args)).status,200);
+  assert.equal(writes,1);
+  assert.equal((await (await request('api/aziende/team/assistente',{cookie:'editor'})).json())[0].note,data.note);
+  permitted=false;
+  assert.equal((await request('api/aziende/team/assistente',{cookie:'other'})).status,403);
 });
 
 test('private campaign reads check team authorization and public pages require published status',async t=>{

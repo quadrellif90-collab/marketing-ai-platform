@@ -44,6 +44,7 @@
         <button id="studio-menu" class="quiet" type="button" aria-controls="studio-navigation" aria-expanded="false">Menu Studio</button>
         <nav id="studio-navigation" class="tabs" aria-label="Sezioni dello Studio">
           <button data-panel="today" aria-current="page">Oggi</button>
+          <button data-panel="assistant">Assistente AI</button>
           <button data-panel="builder">Proposte e grafiche</button>
           <button data-panel="history">Campagne</button>
           <button data-panel="calendar">Calendario</button>
@@ -54,6 +55,41 @@
         </nav>
         <div class="workspace-content">
         <section id="today" aria-label="Oggi"></section>
+        <section id="assistant" hidden>
+          <div class="layout">
+            <form id="assistant-brief" class="card flow">
+              <h2>Incarico di marketing</h2>
+              <label>Cosa deve preparare l’assistente?<textarea name="task" rows="3" maxlength="600" required placeholder="Es. Prepara il lancio estivo con un piano di contenuti e una foto per l’annuncio"></textarea></label>
+              <label>Offerta o progetto<input name="offer" maxlength="120" required></label>
+              <div class="pair"><label>Obiettivo<input name="goal" maxlength="180" required placeholder="Es. Ricevere richieste di prenotazione"></label><label>Pubblico<input name="audience" maxlength="180"></label></div>
+              <label>Canale<select name="channel"><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="web">Sito web</option></select></label>
+              <label>Fatti verificati e vincoli<textarea name="constraints" rows="2" maxlength="650" placeholder="Periodo, condizioni, disponibilità e importi verificati"></textarea></label>
+              <label>Decisioni da ricordare per il prossimo task<textarea name="note" rows="2" maxlength="600"></textarea></label>
+              <label>Motore<select id="assistant-provider"><option value="template">Bozza guidata</option><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option><option value="remote">OpenRouter Free</option></select></label>
+              <label id="assistant-model-field" hidden>Nome del modello locale<input id="assistant-model" maxlength="100"></label>
+              <label id="assistant-key-field" hidden>Chiave personale OpenRouter<input id="assistant-key" type="password" maxlength="160" autocomplete="off"></label>
+              <button>Prepara il piano</button>
+            </form>
+            <section id="assistant-result" class="card flow" hidden>
+              <h2 id="assistant-result-title">Piano marketing</h2>
+              <p id="assistant-strategy" class="campaign-copy"></p>
+              <ol id="assistant-actions"></ol>
+              <label>Testo della campagna<textarea id="assistant-copy" rows="6" maxlength="2200"></textarea></label>
+              <label>Descrizione della foto<textarea id="assistant-image-prompt" rows="4" maxlength="1000"></textarea></label>
+              <button id="assistant-photo-generate" type="button" class="quiet">Genera foto con Stable Diffusion locale</button>
+              <img id="assistant-photo" alt="Creatività generata per la campagna" hidden>
+              <div class="actions">
+                <a id="assistant-download-photo" download="studio55-foto.jpg" hidden>Scarica foto</a>
+                <button id="assistant-use" type="button">Apri nel laboratorio campagne</button>
+                <button id="assistant-export" type="button" class="quiet">Esporta piano</button>
+                <button id="assistant-revise" type="button" class="quiet">Salva revisione</button>
+                <button id="assistant-remove" type="button" class="quiet">Elimina piano dalla memoria</button>
+                <button id="assistant-save" type="button" class="quiet" hidden>Salva in memoria</button>
+              </div>
+            </section>
+          </div>
+          <section class="card flow assistant-memory"><h2>Memoria dell’azienda</h2><p id="assistant-status" role="status"></p><div id="assistant-history" class="actions"></div><button id="assistant-more" type="button" class="quiet" hidden>Altri piani</button></section>
+        </section>
         <section id="builder" class="layout" hidden>
           <form id="brief" class="card flow">
             <h2>Definisci l’offerta</h2>

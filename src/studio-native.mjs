@@ -5,13 +5,15 @@ import { offerEngine } from './offer.mjs';
 import { drawCreative } from './creative.mjs';
 import { offlineStudio } from './offline.mjs';
 import { nativeBrowser } from './studio-native-browser.mjs';
+import { marketingPlan } from './marketing-plan.mjs';
+import { marketingBrowser } from './marketing-browser.mjs';
 
 const root='/laboratorio/';
 const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
 const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
-const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()});`;
-const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:1234; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})());`;
+const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const draftStatus = ['draft','published','archived'];
 const db='/tablesdb/studio55-mirror/tables/';
@@ -21,9 +23,10 @@ const bad=(message,status=400)=>json({error:message},status);
 const safeID=value=>typeof value==='string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,35}$/.test(value);
 const clean=(value,max)=>typeof value==='string' ? value.trim().slice(0,max) : '';
 const escape=value=>String(value??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'})[c]);
-const query=(filters,limit=100,cursor)=>'?' + new URLSearchParams([
+const query=(filters,limit=100,cursor,latest=false)=>'?' + new URLSearchParams([
   ...Object.entries(filters).map(([attribute,values])=>['queries[]',JSON.stringify({method:'equal',attribute,values})]),
   ['queries[]',JSON.stringify({method:'limit',values:[limit]})],
+  ...(latest ? [['queries[]',JSON.stringify({method:'orderDesc',attribute:'$createdAt'})]] : []),
   ...(cursor ? [['queries[]',JSON.stringify({method:'cursorAfter',values:[cursor]})]] : [])
 ]);
 const row=(table,id)=>db+table+'/rows'+(id ? '/'+id : '');
@@ -235,21 +238,55 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     if (!workspace) return bad('Azienda non trovata.',404);
     const access=await role(client,id,account.$id);
     if (!part && request.method==='GET') return json({...unpack(workspace),role:access});
+    if (part==='assistente') {
+      const table='studio-ai-tasks';
+      if (request.method==='GET' && !itemId) {
+        const after=url.searchParams.get('after');
+        if(after && !safeID(after)) return bad('Pagina non valida.');
+        const {rows}=await system(row(table)+query({studio:[id]},20,after,true));
+        return json(rows.map(unpack));
+      }
+      if (!itemId || !safeID(itemId)) return bad('Identificativo attività non valido.');
+      if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
+      const existing=await get(table,itemId);
+      if (existing && existing.studio!==id) return bad('Attività non trovata.',404);
+      if (request.method==='DELETE' && ['owner','admin'].includes(access)) {
+        if(existing) await system(row(table,itemId),{method:'DELETE'});
+        return json({});
+      }
+      if (request.method!=='PUT') return bad('Metodo non consentito.',405);
+      const data=await body(32000);
+      const planner=marketingPlan();
+      let payload;
+      try {
+        payload=JSON.stringify({brief:planner.brief(data.brief),plan:planner.read(data.plan),note:clean(data.note,600),
+          provider:['local','remote','template'].includes(data.provider)?data.provider:'template'});
+      } catch(error) {return bad(error.message);}
+      if(existing) return existing.payload===payload ? json(unpack(existing)) : bad('Attività già salvata.',409);
+      try {return json(unpack(await add(table,itemId,{studio:id,payload})),201);}
+      catch(error) {
+        if (error.status!==409) throw error;
+        const saved=await get(table,itemId);
+        if (saved?.studio===id && saved.payload===payload) return json(unpack(saved));
+        return bad('Attività già salvata.',409);
+      }
+    }
     if (part==='riscrivi' && request.method==='POST') {
       if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
-      const {key,prompt}=await body(11000);
+      const {key,prompt,format}=await body(18000);
+      const structured=format==='marketing-plan';
       if (typeof key!=='string' || !/^sk-or-[A-Za-z0-9_-]{20,150}$/.test(key) ||
-          typeof prompt!=='string' || !prompt.trim() || prompt.length>4500) return bad('Controlla chiave e brief.');
+          typeof prompt!=='string' || !prompt.trim() || prompt.length>(structured?12000:4500)) return bad('Controlla chiave e brief.');
       const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{
         method:'POST',redirect:'error',signal:AbortSignal.timeout(22000),
         headers:{authorization:'Bearer '+key,'content-type':'application/json'},
-        body:JSON.stringify({model:'openrouter/free',messages:[{role:'user',content:prompt}],max_tokens:500,stream:false})
+        body:JSON.stringify({model:'openrouter/free',messages:[{role:'user',content:prompt}],max_tokens:structured?2200:500,stream:false})
       });
       if ([401,403].includes(response.status)) return bad('OpenRouter ha rifiutato la chiave.',422);
       if (response.status===429) return bad('Quota gratuita OpenRouter esaurita. Riprova più tardi.',429);
       if (!response.ok) return bad('Modello gratuito temporaneamente non disponibile.',503);
       const data=await response.json();
-      const copy=clean(data?.choices?.[0]?.message?.content,3200);
+      const copy=clean(data?.choices?.[0]?.message?.content,structured?15000:3200);
       return copy ? json({copy}) : bad('Il modello non ha restituito un testo.',502);
     }
     if (part==='listino' && request.method==='PUT') {

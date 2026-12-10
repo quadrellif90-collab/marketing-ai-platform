@@ -52,3 +52,7 @@ Per il vecchio dominio usa `redirect-worker.mjs` con il solo binding di revision
 Nella dashboard Appwrite, Oggi è la prima vista dell’azienda. Il calendario usa la data editoriale, indipendente dalla visibilità della pagina pubblica. Il brief riusa le voci di listino e può essere salvato senza prezzo. Il confronto con il listino richiede un prezzo obiettivo e la conferma di comparabilità. Le campagne migrate possono essere aperte con testo, canale e data originali.
 
 Il flusso ordinario usa GitHub per il sorgente, `npm run dev` su loopback per lo sviluppo e `npm run deploy:appwrite` per il rilascio dal PC. Usa `.env.local` ignorato da Git e credenziali Appwrite separate. La produzione non usa le variabili `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` o `STUDIO_PRIMARY_ORIGIN` nella funzione.
+
+## Memoria di lavoro
+
+Prima di un nuovo incarico leggi [il registro dei task](docs/task-log.md). Alla chiusura di ogni task aggiungi esito, verifiche, risorse toccate e ciò che resta da fare nello stesso commit o nel commit di consegna. Per l’assistente del prodotto, usa la tabella privata `studio-ai-tasks` e l’autorizzazione per Team. Tieni credenziali, notizie sui clienti e immagini fuori dal registro Git.
