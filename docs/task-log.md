@@ -4,6 +4,8 @@
 
 Implementati piani marketing, memoria per azienda, revisioni e passaggio di testo e foto al laboratorio. La funzione Appwrite usa la tabella privata `studio-ai-tasks` nel database `studio55-mirror`. La tabella ha indice su `studio` e nessun permesso pubblico. I test coprono convalida, cronologia, autorizzazione e reinvio dello stesso task.
 
-Le foto usano Stable Diffusion WebUI sul PC. Il modello si installa separatamente. La risposta del motore fotografico è simulata nei test browser. L’account Desktop Commander `DESKTOP-STOSU0D` risulta offline durante l’incarico. Il checkout si riprende da `lavoro-offline` e i comandi locali sono nel README.
+L’Appwrite pubblico ha attivato il commit `4d43f68`. Chromium ha verificato su un’azienda di prova l’avvio su mobile, la creazione di un piano, la lettura delle decisioni dopo il reload, la ricezione di un’immagine di prova e il passaggio al laboratorio. La suite Node comprende 32 test superati. Il lavoro ordinario si riprende da `lavoro-offline`.
+
+Le foto usano Stable Diffusion WebUI sul PC. Il modello si installa separatamente. La risposta del motore fotografico è stata simulata nei test browser. L’account Desktop Commander `DESKTOP-STOSU0D` risultava offline e il clone sul PC resta aperto. La guida di configurazione è nel README.
 
 Per il prossimo incarico aggiorna questo registro indicando risultati, verifica effettiva, dipendenze aperte e revisioni interessate.
