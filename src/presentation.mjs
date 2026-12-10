@@ -1,3 +1,4 @@
+import { creativePath } from './creative.mjs';
 import { studioBrand } from './branding.mjs';
 import { studioFrameStyles } from './studio-frame-styles.mjs';
 
@@ -30,7 +31,7 @@ a{color:var(--accent);text-underline-offset:.2em}#message{font-weight:600}p{over
 .studio h5{font-size:1.1rem}
 .studio-grid ul{padding-inline-start:1.15rem}
 .studio-grid li{margin-block:.35rem}
-.studio-canvas{display:block;width:min(100%,25rem);height:auto;margin:1.25rem 0;border-radius:.5rem}
+.creative-preview{display:block;width:min(100%,25rem);height:auto;margin-block:1rem;border-radius:.5rem}.studio-canvas{display:block;width:min(100%,25rem);height:auto;margin:1.25rem 0;border-radius:.5rem}
 .studio button{background:var(--studio-blue)}
 .studio nav button[aria-current]{background:var(--studio-ink)}
 input.integration-check{width:1.15rem;min-height:0;height:1.15rem;margin:.5rem .65rem .5rem 0;vertical-align:middle;accent-color:#255be6}
@@ -51,19 +52,19 @@ export function appShell(supabaseUrl, headers, {canonical,legacy=false} = {}) {
   const notice = legacy && canonical ? `<p class="studio-address-notice">Il nuovo indirizzo di Studio55 è disponibile. <a href="${escape(canonical)}">Apri Studio55</a></p>` : '';
   return html(name+' · '+subtitle, `${notice}<header><h1>${name}</h1><p>${subtitle}</p></header><div id="app">Caricamento…</div><p id="message" role="status"></p><noscript>Attiva JavaScript per accedere all’amministrazione.</noscript>`,
     canonicalLink+`<meta name="application-name" content="${name}"><meta name="theme-color" content="#122c42"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"><script src="/app.js" defer></script>`,
-    headers, `${documentPolicy}; connect-src 'self' ${origin} http://localhost:11434 http://127.0.0.1:11434`);
+    headers, `${documentPolicy.replace("img-src 'self'","img-src 'self' data:")}; connect-src 'self' ${origin} http://localhost:11434 http://127.0.0.1:11434`);
 }
 
 const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
 
 export async function publicPage(slug, env, headers, canonical) {
-  const query = new URLSearchParams({workspace_slug: `eq.${slug}`, select: 'id,title,body', order: 'starts_at.desc.nullslast,id.asc', limit: '100'});
+  const query = new URLSearchParams({workspace_slug: `eq.${slug}`, select: 'id,title,body,has_creative', order: 'starts_at.desc.nullslast,id.asc', limit: '100'});
   const response = await fetch(`${env.SUPABASE_URL}/rest/v1/public_campaigns?${query}`, {
     headers: {apikey: env.SUPABASE_PUBLISHABLE_KEY}, signal: AbortSignal.timeout(6000)
   });
   if (!response.ok) throw Error('Public campaign read failed');
   const campaigns = await response.json();
-  const content = campaigns.map(({id,title,body}) => `<article id="campagna-${escape(id ?? '')}"><h2>${escape(title)}</h2><p class="campaign-copy">${escape(body)}</p></article>`).join('');
+  const content = campaigns.map(({id,title,body,has_creative}) => `<article id="campagna-${escape(id ?? '')}"><h2>${escape(title)}</h2>${has_creative ? `<img class="creative-preview" src="${escape(creativePath(id))}" alt="${escape(title)}" loading="lazy">` : ''}<p class="campaign-copy">${escape(body)}</p></article>`).join('');
   return html('Campagne attive · '+studioBrand.name, `<header><p>${studioBrand.name} · ${studioBrand.subtitle}</p><h1>Campagne attive</h1></header>${content || '<p>Nessuna campagna attiva.</p>'}`,
     canonical ? `<link rel="canonical" href="${escape(canonical)}">` : '', headers);
 }

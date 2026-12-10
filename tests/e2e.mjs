@@ -69,6 +69,23 @@ const local = live ? null : createServer(async (req,res) => {
       }
       receipts.add(edit.operation);
       response = Response.json('applied');
+    } else if (path === '/rest/v1/rpc/save_campaign_creative') {
+      assert.equal(req.headers.authorization,'Bearer test-session');
+      const data=JSON.parse(raw);
+      const campaign=(records.get('campaigns') ?? []).find(row=>row.id===data.target);
+      assert.equal(campaign.status,data.publish ? 'approved' : 'draft');
+      assert.match(data.image,/^\/9j\//);
+      const creatives=(records.get('campaign_creatives') ?? []).filter(row=>row.campaign_id!==campaign.id);
+      records.set('campaign_creatives',[...creatives,{campaign_id:campaign.id,jpeg:data.image}]);
+      if (data.publish) {
+        campaign.status='published';
+        campaign.has_creative=true;
+      }
+      response = new Response(null,{status:204});
+    } else if (path === '/rest/v1/rpc/active_campaign_jpeg') {
+      const id=JSON.parse(raw).target;
+      const active=records.get('campaigns')?.some(row=>row.id===id && row.status==='published');
+      response=Response.json(active ? records.get('campaign_creatives')?.find(row=>row.campaign_id===id)?.jpeg??null : null);
     } else if (path === '/rest/v1/rpc/claim_spiaggia55_workspace') {
       assert(['Bearer test-session','Bearer invite-test-token'].includes(req.headers.authorization));
       response = Response.json(null);
@@ -96,7 +113,7 @@ const local = live ? null : createServer(async (req,res) => {
         } else {
           const id = target.searchParams.get('id');
           const workspace = target.searchParams.get('workspace_id');
-          response = Response.json(rows.filter(row=>(!id || 'eq.' + row.id===id) && (!workspace || 'eq.' + row.workspace_id===workspace)));
+          response = Response.json(rows.filter(row=>(!id || 'eq.' + row.id===id) && (!workspace || 'eq.' + row.workspace_id===workspace) && (!target.searchParams.has('campaign_id') || 'eq.' + row.campaign_id===target.searchParams.get('campaign_id'))));
         }
       }
     } else {
@@ -238,18 +255,23 @@ try {
   await page.getByLabel('Testo',{exact:true}).fill('Campagna sintetica per la verifica del rilascio.');
   await page.getByRole('button',{name:'Salva',exact:true}).click();
   await page.getByRole('button',{name:'Approva',exact:true}).click();
-  page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Pubblica',exact:true}).click();
+  await page.getByRole('heading',{name:'Anteprima inserzione',exact:true}).waitFor();
+  await page.waitForFunction(()=>Array.from(document.images).some(image=>image.src.startsWith('data:image/jpeg;base64,') && image.naturalWidth===1080));
+  await page.getByRole('button',{name:'Conferma pubblicazione',exact:true}).click();
   await page.getByText('Pubblicata',{exact:true}).waitFor();
   const visitor = await browser.newPage();
   const publicUrl = url + '/p/' + prefix;
   await visitor.goto(publicUrl);
   await visitor.getByRole('heading',{name:'Verifica tecnica QA'}).waitFor();
+  await visitor.waitForFunction(()=>document.querySelector('img[alt="Verifica tecnica QA"]')?.naturalWidth===1080);
+  const media=await visitor.getByRole('img',{name:'Verifica tecnica QA'}).getAttribute('src');
 
   await page.getByRole('button',{name:'Archivia',exact:true}).click();
   await page.getByRole('article').filter({hasText:'Verifica tecnica QA'}).getByText('Archiviata',{exact:true}).waitFor();
   await visitor.reload();
   await visitor.getByText('Nessuna campagna attiva.',{exact:true}).waitFor();
+  assert.equal((await visitor.request.get(url+media)).status(),404);
 
   const activeServiceWorker = await page.evaluate(async () => Boolean((await navigator.serviceWorker.ready).active));
   assert.equal(activeServiceWorker,true);

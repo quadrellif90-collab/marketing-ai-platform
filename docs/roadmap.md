@@ -32,3 +32,5 @@ Nel rilascio `2cda1a9` lo Studio è stato collaudato sui due host con autenticaz
 La coda di produzione è stata verificata a zero dopo il collaudo. Il trigger Cloudflare è registrato ogni cinque minuti. L’esecuzione automatica del campione non è comparsa durante la finestra di verifica. Verifica le invocazioni pianificate e il ritardo dell’outbox prima di usare la replica come piano di ripristino operativo.
 
 La ripresa del sorgente è documentata nel README e il ramo `lavoro-offline` segue l’ultimo riferimento di consegna. Per Meta, il callback pubblico e la chiave di cifratura sono impostati sul Worker Cloudflare. L’accesso al pannello Meta e le credenziali dell’app Developer restano da configurare per il collaudo con una pagina reale.
+
+La pubblicazione delle campagne mostra anteprima con grafica e testo. Lo Studio compone il JPEG mancante e permette di salvarne uno personalizzato dal Laboratorio. La pagina pubblica serve l’immagine nella finestra attiva e Meta usa il JPEG per i post organici. Il collaudo Meta con una pagina reale richiede ancora l’attivazione dell’app Developer.

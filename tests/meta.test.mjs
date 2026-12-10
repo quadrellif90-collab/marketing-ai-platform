@@ -16,6 +16,7 @@ test('Meta authorizes the chosen page and uses its linked professional Instagram
   const receipts=new Map();
   const calls=[];
   let row;
+  let studioImage=false;
   let ready='FINISHED';
   t.mock.method(globalThis,'fetch',async(address,options={})=>{
     const url=new URL(address);
@@ -25,6 +26,7 @@ test('Meta authorizes the chosen page and uses its linked professional Instagram
         ? '30000000-0000-4000-8000-000000000002' : account});
       switch (url.pathname.split('/').at(-1)) {
         case 'workspace_access': return Response.json('owner');
+        case 'campaign_creatives': return Response.json(studioImage?[{campaign_id:campaign}]:[]);
         case 'campaigns': return Response.json([record]);
         case 'workspaces': return Response.json([{slug:'studio-demo'}]);
         case 'workspace_social_accounts':
@@ -72,10 +74,16 @@ test('Meta authorizes the chosen page and uses its linked professional Instagram
       assert.match(options.body.get('message'),/Campagna test/);
       return Response.json({id:'123_456'});
     }
+    if (edge==='123/photos') {
+      assert.equal(options.headers.Authorization,'Bearer page-token');
+      assert.equal(options.body.get('url'),origin+'/media/campaigns/'+campaign+'.jpg');
+      assert.match(options.body.get('caption'),/Campagna test/);
+      return Response.json({id:'123_photo'});
+    }
     assert.equal(options.headers.Authorization,'Bearer long-user-token');
     assert.equal(receipts.get('instagram').state,'pending');
     if (edge==='345/media') {
-      assert.equal(options.body.get('image_url'),'https://cdn.example.com/photo.jpg');
+      assert.equal(options.body.get('image_url'),studioImage ? origin+'/media/campaigns/'+campaign+'.jpg' : 'https://cdn.example.com/photo.jpg');
       assert.match(options.body.get('caption'),/Campagna test/);
       return Response.json({id:'678'});
     }
@@ -129,6 +137,12 @@ test('Meta authorizes the chosen page and uses its linked professional Instagram
   ready='FINISHED';
   assert.equal((await (await call('POST',photo,'instagram')).json()).external_id,'876');
   assert.equal((await (await call('GET',undefined,'instagram')).json()).receipt.state,'sent');
+  studioImage=true;
+  receipts.clear();
+  assert.equal((await call('POST',post)).status,409);
+  assert.equal((await (await call('POST',{...post,expectedCreative:true})).json()).external_id,'123_photo');
+  assert.equal((await (await call('POST',{...ig,expectedCreative:true},'instagram')).json()).external_id,'876');
+
   assert.equal((await call('DELETE')).status,200);
   assert.equal(row,null);
 });

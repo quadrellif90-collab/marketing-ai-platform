@@ -1,3 +1,4 @@
+import { creativePath } from './creative.mjs';
 import { publishedOrigin } from './branding.mjs';
 import { boundedText } from './request-body.mjs';
 import { campaignDetails, campaignLink, dbJSON, encryptionKey, error, reply, reservePost,
@@ -123,12 +124,13 @@ export async function meta(request,env) {
   if (!configured) return request.method==='GET'
     ? reply({configured:false}) : error('Il collegamento Meta richiede configurazione.',503);
   if (request.method==='GET') {
-    const [[profile],[receipt]]=await Promise.all([
+    const [[profile],[receipt],[creative]]=await Promise.all([
       rest(accounts+'&select=token_box,profile_name,expires_at').then(dbJSON),
-      campaign ? rest(posts+'&select=state,external_id').then(dbJSON) : []
+      campaign ? rest(posts+'&select=state,external_id').then(dbJSON) : [],
+      campaign ? campaignCreative() : []
     ]);
     const secret=profile && await unseal(key,scope+':token',profile.token_box);
-    return reply({configured,connected:Boolean(secret?.expires>Date.now()),receipt:receipt??null,
+    return reply({configured,creative:Boolean(creative),connected:Boolean(secret?.expires>Date.now()),receipt:receipt??null,
       profile:profile ? {name:profile.profile_name,expiresAt:profile.expires_at,instagram:secret?.instagram?.username??null} : null});
   }
 
@@ -184,14 +186,17 @@ export async function meta(request,env) {
     return error('Conferma la pubblicazione prima di inviare.',400);
   }
 
-  const image=network==='instagram' ? safeImageURL(body.image) : null;
-  if (network==='instagram' && !image) return error('Inserisci l’indirizzo HTTPS di un’immagine JPEG pubblica.',400);
-  const [details,[profile],[previous]]=await Promise.all([
+  const [details,[profile],[previous],[creative]]=await Promise.all([
     campaignDetails(rest,workspace,campaign),rest(accounts+'&select=token_box').then(dbJSON),
-    rest(posts+'&select=state,external_id').then(dbJSON)
+    rest(posts+'&select=state,external_id').then(dbJSON),campaignCreative()
   ]);
   if (previous) return reply(previous);
   if (!details) return error('La campagna deve essere pubblica e attiva.',409);
+  if (Boolean(creative)!==(body.expectedCreative===true)) {
+    return error('La grafica è cambiata. Controlla la campagna e conferma di nuovo.',409);
+  }
+  const image=creative ? publishedOrigin(env,url)+creativePath(campaign) : network==='instagram' ? safeImageURL(body.image) : null;
+  if (network==='instagram' && !image) return error('Inserisci l’indirizzo HTTPS di un’immagine JPEG pubblica.',400);
   const secret=profile && await unseal(key,scope+':token',profile.token_box);
   if (!(secret?.expires>Date.now()) || (network==='instagram' && !secret.instagram)) {
     return error('Collega la pagina o il profilo professionale in Integrazioni.',409);
@@ -207,10 +212,15 @@ export async function meta(request,env) {
   let result;
   try {
     result=network==='facebook'
-      ? await published(client,secret.id+'/feed',{message:text})
+      ? await (image ? published(client,secret.id+'/photos',{url:image,caption:text})
+        : published(client,secret.id+'/feed',{message:text}))
       : await instagramPost(client,secret.instagram,image,text);
   } catch {
     result={state:'unknown',external_id:null};
   }
   return storeReceipt(rest,posts,result);
+
+  function campaignCreative() {
+    return rest('campaign_creatives?select=campaign_id&campaign_id=eq.'+campaign).then(dbJSON);
+  }
 }

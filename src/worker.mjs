@@ -1,3 +1,4 @@
+import { creativePath, drawCreative, encodeCreative, publicCreative } from './creative.mjs';
 import { publishedOrigin, studioBrand } from './branding.mjs';
 import { integrations } from './integrations.mjs';
 import { offlineStudio } from './offline.mjs';
@@ -59,11 +60,13 @@ export default {
     if(!env.SUPABASE_URL||!env.SUPABASE_PUBLISHABLE_KEY)return reply({error:'Missing database configuration'},503);
     return reply({url:env.SUPABASE_URL,key:env.SUPABASE_PUBLISHABLE_KEY,...(env.STUDIO_PRIMARY_ORIGIN ? {primaryOrigin:publishedOrigin(env,request.url)} : {})});
    }
-   if(path==='/app.js')return reply(`(${browser.toString()})(${studio.toString()},(${studioPricing.toString()})(),${studioFrame.toString()},(${offlineStudio.toString()})(),${integrations.toString()},${socialText.toString()},${JSON.stringify(studioBrand)});`,200,'application/javascript; charset=utf-8');
+   if(path==='/app.js')return reply(`(${browser.toString()})(${studio.toString()},(${studioPricing.toString()})(),${studioFrame.toString()},(${offlineStudio.toString()})(),${integrations.toString()},${socialText.toString()},${JSON.stringify(studioBrand)},${drawCreative.toString()},${encodeCreative.toString()},${creativePath.toString()});`,200,'application/javascript; charset=utf-8');
    if(path==='/style.css')return reply(appStyles,200,'text/css; charset=utf-8');
    const asset=pwaAsset(path,env.APP_REVISION);
    if(asset)return asset;
    if(path==='/'||path==='/studio')return appShell(env.SUPABASE_URL,headers,{canonical:publishedOrigin(env,request.url)+path,legacy:env.STUDIO_LEGACY_ADDRESS==='true'});
+   const imageId=/^\/media\/campaigns\/([a-f0-9-]{36})\.jpg$/.exec(path)?.[1];
+   if(imageId&&uuid.test(imageId))return await publicCreative(imageId,env,headers);
    const slug=/^\/p\/([a-z0-9][a-z0-9-]{2,62})$/.exec(path)?.[1];
    if(slug)return await publicPage(slug,env,headers,publishedOrigin(env,request.url)+path);
    return reply({error:'Not found'},404);

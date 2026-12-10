@@ -1,5 +1,5 @@
 // Serialized as an independent browser script by the Worker.
-export function browser(studio,studioPricing,studioFrame,offline,integrations,socialText,brand) {
+export function browser(studio,studioPricing,studioFrame,offline,integrations,socialText,brand,drawCreative,encodeCreative,creativePath) {
   const root = document.querySelector('#app');
   const message = document.querySelector('#message');
   const authOnly = ['contacts', 'consent_events'];
@@ -484,6 +484,7 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations,so
     offlineControls(panel,workspace);
     if (tabs.includes(section)) {
       if (section === 'studio') await studio(panel,workspace,{element,button,rest,run,openSection,write,offlineNow,accountId:profile?.id ?? vault?.current().actor,
+        campaignId:selectedCampaign,drawCreative,encodeCreative,status:text=>{message.textContent=text;},
         requestAI:(method,data,key)=>requestAI(workspace,method,data,key),
         personalKey:()=>personalAIKey,setPersonalKey:key=>{personalAIKey=key;}
       },studioPricing,studioTool);
@@ -563,6 +564,18 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations,so
       const card = element('article',undefined,view);
       element('h4',row.title || row.name || contactNames.get(row.contact_id) || row.id,card);
       if (campaigns) element('p',labels[row.status],card);
+      if (focused && !networkUnavailable() && row.status==='published') {
+        const [creative]=await rest('campaign_creatives?select=campaign_id&'+filter('campaign_id',row.id));
+        if (creative) {
+          const image=element('img',undefined,card);
+          image.alt=row.title;
+          image.className='creative-preview';
+          image.src=creativePath(row.id);
+          const download=element('a','Scarica immagine',card);
+          download.href=image.src;
+          download.download='grafica-campagna.jpg';
+        }
+      }
       const resource = section === 'content_assets';
       let textContainer = card;
       if (resource && row.body.length > 1000) {
@@ -602,8 +615,9 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations,so
         await rest(path,'DELETE');
         await dashboard();
       },card);
+      if (campaigns && write && row.status==='draft') button('Prepara grafica',()=>openSection('studio',row.id,'Grafiche'),card);
       if (!networkUnavailable() && manage && campaigns) {
-        campaignActions(card,row,path);
+        campaignActions(card,row,path,workspace);
         if (row.status === 'published') socialLinks(card,row,workspace,profiles);
       }
     }
@@ -623,15 +637,47 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations,so
     if (!networkUnavailable() && campaigns && write) button('Assistente per le bozze',()=>openSection('studio',undefined,'Proposte AI'),view);
   }
 
-  function campaignActions(card, row, path) {
+  function campaignActions(card, row, path, workspace) {
     const actions = {
       draft:[['approved','Approva']], approved:[['published','Pubblica'],['draft','Torna in bozza']],
       published:[['archived','Archivia']], archived:[['draft','Riapri bozza']]
     };
+    let preview;
     for (const [status,text] of actions[row.status] ?? []) button(text,async () => {
-      if (status === 'published' && !confirm('Rendere visibile questa campagna sulla pagina pubblica nelle date indicate?')) return;
-      await rest(path + '&' + filter('status',row.status),'PATCH',{status});
-      await dashboard();
+      if (status!=='published') {
+        await rest(path + '&' + filter('status',row.status),'PATCH',{status});
+        await dashboard();
+        return;
+      }
+      const [creative]=await rest('campaign_creatives?select=jpeg&'+filter('campaign_id',row.id));
+      let jpeg=creative?.jpeg;
+      if (!jpeg) {
+        const canvas=element('canvas');
+        const headline=row.legacy_data?.headline;
+        const title=typeof headline==='string' && !headline.includes('{{') ? headline : row.title;
+        drawCreative(canvas,{brand:workspace.name,title:title.slice(0,110),width:1080,height:1350});
+        jpeg=encodeCreative(canvas);
+      }
+      preview?.remove();
+      preview=element('section',undefined,card);
+      const heading=element('h5','Anteprima inserzione',preview);
+      heading.tabIndex=-1;
+      const image=element('img',undefined,preview);
+      image.className='creative-preview';
+      image.alt=row.title;
+      image.src='data:image/jpeg;base64,'+jpeg;
+      element('p',row.body,preview);
+      const download=element('a','Scarica immagine JPG',preview);
+      download.href=image.src;
+      download.download='grafica-campagna.jpg';
+      if (navigator.clipboard) button('Copia testo',()=>navigator.clipboard.writeText(row.body),preview);
+
+      button('Conferma pubblicazione',async () => {
+        await rest('rpc/save_campaign_creative','POST',{target:row.id,image:jpeg,publish:true});
+        await dashboard();
+      },preview);
+      button('Annulla',()=>preview.remove(),preview);
+      heading.focus();
     },card);
   }
 
@@ -670,7 +716,7 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations,so
       const instagram=network==='instagram';
       if (instagram && !current.profile.instagram) throw Error('Collega un account Instagram professionale alla pagina Facebook autorizzata.');
       let image;
-      if (instagram) {
+      if (instagram && !current.creative) {
         image=prompt('Inserisci l’indirizzo HTTPS di un’immagine JPEG pubblica.');
         if (image===null) return;
         image=image.trim();
@@ -678,10 +724,10 @@ export function browser(studio,studioPricing,studioFrame,offline,integrations,so
       }
       const expectedText = socialText(row,url.href,instagram ? 2200 : 3000);
       const expectedProfile = instagram ? '@'+current.profile.instagram : current.profile.name;
-      const preview = instagram ? '\n\nImmagine '+image : '';
+      const preview = current.creative ? '\n\nInclude la grafica salvata nella campagna.' : image ? '\n\nImmagine '+image : '';
       if (!confirm('Pubblicare un post pubblico da '+expectedProfile+'?\n\n'+expectedText+preview)) return;
       const result = await requestSocial(workspace,network,'POST',{
-        action:'publish',confirm:true,expectedText,expectedProfile,image
+        action:'publish',confirm:true,expectedText,expectedProfile,image,expectedCreative:current.creative
       },row.id);
       message.textContent = labels[result.state];
     },nav);

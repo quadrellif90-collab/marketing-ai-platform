@@ -43,3 +43,5 @@ L’integrazione Meta ha priorità per Facebook e Instagram professionale. Riuti
 Per riprendere da un altro agente usa `main` e le istruzioni nel README. Il ramo `lavoro-offline` è il punto di partenza per il PC e può essere aggiornato con fast-forward quando la cronologia lo consente. Verifica la revisione applicativa su `/health` per entrambi i domini. I commit successivi di documentazione e test possono stare su GitHub senza un nuovo rilascio.
 
 Meta usa il dominio canonico Cloudflare. Sul Worker sono già impostati `META_REDIRECT_URI` e `META_TOKEN_KEY`. Per completare l’attivazione serve accesso all’app Meta Developer esistente, inserimento di `META_APP_ID` e del secret `META_APP_SECRET`, ed eventualmente `META_CONFIG_ID` se viene usato Facebook Login for Business. Mantieni la stessa chiave di cifratura dopo l’attivazione per preservare i collegamenti.
+
+Il flusso Campagne prepara e mostra la creatività prima della pubblicazione. Il Laboratorio salva il JPEG nella bozza e Meta usa il media pubblico della campagna su Facebook e Instagram. Mantieni conferma esplicita, salvataggio atomico e isolamento delle bozze. Il JPEG separato va incluso nei dump PostgreSQL.

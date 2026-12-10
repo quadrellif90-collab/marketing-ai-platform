@@ -374,7 +374,7 @@ export async function studio(view, workspace, ui, pricing, tool = 'Oggi') {
     }
     const controls = el('div',undefined,panel);
     controls.className = 'studio-grid';
-    const selected = field(controls,'Campagna','select',campaigns[0].id,campaigns.map(c=>[c.id,c.title]));
+    const selected = field(controls,'Campagna','select',ui.campaignId ?? campaigns[0].id,campaigns.map(c=>[c.id,c.title]));
     const title = field(controls,'Titolo della grafica','input');
     title.maxLength = 110;
     const sizes = {feed:[1080,1350],story:[1080,1920],square:[1080,1080],wide:[1200,628]};
@@ -391,43 +391,10 @@ export async function studio(view, workspace, ui, pricing, tool = 'Oggi') {
     let image;
     function draw() {
       const [width,height] = sizes[format.value];
-      canvas.width = width;
-      canvas.height = height;
-      const context = canvas.getContext('2d');
-      const [background,foreground,accent] = {
-        blue:['#1538bc','#fff','#f6d54d'],sun:['#f6d54d','#162755','#fff'],sea:['#083c48','#fff','#8be3d3']
-      }[theme.value];
-      context.fillStyle = background;
-      context.fillRect(0,0,width,height);
-      if (image) {
-        const scale = Math.max(width/image.width,height/image.height);
-        context.drawImage(image,(width-image.width*scale)/2,(height-image.height*scale)/2,image.width*scale,image.height*scale);
-        context.fillStyle = 'rgba(0,0,0,0.64)';
-        context.fillRect(0,0,width,height);
-      }
-      const inset = Math.round(width * 0.075);
-      context.fillStyle = accent;
-      context.fillRect(inset,inset,105,14);
-      context.fillStyle = image ? '#fff' : foreground;
-      context.textBaseline = 'top';
-      context.font = '600 35px system-ui, sans-serif';
-      context.fillText(workspace.name,inset,inset + 42,width - 2*inset);
-      const fontSize = Math.round(Math.min(width*0.095,height*0.15));
-      context.font = '750 ' + fontSize + 'px system-ui, sans-serif';
-      let line = '';
-      let y = Math.round(height * 0.32);
-      for (const word of title.value.trim().split(/\s+/)) {
-        const candidate = line ? line + ' ' + word : word;
-        if (line && context.measureText(candidate).width > width - 2*inset) {
-          context.fillText(line,inset,y,width - 2*inset);
-          y += fontSize * 1.17;
-          line = word;
-        } else line = candidate;
-      }
-      if (line) context.fillText(line,inset,y,width - 2*inset);
+      ui.drawCreative(canvas,{brand:workspace.name,title:title.value,width,height,theme:theme.value,image});
     }
     function selectCampaign() {
-      const campaign = campaigns.find(row=>row.id===selected.value);
+      const campaign = campaigns.find(row=>row.id===selected.value) ?? campaigns[0];
       title.value = (campaign.legacy_data?.headline && !campaign.legacy_data.headline.includes('{{')
         ? campaign.legacy_data.headline : campaign.title).slice(0,110);
       draw();
@@ -452,6 +419,14 @@ export async function studio(view, workspace, ui, pricing, tool = 'Oggi') {
       if (!png) throw Error('Impossibile creare il PNG.');
       return new File([png],'grafica-' + format.value + '.png',{type:'image/png'});
     }
+    if (ui.write && !ui.offlineNow) button('Salva grafica nella campagna',async () => {
+      const campaign=campaigns.find(row=>row.id===selected.value);
+      if (campaign?.status!=='draft') throw Error('Riapri la campagna in bozza per cambiare la grafica.');
+      if (!['feed','square'].includes(format.value)) throw Error('Per Facebook e Instagram scegli Post verticale o Post quadrato.');
+      await rest('rpc/save_campaign_creative','POST',{target:campaign.id,image:ui.encodeCreative(canvas)});
+      await openSection('campaigns',campaign.id);
+      ui.status('Grafica salvata nella campagna.');
+    },panel);
     button('Scarica PNG',async () => {
       const file = await pngFile();
       download(file.name,file,file.type);
