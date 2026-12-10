@@ -147,6 +147,20 @@ export async function nativeStudio(request,bindings,runtimeKey) {
 
     const [group,id,part,itemId]=action;
     if (group==='auth' && request.method==='POST') {
+      if (id==='recupera' || id==='nuova-password') {
+        const data=await body(3500);
+        if (id==='recupera') {
+          const email=clean(data.email,254);
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Inserisci un indirizzo email.');
+          try { await client('/account/recovery',{method:'POST',data:{email,url:url.origin+root}}); }
+          catch(error) { if (error.status!==404) throw error; }
+          return json({message:'Se l’account esiste, riceverai le istruzioni per recuperare la password.'});
+        }
+        if (!safeID(data.userId) || typeof data.secret!=='string' || data.secret.length<16 || data.secret.length>512 ||
+            typeof data.password!=='string' || data.password.length<8 || data.password.length>256) return bad('Controlla i dati di recupero.');
+        await client('/account/recovery',{method:'PUT',data:{userId:data.userId,secret:data.secret,password:data.password}});
+        return json({});
+      }
       if (id==='logout') {
         if (token) await client('/account/sessions/current',{method:'DELETE',missing:true}).catch(e=>{if(e.status!==401)throw e;});
         return json({},200,{'set-cookie':sessionCookie('',0)});
@@ -218,12 +232,28 @@ export async function nativeStudio(request,bindings,runtimeKey) {
       return json(unpack(await update('studio-workspaces',id,{payload:JSON.stringify({name:studio.name,catalog})})));
     }
 
-    if (part==='richieste' && request.method==='GET') {
+    if (part==='richieste') {
       if (!['owner','admin'].includes(access)) return bad('Permessi insufficienti.',403);
-      const offset=url.searchParams.get('after');
-      if (offset && !safeID(offset)) return bad('Pagina non valida.');
-      const {rows}=await system(row('studio-requests')+query({studio:[id]},50,offset));
-      return json(rows.map(unpack));
+      if (request.method==='GET') {
+        const offset=url.searchParams.get('after');
+        if (offset && !safeID(offset)) return bad('Pagina non valida.');
+        const {rows}=await system(row('studio-requests')+query({studio:[id]},50,offset));
+        return json(rows.map(unpack));
+      }
+      if (!itemId) return bad('Richiesta non trovata.',404);
+      const existing=await get('studio-requests',itemId);
+      if (!existing || existing.studio!==id) return bad('Richiesta non trovata.',404);
+      if (request.method==='DELETE') {
+        await system(row('studio-requests',itemId),{method:'DELETE'});
+        return json({});
+      }
+      if (request.method==='PATCH') {
+        const {status}=await body(2000);
+        if (!['new','confirmed','closed'].includes(status)) return bad('Stato non valido.');
+        const stored=JSON.parse(existing.payload);
+        return json(unpack(await update('studio-requests',itemId,{payload:JSON.stringify({...stored,status})})));
+      }
+      return bad('Metodo non consentito.',405);
     }
 
     if (part==='membri' && request.method==='POST') {
@@ -295,7 +325,7 @@ async function booking(item,studio,data,add) {
   if (!data.consent || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Inserisci nome, email e consenso.');
   const id=createHash('sha256').update(item.id+':'+email+':'+new Date().toISOString().slice(0,10)).digest('hex').slice(0,36);
   try {
-    await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,name,email,note:clean(data.note,800),date:new Date().toISOString()})});
+    await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,name,email,note:clean(data.note,800),date:new Date().toISOString(),status:'new',consent:true})});
   } catch (error) {
     if (error.status!==409) throw error;
   }

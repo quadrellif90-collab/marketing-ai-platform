@@ -39,6 +39,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   const brief=get('brief');
   const sizes={feed:[1080,1350],square:[1080,1080],story:[1080,1920],wide:[1200,628]};
   let account, studio, active, result, picture, savedPicture, currentDraftId, vault, offline=false, registering=false;
+  const offlineSnapshot=()=>offline || !navigator.onLine;
   let catalog=[], campaigns=[], requests=[], revisions=new Map(), skip=0;
   let noticeVersion=0, photoVersion=0;
   const path=part=>'aziende/'+studio.id+part;
@@ -155,6 +156,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   async function save(status) {
     if (!active||!studio) throw Error('Genera una proposta prima di salvarla.');
     if (status==='published' && !confirm('Pubblicare testo, prezzo e grafica su una pagina Studio55 accessibile a chi ha il link?')) return;
+    if (status==='draft' && studio.opened?.status==='published' && !confirm('Ritirare la pagina pubblica e tornare in bozza?')) return;
     const fields=input();
     engine.build(fields);
     const copy=edited();
@@ -163,7 +165,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
       image:canvasJPEG(['feed','square'].includes(get('format').value)?get('format').value:'feed').split(',')[1],
       booking:get('booking').checked,status,version:studio.opened?.updatedAt??null};
     let saved;
-    if (offline || !navigator.onLine) {
+    async function queueDraft() {
       if (status!=='draft') throw Error('La pubblicazione richiede la connessione.');
       if (!vault) throw Error('Attiva prima una copia offline cifrata.');
       await vault.change(state=>{
@@ -172,12 +174,25 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
         state.native.records={...state.native.records,[id]:{...payload,id,updatedAt:payload.version}};
       });
       saved={...payload,id,updatedAt:payload.version};
-    } else {
-      saved=await api(path('/campagne/'+id),'PUT',payload);
-      if(vault)await snapshot(saved);
+      notice('Bozza salvata nella coda offline.');
+    }
+    if (offlineSnapshot()) await queueDraft();
+    else {
+      try {
+        saved=await api(path('/campagne/'+id),'PUT',payload);
+        if (vault?.current().native.queue.some(item=>item.id===id)) {
+          await vault.change(state=>{state.native.queue=state.native.queue.filter(item=>item.id!==id);});
+        }
+      } catch (error) {
+        if (!(error instanceof TypeError) || !vault || status!=='draft') throw error;
+        await queueDraft();
+      }
+      if (saved && !vault?.current().native.queue.some(item=>item.id===id)) {
+        await snapshot(saved);
+        notice(status==='published'?'Pagina pubblicata.':'Bozza salvata.');
+      }
     }
     studio.opened=saved;setLink(saved);
-    notice(status==='published'?'Pagina pubblicata.':offline||!navigator.onLine?'Bozza salvata nella coda offline.':'Bozza salvata.');
   }
   async function openSaved(item) {
     const id=item.id;
@@ -286,7 +301,17 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
       const entry=el('article',undefined,target);entry.className='record';
       const info=el('div',undefined,entry);
       el('h3',item.campaign+' · '+item.name,info);el('small',iso(item.date),info);el('p',item.note,info);
-      const link=el('a',item.email,info);link.href='mailto:'+encodeURIComponent(item.email).replace(/%40/g,'@');
+      el('small',item.email,info);
+      const actions=el('div',undefined,entry);actions.className='actions';
+      const states=[['new','Nuova'],['confirmed','Confermata'],['closed','Chiusa']];
+      const choice=el('select',undefined,actions);choice.setAttribute('aria-label','Stato della richiesta');
+      for (const [value,name] of states) el('option',name,choice).value=value;
+      choice.value=item.status??'new';
+      bind(choice,'change',async()=>{await api(path('/richieste/'+item.id),'PATCH',{status:choice.value});notice('Stato aggiornato.');});
+      button(actions,'Elimina',async()=>{
+        if(!confirm('Eliminare questa richiesta e i dati di contatto?'))return;
+        await api(path('/richieste/'+item.id),'DELETE');await inbox();
+      });
     }
   }
   async function snapshot(item) {
@@ -313,7 +338,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
           const saved=await api('aziende/'+entry.studio+'/campagne/'+entry.id,'PUT',entry.payload);
           await vault.change(state=>{
             state.native.queue=state.native.queue.filter(item=>item.id!==entry.id);
-            state.native.records[entry.id]=saved;
+            if (state.native.workspace?.id===entry.studio) state.native.records[entry.id]=saved;
           });
           if(studio?.opened?.id===entry.id)studio.opened=saved;
         } catch(error) {
@@ -323,7 +348,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
           if (!remote || !Object.keys(local).every(key=>JSON.stringify(local[key])===JSON.stringify(remote[key]))) {
             throw Error('Una bozza è cambiata online. La copia offline è conservata. Esporta il testo prima di conciliare.');
           }
-          await vault.change(state=>{state.native.queue=state.native.queue.filter(item=>item.id!==entry.id);state.native.records[entry.id]=remote;});
+          await vault.change(state=>{state.native.queue=state.native.queue.filter(item=>item.id!==entry.id);if(state.native.workspace?.id===entry.studio)state.native.records[entry.id]=remote;});
         }
       }
       notice('Bozze in coda sincronizzate.');
@@ -399,14 +424,34 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   });
   const authData=new URLSearchParams(location.search);
   const invite=Object.fromEntries(['teamId','membershipId','userId','secret'].map(key=>[key,authData.get(key)]));
+  const recovering=Boolean(invite.secret && invite.userId && !invite.teamId);
   if(invite.secret)historyClean();
+  if(recovering) {
+    get('auth').querySelector('h2').textContent='Imposta una nuova password';
+    get('auth').elements.email.required=false;
+    get('auth').elements.email.closest('label').hidden=true;
+    get('auth').elements.password.autocomplete='new-password';
+    get('auth-submit').textContent='Salva password';
+    get('recover-password').hidden=true;
+    get('toggle-auth').hidden=true;
+  }
   function historyClean(){window.history.replaceState(null,'',location.pathname);}
   async function finishLogin() {
     account=await api('me');offline=false;
-    if(invite.secret&&invite.userId===account.id){await api('accetta-invito','POST',invite);invite.secret=null;}
+    if(invite.teamId&&invite.secret&&invite.userId===account.id){await api('accetta-invito','POST',invite);invite.secret=null;}
     await setup();
   }
+  bind(get('recover-password'),'click',async()=>{
+    const email=get('auth').elements.email.value;
+    const result=await api('auth/recupera','POST',{email});
+    notice(result.message);
+  });
   bind(get('auth'),'submit',async()=>{
+    if(recovering) {
+      await api('auth/nuova-password','POST',{userId:invite.userId,secret:invite.secret,password:get('auth').elements.password.value});
+      location.assign(root);
+      return;
+    }
     await api('auth/'+(registering?'register':'login'),'POST',Object.fromEntries(new FormData(get('auth'))));
     get('auth').reset();await finishLogin();
   });
@@ -440,7 +485,10 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     revisions.set(active.id,edited());
     const all=result.variants.map(item=>({...item,...revisions.get(item.id)}));
     const safe=value=>String(value??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'})[c]);
-    const sections=all.map(item=>`<section><h2>${safe(item.name)}</h2><h3>${safe(item.headline)}</h3><img src="${canvasJPEG(get('format').value,item)}" alt="" width="420"><p>${safe(item.body).replaceAll('\n','<br>')}</p><a download="studio55-${item.id}.jpg" href="${canvasJPEG(get('format').value,item)}">Scarica JPG</a></section>`).join('');
+    const sections=all.map(item=>{
+      const image=canvasJPEG(get('format').value,item);
+      return `<section><h2>${safe(item.name)}</h2><h3>${safe(item.headline)}</h3><img src="${image}" alt="" width="420"><p>${safe(item.body).replaceAll('\n','<br>')}</p><a download="studio55-${item.id}.jpg" href="${image}">Scarica JPG</a></section>`;
+    }).join('');
     file('kit-campagna-studio55.html',`<!doctype html><html lang="it"><meta charset="utf-8"><title>Kit Studio55</title><h1>${safe(studio.name)} · Kit campagna</h1>${sections}</html>`,'text/html');
   });
   bind(get('save'),'click',()=>save('draft'));
@@ -477,8 +525,14 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     await api(path('/membri'),'POST',Object.fromEntries(new FormData(get('invite'))));get('invite').reset();notice('Invito inviato.');
   });
   bind(get('backup'),'click',async()=>{
-    const list=offline?Object.values(vault?.current().native.records??{}):
-      await Promise.all((await allCampaigns()).map(item=>api(path('/campagne/'+item.id))));
+    const list=offline?Object.values(vault?.current().native.records??{}):[];
+    if(!offline) {
+      const items=await allCampaigns();
+      for(let index=0;index<items.length;index+=6) {
+        const batch=items.slice(index,index+6);
+        list.push(...await Promise.all(batch.map(item=>api(path('/campagne/'+item.id)))));
+      }
+    }
     file('studio55-archivio.json',JSON.stringify({name:studio.name,catalog,campaigns:list},null,2),'application/json');
   });
   bind(get('import'),'click',importArchive);
@@ -505,5 +559,5 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     notice('Testo AI pronto per la revisione.');
   });
   if ('serviceWorker' in navigator)navigator.serviceWorker.register(root+'sw.js').catch(()=>{});
-  if(navigator.onLine)finishLogin().catch(error=>{if(error.status!==401)notice(error.message,true);});
+  if(navigator.onLine&&!recovering)finishLogin().catch(error=>{if(error.status!==401)notice(error.message,true);});
 }
