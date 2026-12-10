@@ -1,4 +1,5 @@
 import { retiredServiceWorker, studioHandoff } from './studio-handoff.mjs';
+import { offlineRecovery } from './recover-offline.mjs';
 
 export default {
   fetch(request,env) {
@@ -7,6 +8,6 @@ export default {
     if (pathname==='/health') return Response.json({status:'ok',role:'redirect',revision:env.APP_REVISION??'local'},
       {headers:{'cache-control':'no-store'}});
     const target=pathname==='/laboratorio/' ? new Request(new URL('/studio',request.url),{method:request.method}) : request;
-    return studioHandoff(target) ?? retiredServiceWorker(pathname) ?? new Response(null,{status:404});
+    return studioHandoff(target) ?? offlineRecovery(pathname) ?? retiredServiceWorker(pathname) ?? new Response(null,{status:404});
   }
 };

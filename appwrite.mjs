@@ -2,6 +2,8 @@ import { timingSafeEqual } from 'node:crypto';
 import { pwaAsset } from './src/presentation.mjs';
 import { retiredServiceWorker, studioHandoff } from './src/studio-handoff.mjs';
 import { nativeStudio } from './src/studio-native.mjs';
+import { offlineRecovery } from './src/recover-offline.mjs';
+import { nativeMcp } from './src/native-mcp.mjs';
 import { validSequence } from './src/replication.mjs';
 
 const bridge='/_internal/journal';
@@ -62,12 +64,14 @@ export default async function studio55({req,res}, bindings = process.env) {
   let result;
   if (url.pathname===bridge || url.pathname.startsWith(bridge+'/')) {
     result=await journal(request,bindings,headers.get('x-appwrite-key'));
+  } else if (url.pathname==='/mcp') {
+    result=await nativeMcp(request,(path,jwt)=>nativeStudio(new Request(origin+'/laboratorio/api/'+path),bindings,headers.get('x-appwrite-key'),jwt));
   } else {
     result=studioHandoff(request,origin);
     if (!result && ['GET','HEAD'].includes(method)) {
       if (url.pathname==='/health') result=Response.json({status:'ok',version:'0.3.0',revision:bindings.APP_REVISION??'local'},
         {headers:{'cache-control':'no-store'}});
-      else result=retiredServiceWorker(url.pathname) ??
+      else result=offlineRecovery(url.pathname) ?? retiredServiceWorker(url.pathname) ??
         (/^\/icon-(192|512)\.png$/.test(url.pathname) ? pwaAsset(url.pathname) : null);
     }
     result??=await nativeStudio(request,bindings,headers.get('x-appwrite-key'));

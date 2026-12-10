@@ -38,7 +38,7 @@ class NativeError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }
 
-function appwrite(bindings,runtime,session) {
+function appwrite(bindings,runtime,session,jwt) {
   const endpoint=bindings.APPWRITE_FUNCTION_API_ENDPOINT;
   const project=bindings.APPWRITE_FUNCTION_PROJECT_ID;
   if (!endpoint || !project) throw new NativeError(503,'Servizio Appwrite non disponibile.');
@@ -46,6 +46,7 @@ function appwrite(bindings,runtime,session) {
     if (admin && !runtime) throw new NativeError(503,'Configurazione del server incompleta.');
     const headers={'X-Appwrite-Project':project,'content-type':'application/json'};
     if (admin) headers['X-Appwrite-Key']=runtime;
+    else if (jwt) headers['X-Appwrite-JWT']=jwt;
     else if (session) headers['X-Appwrite-Session']=session;
     const response=await fetch(endpoint.replace(/\/$/,'')+path,{method,headers,
       body:data===undefined ? undefined : JSON.stringify(data),redirect:'error',signal:AbortSignal.timeout(8500)});
@@ -102,7 +103,7 @@ function campaignInput(data) {
   return {input,mode:selection.id,title,copy,image,booking:data.booking===true};
 }
 
-export async function nativeStudio(request,bindings,runtimeKey) {
+export async function nativeStudio(request,bindings,runtimeKey,jwt) {
   const url=new URL(request.url);
   const path=url.pathname;
   if (request.method==='HEAD' && (path===root.slice(0,-1) || path.startsWith(root))) {
@@ -122,7 +123,7 @@ export async function nativeStudio(request,bindings,runtimeKey) {
     if (!match && !action.length && !publicAlias) return bad('Pagina non trovata.',404);
     if (request.method!=='GET' && request.headers.get('origin')!==url.origin) return bad('Origine non autorizzata.',403);
     const token=request.headers.get('cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookie+'='))?.slice(cookie.length+1);
-    const client=appwrite(bindings,runtimeKey,token && decodeURIComponent(token));
+    const client=appwrite(bindings,runtimeKey,token && decodeURIComponent(token),jwt);
     const system=(path,options={})=>client(path,{...options,admin:true});
     const get=async (table,id)=>system(row(table,id),{missing:true});
     const add=(table,id,data)=>system(row(table),{method:'POST',data:{rowId:id,data,permissions:[]}});
@@ -195,7 +196,7 @@ export async function nativeStudio(request,bindings,runtimeKey) {
       return json({},200,{'set-cookie':sessionCookie(session.secret,Math.max(1,Math.floor((Date.parse(session.expire)-Date.now())/1000)))});
     }
 
-    if (!token) return bad('Accedi a Studio55.',401);
+    if (!token && !jwt) return bad('Accedi a Studio55.',401);
     const account=await client('/account');
     if (group==='accetta-invito' && request.method==='POST') {
       const invite=await body(3000);

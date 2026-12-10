@@ -47,3 +47,5 @@ Il collaudo HTTPS su Appwrite ha verificato accesso, azienda, listino, salvatagg
 Appwrite è il primario operativo per lo Studio campagne. Sono stati migrati e confrontati il titolare, il workspace, 30 campagne, 384 voci di listino, 32 attività, 4 contenuti e 1 prompt. La password precedente è stata trasferita con bcrypt. Una prova con un account separato ha verificato lo stesso metodo. Le campagne pubblicate mantengono stato, finestra e permalink. L’archivio editoriale è consultabile dalla dashboard nativa.
 
 Il flusso AI nativo comprende Ollama e LM Studio, il brief per l’account ChatGPT o altri servizi online e il generatore locale di varianti con grafica ed export. La conferma del titolare e il recupero delle eventuali bozze rimaste sui vecchi dispositivi precedono la dismissione definitiva dei servizi di recupero.
+
+Il vecchio indirizzo può inoltrare le richieste pubbliche a Appwrite e mantenere una pagina di recupero locale sullo stesso dominio. Appwrite offre MCP con token JWT utente e accesso in sola lettura alle aziende e alle campagne autorizzate.

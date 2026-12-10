@@ -26,15 +26,42 @@ test('Appwrite serves its native shell and redirects legacy links without forwar
   assert.equal(icon.data.readUInt32BE(16),192);
 });
 
-test('Appwrite no longer forwards requests to legacy external integrations',async t=>{
+test('Appwrite rejects invalid MCP credentials without contacting providers',async t=>{
   const outbound=t.mock.method(globalThis,'fetch',()=>assert.fail('Unexpected outbound call'));
   const result=await request('/mcp',{method:'POST',
     headers:{origin,authorization:'Bearer test-token','content-type':'application/json'},
     bodyBinary:Buffer.from(JSON.stringify({jsonrpc:'2.0',id:1,method:'ping'}))});
-  assert.equal(result.status,404);
+  assert.equal(result.status,401);
   assert.equal(outbound.mock.callCount(),0);
   const sw=await request('/sw.js');
   assert.match(sw.data.toString(),/unregister/);
+});
+
+test('native MCP checks the Appwrite JWT and restricts campaign access to confirmed memberships',async t=>{
+  const config={...env,APPWRITE_FUNCTION_API_ENDPOINT:'https://appwrite.example/v1',APPWRITE_FUNCTION_PROJECT_ID:'studio55'};
+  const outbound=t.mock.method(globalThis,'fetch',(url,{headers})=>{
+    assert.match(url,/^https:\/\/appwrite\.example\/v1\//);
+    if(url.endsWith('/account')){
+      assert.equal(headers['X-Appwrite-JWT'],'valid.jwt.token');
+      return Response.json({$id:'member'});
+    }
+    if(url.includes('/studio-workspaces/rows/team')){
+      assert.equal(headers['X-Appwrite-Key'],'runtime-secret');
+      return Response.json({$id:'team',payload:'{"name":"Team"}'});
+    }
+    if(url.includes('/teams/team/memberships')){
+      assert.equal(headers['X-Appwrite-JWT'],'valid.jwt.token');
+      return Response.json({memberships:[]});
+    }
+    assert.fail('Unexpected outbound call');
+  });
+  const reply=await appwrite({req:{url:origin+'/mcp',method:'POST',
+    headers:{authorization:'Bearer valid.jwt.token','x-appwrite-key':'runtime-secret'},
+    bodyBinary:Buffer.from(JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',
+      params:{name:'list_campaigns',arguments:{workspace_id:'team'}}}))},res},config);
+  assert.equal(reply.status,200);
+  assert.equal(JSON.parse(reply.data).result.isError,true);
+  assert.equal(outbound.mock.callCount(),3);
 });
 
 test('Appwrite journal accepts only the replica credential and stores private envelopes',async t=>{

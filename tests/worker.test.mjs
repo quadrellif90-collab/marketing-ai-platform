@@ -179,7 +179,8 @@ test('mirror replay reconstructs surviving rows from authenticated out-of-order 
   assert.equal(restored.lastSequence,events[2].sequence);
   assert.deepEqual(restored.tables.workspaces,[events[0].payload]);
   assert.deepEqual(restored.tables.contacts,[]);
-  await assert.rejects(replayMirror(documents.slice(1,2),secret),/missing a workspace/);
+  const orphanContact=documents.find(document=>document.sequence===events[1].sequence);
+  await assert.rejects(replayMirror([orphanContact],secret),/missing a workspace/);
   await assert.rejects(replayMirror([documents[0],documents[0]],secret),/Duplicate sequence/);
   await assert.rejects(replayMirror([{...documents[0],$id:documents[1].$id}],secret),/ID does not match/);
   await assert.rejects(replayMirror(documents,Buffer.alloc(32).toString('base64')));

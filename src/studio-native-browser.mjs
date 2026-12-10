@@ -442,25 +442,31 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     if (!inputFile||inputFile.size>8_000_000) throw Error('Scegli un archivio JSON fino a 8 MB.');
     let data;
     try { data=JSON.parse(await inputFile.text()); } catch {throw Error('Il file non è un JSON valido.');}
+    if (!data || typeof data!=='object' || Array.isArray(data)) throw Error('Archivio non valido.');
+    const recovery=data.format==='studio55-recupero-offline-v1';
+    if (recovery && data.workspaceId!==studio.id) throw Error('Apri l’azienda a cui appartiene la copia offline.');
     const source=data.catalog??data.catalog_items;
     const rows=data.campaigns;
-    if (!Array.isArray(source)&&!Array.isArray(rows)) throw Error('L’archivio deve contenere listino o campagne.');
-    if (Array.isArray(source)) {
+    if (!Array.isArray(source)&&!Array.isArray(rows)&&!data.archive) throw Error('L’archivio deve contenere listino, campagne o voci editoriali.');
+    if (Array.isArray(source)&&source.length) {
       const map=new Map(catalog.map(item=>[item.name+'|'+item.price,item]));
       for(const item of source) {
         const name=typeof item.name==='string'?item.name.trim().slice(0,160):'';
         const price=item.price??item.price_cents;
-        if(name&&Number.isSafeInteger(price)&&price>=0)map.set(name+'|'+price,{name,price});
+        if(name&&Number.isSafeInteger(price)&&price>=0&&!map.has(name+'|'+price))map.set(name+'|'+price,{name,price});
       }
       await updateCatalog([...map.values()]);
     }
     let count=0;
-    const existing=new Set((await allCampaigns()).map(item=>item.id));
+    const existing=new Set(rows?.length ? (await allCampaigns()).map(item=>item.id) : []);
+    async function importID(kind,value) {
+      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(studio.id+':'+kind+String(value)));
+      return 'import-'+Array.from(new Uint8Array(digest).slice(0,14),b=>b.toString(16).padStart(2,'0')).join('');
+    }
     for (const row of (Array.isArray(rows)?rows:[]).slice(0,100)) {
       const title=String(row.title??row.input?.offer??'').trim().slice(0,120);
       if(!title)continue;
-      const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(studio.id+':'+String(row.id??title)));
-      const id='import-'+Array.from(new Uint8Array(digest).slice(0,14),b=>b.toString(16).padStart(2,'0')).join('');
+      const id=await importID('',row.id??title);
       if(existing.has(id))continue;
       const legacy=!row.input;
       const sourceInput=row.input??{offer:title,benefit:'',price:''};
@@ -468,7 +474,21 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
         mode:row.mode,image:legacy?'':row.image,status:'draft',version:null,imported:legacy});
       existing.add(id);count++;
     }
-    notice('Archivio importato. '+count+' campagne aggiunte come bozze.');
+    let entries=0;
+    for (const kind of ['tasks','content_assets','prompts']) {
+      const incoming=data.archive?.[kind];
+      if (!Array.isArray(incoming)) continue;
+      for (const row of incoming.slice(0,120)) {
+        const title=String(row.title??row.name??'').trim().slice(0,200);
+        const id=await importID(kind,row.id??title);
+        if (!title || studio.archive?.[kind]?.some(item=>item.id===id||(!recovery&&item.id===row.id))) continue;
+        const text=row.body??row.description??row.template??row.content;
+        const update=await api(path('/archivio'),'PUT',{kind,id,title,text,version:studio.updatedAt});
+        studio={...studio,archive:update.archive,updatedAt:update.updatedAt};
+        entries++;
+      }
+    }
+    notice('Archivio importato. '+count+' campagne aggiunte come bozze, '+entries+' voci editoriali aggiunte.');
   }
 
   bind(get('toggle-auth'),'click',()=>{
