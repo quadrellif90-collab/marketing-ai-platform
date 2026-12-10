@@ -19,6 +19,13 @@ test('campaign variants use verified discounts and enforce floors and margins',(
   assert.equal(offer.variants.length,3);
   assert.equal(offer.variants[1].headline,'Risparmia 41,00 € su Settimana al mare');
   assert.equal(engine.build(input).saving,null);
+  assert.doesNotMatch(offer.variants[0].body,/279|320/);
+  assert.match(offer.variants[1].body,/Risparmi 41,00/);
+  const editorial=engine.build({brand:input.brand,offer:input.offer,list:'320',comparable:true});
+  assert.equal(editorial.price,null);
+  assert.equal(editorial.saving,null);
+  assert.equal(editorial.variants.length,3);
+  assert.doesNotMatch(editorial.variants.map(item=>item.body).join(' '),/€/);
   assert.throws(()=>engine.build({...input,price:'260'}),/minimo/);
   assert.throws(()=>engine.build({...input,margin:'35'}),/margine/);
 });

@@ -11,7 +11,7 @@ Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bell
 - [Esercizio, collaudo e ripristino](docs/operations.md)
 - [Roadmap e stato](docs/roadmap.md)
 
-Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la password precedente. Puoi creare campagne con varianti di testo e grafiche JPG, pubblicare pagine con richieste di prenotazione e lavorare sulle bozze offline. Ollama e LM Studio elaborano il testo dal dispositivo. OpenRouter Free usa una chiave personale e il solo router gratuito. Con ChatGPT o un altro servizio online puoi copiare il brief e riportare la risposta in Studio55.
+Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la password precedente. Dalla vista Oggi puoi aprire campagne, calendario e listino. Puoi creare campagne con varianti di testo e grafiche JPG, pubblicare pagine con richieste di prenotazione e lavorare sulle bozze offline. Ollama e LM Studio elaborano il testo dal dispositivo. OpenRouter Free usa una chiave personale e il solo router gratuito. Con ChatGPT o un altro servizio online puoi copiare il brief e riportare la risposta in Studio55.
 
 GitHub conserva i sorgenti e la cronologia. Il rilascio usa la funzione Appwrite esistente. Cloudflare mantiene i vecchi link e il recupero dal dispositivo. Il database precedente su Supabase è stato sospeso e resta disponibile per il recupero amministrativo.
 

@@ -83,16 +83,15 @@ self.addEventListener('fetch', e=>{const url=new URL(e.request.url);if(e.request
 function campaignInput(data) {
   const input={};
   for (const [name,max] of Object.entries({offer:120,brand:80,benefit:560,audience:120,period:120,conditions:800,
-    goal:16,price:16,list:16,floor:16,cost:16,margin:16})) input[name]=clean(data.input?.[name],max);
+    goal:16,price:16,list:16,floor:16,cost:16,margin:16,channel:16,editorialDate:10})) input[name]=clean(data.input?.[name],max);
   input.comparable=data.input?.comparable===true;
+  if (input.channel && !['instagram','facebook','whatsapp','email','google','web'].includes(input.channel)) throw new NativeError(400,'Canale non valido.');
+  if (input.editorialDate && (!/^\d{4}-\d{2}-\d{2}$/.test(input.editorialDate) ||
+      !Number.isFinite(Date.parse(input.editorialDate)) ||
+      new Date(input.editorialDate).toISOString().slice(0,10)!==input.editorialDate)) throw new NativeError(400,'Data editoriale non valida.');
   let variants;
-  if (data.imported===true && data.status==='draft' && !input.price) {
-    if (!input.offer || !input.brand) throw new NativeError(400,'L’archivio richiede azienda e nome dell’offerta.');
-    variants=[{id:'experience',headline:input.offer,body:''}];
-  } else {
-    try { variants=offerEngine().build(input).variants; }
-    catch (error) { throw new NativeError(400,error.message); }
-  }
+  try { variants=offerEngine().build(input).variants; }
+  catch (error) { throw new NativeError(400,error.message); }
   const selection=variants.find(item=>item.id===data.mode) ?? variants[0];
   const title=clean(data.title,120)||selection.headline;
   const copy=clean(data.copy,4000)||selection.body;
@@ -336,7 +335,10 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const offset=url.searchParams.get('after');
       if (offset && !safeID(offset)) return bad('Pagina non valida.');
       const {rows}=await system(row('studio-campaigns')+query({studio:[id]},10,offset));
-      return json(rows.map(record=>{const {title,status,updatedAt,id:campaign}=unpack(record);return {id:campaign,title,status,updatedAt};}));
+      return json(rows.map(record=>{
+        const {title,status,updatedAt,id:campaign,input,legacy}=unpack(record);
+        return {id:campaign,title,status,updatedAt,channel:input?.channel??legacy?.channel??'',editorialDate:input?.editorialDate??legacy?.editorial_date??''};
+      }));
     }
     if (!itemId) return bad('Specifica la campagna.',400);
     const existing=await get('studio-campaigns',itemId);

@@ -44,6 +44,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   let noticeVersion=0, photoVersion=0;
   const path=part=>'aziende/'+studio.id+part;
   const asInput=cents=>String(cents/100);
+  const channels={instagram:'Instagram',facebook:'Facebook',whatsapp:'WhatsApp',email:'Email',google:'Google',web:'Sito web'};
   const draft=current=>current?.status==='draft';
   const iso=value=>Number.isNaN(Date.parse(value)) ? '' : new Date(value).toLocaleString('it-IT');
   function notice(text,error=false) {
@@ -66,6 +67,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     const node=el('button',label,parent);node.type='button';node.className='quiet';bind(node,'click',task);return node;
   }
   function showPanel(id) {
+    get('studio-menu').setAttribute('aria-expanded','false');
     for(const node of document.querySelectorAll('.tabs [data-panel]')) {
       const current=node.dataset.panel===id;
       if(current)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');
@@ -75,6 +77,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   function visible(running) {
     get('welcome').hidden=running;get('studio').hidden=!running;get('leave').hidden=!running;
     get('sector').textContent=studio?.sector || 'Studio operativo';
+    get('workspace-name').textContent=studio?.name || 'Laboratorio campagne';
   }
   function reset() {
     active=null;result=null;currentDraftId=crypto.randomUUID();revisions=new Map();
@@ -83,6 +86,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     get('blank').textContent='Compila l’offerta per vedere tre modi di presentarla.';
     brief.reset();get('photo').value='';get('headline').value='';get('copy').value='';
     get('booking').checked=false;get('output').hidden=true;get('blank').hidden=false;
+    get('offer-rate-search').value='';get('offer-rate').value='';
     get('metrics').textContent='';get('visit-campaign').hidden=true;
   }
   const input=()=>({...Object.fromEntries(new FormData(brief)),brand:studio.name,comparable:brief.elements.comparable.checked});
@@ -115,7 +119,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     result=engine.build(data);
     active=null;
     get('output').hidden=false;get('blank').hidden=true;
-    const metrics=[engine.euro(result.price),
+    const metrics=[result.price!==null ? engine.euro(result.price) : '',
       result.saving!==null ? 'Risparmio '+engine.euro(result.saving)+' · '+engine.percent(result.discount) : '',
       result.margin!==null ? 'Margine '+engine.percent(result.margin) : ''].filter(Boolean);
     get('metrics').textContent=metrics.join(' · ');
@@ -204,20 +208,16 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     if (vault&&!offline) await snapshot(data);
     reset();
     studio.opened=data;studio.selectedMode=data.mode;
-    for(const [key,value] of Object.entries(data.input)) {
+    const fields={channel:data.legacy?.channel??'',editorialDate:data.legacy?.editorial_date??'',...data.input};
+    for(const [key,value] of Object.entries(fields)) {
       if (!brief.elements[key]) continue;
       if (key==='comparable') brief.elements[key].checked=value;
       else brief.elements[key].value=value??'';
     }
     showPanel('builder');
-    if (!data.input.price) {
-      get('blank').hidden=false;
-      get('blank').textContent='Inserisci il prezzo per elaborare nuove varianti. Testo originale della campagna:\n\n'+data.copy;
-      get('blank').classList.add('campaign-copy');
-      return;
-    }
     generate();studio.selectedMode=null;
     get('headline').value=data.title;get('copy').value=data.copy;get('booking').checked=data.booking;
+    renderCanvas(get('art'),{...active,...edited()});
     if(data.image) {
       const src=Uint8Array.from(atob(data.image),c=>c.charCodeAt(0));
       const bitmap=await createImageBitmap(new Blob([src],{type:'image/jpeg'}));
@@ -231,10 +231,11 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   function renderHistory() {
     const list=get('campaigns');list.replaceChildren();
     if (!campaigns.length)el('p','Nessuna campagna salvata.',list);
-    const label={draft:'Bozza',published:'Pubblicata',archived:'Archiviata'};
+    const label={draft:'Bozza',approved:'Approvata',published:'Pubblicata',archived:'Archiviata'};
     for(const item of campaigns) {
       const entry=el('article',undefined,list);entry.className='record';
-      const left=el('div',undefined,entry);el('h3',item.title,left);el('small',label[item.status]??item.status,left);
+      const left=el('div',undefined,entry);el('h3',item.title,left);
+      el('small',[label[item.status]??item.status,channels[item.channel],item.editorialDate&&editorialLabel(item.editorialDate)].filter(Boolean).join(' · '),left);
       const actions=el('div',undefined,entry);actions.className='actions';
       button(actions,'Apri',()=>openSaved(item));
       if (item.status==='published' && !offline) {
@@ -250,13 +251,68 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     }
   }
   async function history(more=false) {
-    if(offline||!navigator.onLine) campaigns=Object.values(vault?.current().native.records??{}).map(({id,title,status})=>({id,title,status}));
+    if(offlineSnapshot()) {
+      campaigns=Object.values(vault?.current().native.records??{}).map(({id,title,status,input,legacy})=>({
+        id,title,status,channel:input?.channel??legacy?.channel,editorialDate:input?.editorialDate??legacy?.editorial_date
+      }));
+      get('more-campaigns').hidden=true;
+    }
     else {
       const batch=await api(path('/campagne'+(more&&campaigns.length?'?after='+campaigns.at(-1).id:'')));
       campaigns=more ? [...campaigns,...batch] : batch;
       get('more-campaigns').hidden=batch.length<10;
     }
     renderHistory();
+  }
+  const editorialLabel=value=>new Intl.DateTimeFormat('it-IT',{dateStyle:'long',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'));
+  function renderToday() {
+    const panel=get('today');panel.replaceChildren();
+    const hero=el('div',undefined,panel);hero.className='intro-card';
+    el('h2','Il tuo studio marketing',hero);
+    el('p','Prepara campagne, prova modi diversi di presentare l’offerta e tieni a portata di mano le prossime attività.',hero);
+    button(hero,'Prepara una campagna',()=>{showPanel('builder');brief.elements.offer.focus();});
+    const cards=el('div',undefined,panel);cards.className='overview-cards';
+    const agenda=el('article',undefined,cards);agenda.className='card';
+    el('h3','Prossime attività',agenda);
+    const tasks=(studio.archive?.tasks??[]).filter(row=>!row.completed);
+    if(tasks.length){
+      const list=el('ul',undefined,agenda);
+      for(const row of tasks.slice().sort((a,b)=>(a.due_at||'9999').localeCompare(b.due_at||'9999')).slice(0,4)) el('li',row.title,list);
+    }else el('p','Nessuna attività aperta.',agenda);
+    button(agenda,'Apri la pianificazione',()=>{showPanel('library');renderArchive();});
+    const offers=el('article',undefined,cards);offers.className='card';
+    el('h3','Listino e offerte',offers);
+    el('p',catalog.length+' voci di listino per '+studio.name+'.',offers);
+    button(offers,'Apri il listino',()=>{showPanel('catalog');renderCatalog();});
+  }
+  async function renderCalendar() {
+    const panel=get('calendar');panel.replaceChildren();
+    el('h2','Calendario editoriale',panel);
+    const loading=el('p',offlineSnapshot()?'Campagne disponibili sul dispositivo.':'Caricamento delle date…',panel);
+    const workspace=studio.id;
+    const records=offlineSnapshot()?Object.values(vault?.current().native.records??{}):await allCampaigns(workspace);
+    if(studio?.id!==workspace)return;
+    const days=records.map(item=>({...item,editorialDate:item.editorialDate??item.input?.editorialDate??item.legacy?.editorial_date,
+      channel:item.channel??item.input?.channel??item.legacy?.channel})).filter(item=>/^\d{4}-\d{2}-\d{2}$/.test(item.editorialDate??''))
+      .sort((a,b)=>a.editorialDate.localeCompare(b.editorialDate));
+    loading.textContent=days.length?'': 'Nessuna pubblicazione pianificata. Imposta la data editoriale quando apri una campagna.';
+    for(const item of days) {
+      const entry=el('article',undefined,panel);entry.className='record';
+      const label=el('div',undefined,entry);
+      el('h3',item.title,label);el('small',[editorialLabel(item.editorialDate),channels[item.channel]].filter(Boolean).join(' · '),label);
+      button(entry,'Apri campagna',()=>openSaved(item));
+    }
+  }
+  function offerRates() {
+    const select=get('offer-rate');
+    const search=get('offer-rate-search').value.trim().toLocaleLowerCase('it-IT');
+    select.replaceChildren();
+    el('option','Seleziona una voce',select).value='';
+    for(const [index,item] of catalog.entries()) {
+      if(Number.isSafeInteger(item.price)&&item.name.toLocaleLowerCase('it-IT').includes(search)) {
+        el('option',item.name+' · '+engine.euro(item.price),select).value=String(index);
+      }
+    }
   }
   function renderCatalog() {
     const target=get('catalog-list');target.replaceChildren();
@@ -287,7 +343,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
       catalog:items.map(({id,name,price})=>({id,name,price})),version:studio.updatedAt
     });
     Object.assign(studio,{updatedAt:data.updatedAt,catalog:data.catalog});
-    catalog=data.catalog;renderCatalog();
+    catalog=data.catalog;offerRates();renderCatalog();
     if(vault)await snapshot();
   }
   async function inbox(more=false) {
@@ -414,10 +470,11 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     if (!id) {get('workspace-panels').hidden=true;return;}
     studio=await api('aziende/'+id);
     get('sector').textContent=studio.sector || 'Studio operativo';
+    get('workspace-name').textContent=studio.name;
     catalog=studio.catalog;campaigns=[];requests=[];
     if(vault)await snapshot();
     get('workspace-panels').hidden=false;get('members-menu').hidden=studio.role!=='owner';get('catalog-form').hidden=studio.role==='viewer';
-    reset();showPanel('builder');
+    reset();offerRates();renderToday();showPanel('today');
   }
   async function setup() {
     const options=get('workspaces');options.replaceChildren();
@@ -429,11 +486,11 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     visible(true);get('workspace-form').hidden=Boolean(id);
     await loadWorkspace(id);
   }
-  async function allCampaigns() {
+  async function allCampaigns(workspace=studio.id) {
     const all=[];
     let next;
     do {
-      const batch=await api(path('/campagne'+(next?'?after='+next:'')));
+      const batch=await api('aziende/'+workspace+'/campagne'+(next?'?after='+next:''));
       all.push(...batch);
       next=batch.length===10 ? batch.at(-1).id : '';
     } while(next && all.length<500);
@@ -545,9 +602,19 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     newWorkspaceId=crypto.randomUUID();studio={id:created.id};await setup();
   });
   bind(get('workspaces'),'change',()=>loadWorkspace(get('workspaces').value));
+  bind(get('studio-menu'),'click',()=>get('studio-menu').setAttribute('aria-expanded',String(get('studio-menu').getAttribute('aria-expanded')!=='true')));
+  get('offer-rate-search').addEventListener('input',offerRates);
+  bind(get('apply-rate'),'click',()=>{
+    const value=get('offer-rate').value;
+    if (value==='') throw Error('Seleziona una voce del listino.');
+    const rate=catalog[Number(value)];
+    if (!brief.elements.offer.value.trim()) brief.elements.offer.value=rate.name;
+    brief.elements.list.value=asInput(rate.price);
+    brief.elements.comparable.checked=false;
+  });
   for (const node of document.querySelectorAll('.tabs [data-panel]')) bind(node,'click',async()=>{
     const panel=node.dataset.panel;showPanel(panel);
-    if(panel==='history')await history();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
+    if(panel==='today')renderToday();else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   bind(brief,'submit',()=>{revisions=new Map();generate();});
   get('format').addEventListener('change',()=>active&&renderCanvas(get('art'),{...active,...edited()}));
@@ -595,7 +662,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     get('offline-password').value='';offline=true;studio=structuredClone(stored);catalog=studio.catalog??[];
     get('workspaces').replaceChildren(el('option',studio.name));visible(true);get('workspace-form').hidden=true;
     get('workspace-panels').hidden=false;get('catalog-form').hidden=true;get('members-menu').hidden=true;
-    showPanel('builder');reset();
+    reset();offerRates();renderToday();showPanel('today');
   });
   bind(get('sync'),'click',synchronize);
   window.addEventListener('online',()=>{if(vault?.current().native?.queue.length)synchronize().catch(e=>notice(e.message,true));});
@@ -616,8 +683,9 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   bind(get('import'),'click',importArchive);
   function aiPrompt() {
     const data=input();
-    return 'Riscrivi il testo per la campagna usando solo il brief. Niente prezzi, percentuali o affermazioni non indicate. Rispondi con il solo testo in italiano. Brief: '+JSON.stringify(
-      {offerta:data.offer,azienda:studio.name,vantaggio:data.benefit,pubblico:data.audience,periodo:data.period,condizioni:data.conditions,stile:active.name});
+    return 'Riscrivi il testo per il canale e lo stile indicati usando solo il brief. Evita prezzi, percentuali o affermazioni non indicate. Rispondi con il solo testo in italiano. Brief: '+JSON.stringify(
+      {offerta:data.offer,azienda:studio.name,settore:studio.sector,canale:channels[data.channel],vantaggio:data.benefit,
+        pubblico:data.audience,periodo:data.period,condizioni:data.conditions,stile:active.name});
   }
   bind(get('copy-ai-brief'),'click',async()=>{
     await navigator.clipboard.writeText(aiPrompt());

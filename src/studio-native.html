@@ -36,29 +36,36 @@
     </section>
     <section id="studio" hidden>
       <div class="workspace-bar">
-        <div><p id="sector" class="eyebrow">Studio operativo</p><h1>Laboratorio campagne</h1></div>
+        <div><p id="sector" class="eyebrow">Studio operativo</p><h1 id="workspace-name">Laboratorio campagne</h1></div>
         <div class="workspace-tools"><label>Azienda<select id="workspaces"></select></label><button id="new-workspace" type="button" class="quiet">Nuova azienda</button></div>
       </div>
       <form id="workspace-form" class="card compact" hidden><label>Nome dell’azienda<input name="name" required maxlength="80" placeholder="Es. Spiaggia 55 Bellaria"></label><label>Settore<input name="sector" maxlength="100" placeholder="Es. Turismo"></label><button>Crea azienda</button><button type="button" id="cancel-workspace" class="quiet">Annulla</button></form>
       <section id="workspace-panels" hidden>
-        <nav class="tabs" aria-label="Sezioni dello Studio">
-          <button data-panel="builder" aria-current="page">Crea campagna</button>
-          <button data-panel="history">Campagne salvate</button>
-          <button data-panel="catalog">Listino</button>
+        <button id="studio-menu" class="quiet" type="button" aria-controls="studio-navigation" aria-expanded="false">Menu Studio</button>
+        <nav id="studio-navigation" class="tabs" aria-label="Sezioni dello Studio">
+          <button data-panel="today" aria-current="page">Oggi</button>
+          <button data-panel="builder">Proposte e grafiche</button>
+          <button data-panel="history">Campagne</button>
+          <button data-panel="calendar">Calendario</button>
+          <button data-panel="catalog">Listino e offerte</button>
           <button data-panel="inbox">Richieste</button>
           <button data-panel="library">Archivio editoriale</button>
           <button data-panel="prefs">Impostazioni</button>
         </nav>
-        <section id="builder" class="layout">
+        <div class="workspace-content">
+        <section id="today" aria-label="Oggi"></section>
+        <section id="builder" class="layout" hidden>
           <form id="brief" class="card flow">
             <h2>Definisci l’offerta</h2>
             <label>Obiettivo<select name="goal"><option value="book">Più prenotazioni</option><option value="sell">Più vendite</option><option value="return">Far tornare i clienti</option></select></label>
+            <div class="pair"><label>Canale<select name="channel"><option value="">Da scegliere</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="google">Google</option><option value="web">Sito web</option></select></label><label>Data editoriale<input name="editorialDate" type="date"></label></div>
             <label>Nome dell’offerta<input name="offer" maxlength="120" required placeholder="Es. Una settimana al mare"></label>
             <label>Vantaggio da mettere in evidenza<textarea name="benefit" rows="2" maxlength="560" placeholder="Es. Ombrellone e due lettini inclusi"></textarea></label>
             <div class="pair"><label>Pubblico<input name="audience" maxlength="120" placeholder="Es. Famiglie"></label><label>Periodo<input name="period" maxlength="120" placeholder="Es. Dal 7 al 13 giugno"></label></div>
             <label>Condizioni<textarea name="conditions" rows="2" maxlength="800" placeholder="Es. Offerta valida in zona C"></textarea></label>
             <h3>Prezzi e margine</h3>
-            <div class="pair"><label>Prezzo obiettivo (€)<input name="price" inputmode="decimal" required placeholder="279"></label><label>Listino (€)<input name="list" inputmode="decimal" placeholder="320"></label></div>
+            <details id="offer-catalog"><summary>Usa una voce del listino</summary><label>Cerca voce<input id="offer-rate-search" type="search"></label><label>Voce<select id="offer-rate"></select></label><button id="apply-rate" type="button" class="quiet">Usa nel brief</button></details>
+            <div class="pair"><label>Prezzo obiettivo facoltativo (€)<input name="price" inputmode="decimal" placeholder="279"></label><label>Listino (€)<input name="list" inputmode="decimal" placeholder="320"></label></div>
             <label class="inline"><input name="comparable" type="checkbox"> Il listino si riferisce alla stessa offerta e alle stesse condizioni</label>
             <details><summary>Vincoli interni</summary>
               <div class="pair"><label>Prezzo minimo (€)<input name="floor" inputmode="decimal"></label><label>Costo (€)<input name="cost" inputmode="decimal"></label></div>
@@ -95,6 +102,7 @@
           </section>
         </section>
         <section id="history" class="card" hidden><h2>Campagne salvate</h2><div id="campaigns"></div><button id="more-campaigns" class="quiet" hidden>Carica altre campagne</button></section>
+        <section id="calendar" class="card" hidden aria-label="Calendario editoriale"></section>
         <section id="catalog" class="card" hidden>
           <h2>Listino</h2>
           <form id="catalog-form" class="pair"><label>Voce<input name="name" required maxlength="160"></label><label>Prezzo (€)<input name="price" required inputmode="decimal"></label><button>Aggiungi al listino</button></form>
@@ -117,6 +125,7 @@
             <button id="backup" class="quiet">Esporta listino e campagne</button>
           </details>
         </section>
+        </div>
       </section>
     </section>
   </main>
