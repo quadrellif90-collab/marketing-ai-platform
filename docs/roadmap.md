@@ -40,3 +40,10 @@ La pubblicazione delle campagne mostra anteprima con grafica e testo. Lo Studio 
 Il laboratorio nativo su `/laboratorio/` comprende account Appwrite, aziende, listino, motore prezzi, varianti, export, pagina pubblica e richieste interne. I motori facoltativi sono Ollama e LM Studio sul dispositivo. Il database Free riusa la risorsa esistente con tabelle separate. L’importazione personale del catalogo e delle bozze precedenti è disponibile da JSON.
 
 Il collaudo HTTPS su Appwrite ha verificato accesso, azienda, listino, salvataggio, pubblicazione, richieste e archiviazione con dati QA. Chromium ha verificato larghezze 375 e 1280 px, download del kit, immagine pubblica e sincronizzazione di una bozza dopo il ritorno online. La risorsa è sul piano Free. Per le aziende già in Supabase, restano la registrazione nativa e l’importazione dell’archivio.
+
+
+## Porting nativo di Spiaggia 55 Bellaria
+
+Appwrite è il primario operativo per lo Studio campagne. Sono stati migrati e confrontati il titolare, il workspace, 30 campagne, 384 voci di listino, 32 attività, 4 contenuti e 1 prompt. La password precedente è stata trasferita con bcrypt. Una prova con un account separato ha verificato lo stesso metodo. Le campagne pubblicate mantengono stato, finestra e permalink. L’archivio editoriale è consultabile dalla dashboard nativa.
+
+Il flusso AI nativo comprende Ollama e LM Studio, il brief per l’account ChatGPT o altri servizi online e il generatore locale di varianti con grafica ed export. La conferma del titolare e il recupero delle eventuali bozze rimaste sui vecchi dispositivi precedono la dismissione definitiva dei servizi di recupero.

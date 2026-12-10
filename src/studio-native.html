@@ -46,6 +46,7 @@
           <button data-panel="history">Campagne salvate</button>
           <button data-panel="catalog">Listino</button>
           <button data-panel="inbox">Richieste</button>
+          <button data-panel="library">Archivio editoriale</button>
           <button data-panel="prefs">Impostazioni</button>
         </nav>
         <section id="builder" class="layout">
@@ -78,9 +79,11 @@
               <label>Titolo<input id="headline" maxlength="120"></label>
               <label>Testo della campagna<textarea id="copy" rows="5" maxlength="4000"></textarea></label>
               <div class="actions"><button id="download" type="button">Scarica JPG</button><button id="copy-text" type="button" class="quiet">Copia testo</button><button id="download-all" type="button" class="quiet">Scarica tutte le varianti</button></div>
-              <details id="ai-panel"><summary>Rielabora con un’AI sul dispositivo</summary>
+              <details id="ai-panel"><summary>Rielabora con l’AI</summary>
                 <div class="pair"><label>Motore<select id="local-ai"><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option></select></label><label>Modello<input id="model" placeholder="Es. llama3.2" maxlength="100"></label></div>
-                <button id="enhance" type="button" class="quiet">Rielabora il testo</button><p class="hint">Il modello deve essere avviato sul dispositivo. Verifica prezzi e condizioni nella proposta.</p>
+                <button id="enhance" type="button" class="quiet">Genera con il modello locale</button>
+                <div class="actions"><button id="copy-ai-brief" type="button" class="quiet">Copia brief per l’AI</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Apri ChatGPT</a></div>
+                <p class="hint">Per ChatGPT o un’altra AI online, incolla il brief con il tuo account e riporta il risultato in «Testo della campagna». Verifica prezzi e condizioni prima di pubblicare.</p>
               </details>
               <div class="publish-box"><label class="inline"><input id="booking" type="checkbox"> Raccogli richieste di prenotazione nella pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="publish" type="button" class="quiet">Pubblica pagina</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a></div>
             </div>

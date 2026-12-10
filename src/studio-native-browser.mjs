@@ -211,8 +211,8 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     showPanel('builder');
     if (!data.input.price) {
       get('blank').hidden=false;
-      get('blank').textContent='Inserisci il prezzo per completare la campagna importata.';
-      if (data.copy) brief.elements.benefit.value=data.copy;
+      get('blank').textContent='Inserisci il prezzo per elaborare nuove varianti. Testo originale della campagna:\n\n'+data.copy;
+      get('blank').classList.add('campaign-copy');
       return;
     }
     generate();studio.selectedMode=null;
@@ -282,7 +282,9 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
     if(matches.length>100)el('p','Mostrate le prime 100 voci. Usa la ricerca per trovarne altre.',target);
   }
   async function updateCatalog(items) {
-    const data=await api(path('/listino'),'PUT',{catalog:items,version:studio.updatedAt});
+    const data=await api(path('/listino'),'PUT',{
+      catalog:items.map(({id,name,price})=>({id,name,price})),version:studio.updatedAt
+    });
     Object.assign(studio,{updatedAt:data.updatedAt,catalog:data.catalog});
     catalog=data.catalog;renderCatalog();
     if(vault)await snapshot();
@@ -314,10 +316,63 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
       });
     }
   }
+  function renderArchive() {
+    const target=get('library');
+    target.replaceChildren();
+    el('h2','Archivio editoriale',target);
+    const editable=!offline && navigator.onLine && ['owner','admin','editor'].includes(studio.role);
+    for(const [kind,label] of [['tasks','Pianificazione'],['content_assets','Contenuti'],['prompts','Prompt']]) {
+      const area=el('details',undefined,target);
+      area.open=kind==='tasks';
+      el('summary',label,area);
+      const rows=studio.archive?.[kind]??[];
+      if(!rows.length)el('p','Nessuna voce.',area);
+      const modify=async change=>{
+        const update=await api(path('/archivio'),'PUT',{kind,version:studio.updatedAt,...change});
+        studio={...studio,archive:update.archive,updatedAt:update.updatedAt};
+        if(vault)await snapshot();
+        renderArchive();
+      };
+      for(const row of rows) {
+        const card=el('article',undefined,area);
+        card.className='record';
+        const content=el('div',undefined,card);
+        const title=el('h3',row.title||row.name||'Voce archivio',content);
+        if (row.completed) title.textContent+=' · Completata';
+        if(row.due_at) el('small',iso(row.due_at),content);
+        const copy=row.body??row.description??'';
+        if(copy) {
+          const note=el('p',copy,content);
+          note.className='campaign-copy';
+          button(content,'Copia testo',async()=>{await navigator.clipboard.writeText(copy);notice('Testo copiato.');});
+        }
+        if(!editable)continue;
+        if(kind==='tasks') button(card,row.completed?'Riapri attività':'Completa attività',()=>modify({id:row.id,done:!row.completed}));
+        button(card,'Modifica',()=>{
+          const form=el('form',undefined,content);
+          const titleInput=el('input',undefined,el('label','Titolo',form));titleInput.value=row.title??row.name??'';titleInput.required=true;titleInput.maxLength=200;
+          const textInput=el('textarea',undefined,el('label','Testo',form));textInput.value=copy;textInput.maxLength=20000;
+          el('button','Salva',form);
+          bind(form,'submit',()=>modify({id:row.id,title:titleInput.value,text:textInput.value}));
+          titleInput.focus();
+        });
+        if(['owner','admin'].includes(studio.role)) button(card,'Elimina',async()=>{
+          if(confirm('Eliminare questa voce dall’archivio?')) await modify({id:row.id,delete:true});
+        });
+      }
+      if(editable) {
+        const form=el('form',undefined,area);
+        const titleInput=el('input',undefined,el('label','Titolo della nuova voce',form));titleInput.required=true;titleInput.maxLength=200;
+        const textInput=el('textarea',undefined,el('label','Testo',form));textInput.rows=2;textInput.maxLength=20000;
+        el('button','Aggiungi voce',form);
+        bind(form,'submit',()=>modify({title:titleInput.value,text:textInput.value}));
+      }
+    }
+  }
   async function snapshot(item) {
     if (!vault || !studio) return;
     const itemData=item && structuredClone(item);
-    const studioData={id:studio.id,name:studio.name,catalog:studio.catalog,role:studio.role,updatedAt:studio.updatedAt};
+    const studioData={id:studio.id,name:studio.name,catalog:studio.catalog,archive:studio.archive,role:studio.role,updatedAt:studio.updatedAt};
     await vault.change(state=>{
       state.native??={queue:[],records:{}};
       if(state.native.workspace?.id!==studioData.id)state.native.records={};
@@ -469,7 +524,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   bind(get('workspaces'),'change',()=>loadWorkspace(get('workspaces').value));
   for (const node of document.querySelectorAll('.tabs [data-panel]')) bind(node,'click',async()=>{
     const panel=node.dataset.panel;showPanel(panel);
-    if(panel==='history')await history();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();
+    if(panel==='history')await history();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   bind(brief,'submit',()=>{revisions=new Map();generate();});
   get('format').addEventListener('change',()=>active&&renderCanvas(get('art'),{...active,...edited()}));
@@ -533,15 +588,22 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
         list.push(...await Promise.all(batch.map(item=>api(path('/campagne/'+item.id)))));
       }
     }
-    file('studio55-archivio.json',JSON.stringify({name:studio.name,catalog,campaigns:list},null,2),'application/json');
+    file('studio55-archivio.json',JSON.stringify({name:studio.name,catalog,campaigns:list,archive:studio.archive??{}},null,2),'application/json');
   });
   bind(get('import'),'click',importArchive);
+  function aiPrompt() {
+    const data=input();
+    return 'Riscrivi il testo per la campagna usando solo il brief. Niente prezzi, percentuali o affermazioni non indicate. Rispondi con il solo testo in italiano. Brief: '+JSON.stringify(
+      {offerta:data.offer,azienda:studio.name,vantaggio:data.benefit,pubblico:data.audience,periodo:data.period,condizioni:data.conditions,stile:active.name});
+  }
+  bind(get('copy-ai-brief'),'click',async()=>{
+    await navigator.clipboard.writeText(aiPrompt());
+    notice('Brief copiato.');
+  });
   bind(get('enhance'),'click',async()=>{
     const model=get('model').value.trim();
     if(!model||!/^[a-zA-Z0-9._:/-]{1,100}$/.test(model))throw Error('Indica un modello installato sul dispositivo.');
-    const data=input();
-    const prompt='Riscrivi il testo per la campagna usando solo il brief. Niente prezzi, percentuali o affermazioni non indicate. Rispondi con il solo testo in italiano. Brief: '+JSON.stringify(
-      {offerta:data.offer,azienda:studio.name,vantaggio:data.benefit,pubblico:data.audience,periodo:data.period,condizioni:data.conditions,stile:active.name});
+    const prompt=aiPrompt();
     const ollama=get('local-ai').value==='ollama';
     let response;
     try {

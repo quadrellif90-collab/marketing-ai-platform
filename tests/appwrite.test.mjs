@@ -8,28 +8,33 @@ const env={APPWRITE_STUDIO_ORIGIN:origin,STUDIO_PRIMARY_ORIGIN:'https://studio55
 const res={binary:(data,status,headers)=>({data,status,headers})};
 const request=(path,extra={})=>appwrite({req:{url:origin+path,method:'GET',headers:{},...extra},res},env);
 
-test('Appwrite serves the same shell and binary PWA assets from its own domain',async()=>{
-  const shell=await request('/studio?test=1');
+test('Appwrite serves its native shell and redirects legacy links without forwarding sensitive queries',async()=>{
+  const shell=await request('/laboratorio/');
   assert.equal(shell.status,200);
   assert.match(shell.data.toString(),/<title>Studio55 · Marketing AI Platform<\/title>/);
-  assert.match(shell.data.toString(),/studio55\.quadrellif90\.workers\.dev\/studio/);
-  assert.match(shell.headers['content-security-policy'],/https:\/\/database.example/);
+  assert.doesNotMatch(shell.headers['content-security-policy'],/https:\/\/database.example/);
+  const old=await request('/studio?secret=private');
+  assert.equal(old.status,302);
+  assert.equal(old.headers.location,origin+'/laboratorio/');
+  const campaign=await request('/p/spiaggia-55-bellaria');
+  assert.equal(campaign.headers.location,origin+'/laboratorio/p/spiaggia-55-bellaria');
+  const imageId='665840a0-09da-417d-a2c7-ebcf4319f9de';
+  const image=await request('/media/campaigns/'+imageId+'.jpg');
+  assert.equal(image.headers.location,origin+'/laboratorio/campagna/'+imageId+'/immagine.jpg');
   const icon=await request('/icon-192.png');
   assert.equal(icon.headers['content-type'],'image/png');
   assert.equal(icon.data.readUInt32BE(16),192);
 });
 
-test('Appwrite forwards same-origin authenticated requests with their method and body',async t=>{
-  t.mock.method(globalThis,'fetch',(url,options)=>{
-    assert.equal(url,env.SUPABASE_URL+'/auth/v1/user');
-    assert.equal(options.headers.Authorization,'Bearer test-token');
-    return Response.json({id:'test-user'});
-  });
+test('Appwrite no longer forwards requests to legacy external integrations',async t=>{
+  const outbound=t.mock.method(globalThis,'fetch',()=>assert.fail('Unexpected outbound call'));
   const result=await request('/mcp',{method:'POST',
     headers:{origin,authorization:'Bearer test-token','content-type':'application/json'},
     bodyBinary:Buffer.from(JSON.stringify({jsonrpc:'2.0',id:1,method:'ping'}))});
-  assert.equal(result.status,200);
-  assert.deepEqual(JSON.parse(result.data.toString()),{jsonrpc:'2.0',id:1,result:{}});
+  assert.equal(result.status,404);
+  assert.equal(outbound.mock.callCount(),0);
+  const sw=await request('/sw.js');
+  assert.match(sw.data.toString(),/unregister/);
 });
 
 test('Appwrite journal accepts only the replica credential and stores private envelopes',async t=>{

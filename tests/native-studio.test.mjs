@@ -72,3 +72,26 @@ test('private campaign reads check team authorization and public pages require p
   assert.equal(response.status,200);
   assert.match(await response.text(),/&lt;script&gt;test&lt;\/script&gt;/);
 });
+
+test('legacy workshop links preserve public windows and original copy without inventing a price',async t=>{
+  const legacy={input:{brand:'Spiaggia 55',price:''},title:'Originale',copy:'Testo già pubblicato',
+    status:'published',startsAt:'2026-01-01T00:00:00Z',endsAt:'2099-01-01T00:00:00Z'};
+  const data=(id,item)=>({$id:id,payload:JSON.stringify(item)});
+  t.mock.method(globalThis,'fetch',(url)=>{
+    if(url.endsWith('/studio-workspaces/rows/legacy-spiaggia-55-bellaria')) return Response.json(data('legacy-spiaggia-55-bellaria',{name:'Spiaggia 55',teamId:'legacyTeam'}));
+    if(url.includes('/studio-campaigns/rows?')) return Response.json({rows:[
+      data('old',legacy),data('draft',{...legacy,status:'draft'}),data('expired',{...legacy,endsAt:'2000-01-01T00:00:00Z'})
+    ]});
+    if(url.endsWith('/studio-campaigns/rows/old'))return Response.json(data('old',legacy));
+    if(url.endsWith('/studio-campaigns/rows/expired'))return Response.json(data('expired',{...legacy,endsAt:'2000-01-01T00:00:00Z'}));
+    assert.fail('Unexpected outbound request: '+url);
+  });
+  const result=await request('p/spiaggia-55-bellaria');
+  assert.equal(result.status,200);
+  const html=await result.text();
+  assert.match(html,/id="campagna-old"/);
+  assert.doesNotMatch(html,/campagna-(draft|expired)/);
+  const page=await request('campagna/old');
+  assert.match(await page.text(),/Testo già pubblicato/);
+  assert.equal((await request('campagna/expired')).status,404);
+});

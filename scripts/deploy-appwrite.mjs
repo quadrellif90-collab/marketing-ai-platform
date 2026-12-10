@@ -5,11 +5,11 @@ import { join } from 'node:path';
 
 const {
   APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, APPWRITE_FUNCTION_ID='studio55', APPWRITE_DEPLOY_KEY,
-  APPWRITE_STUDIO_ORIGIN, STUDIO_PRIMARY_ORIGIN, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY
+  APPWRITE_STUDIO_ORIGIN
 }=process.env;
-if (![APPWRITE_ENDPOINT,APPWRITE_PROJECT_ID,APPWRITE_DEPLOY_KEY,APPWRITE_STUDIO_ORIGIN,STUDIO_PRIMARY_ORIGIN,
-  SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY].every(Boolean) ||
-    !SUPABASE_PUBLISHABLE_KEY.startsWith('sb_publishable_')) throw Error('Missing Appwrite deploy configuration');
+if (![APPWRITE_ENDPOINT,APPWRITE_PROJECT_ID,APPWRITE_DEPLOY_KEY,APPWRITE_STUDIO_ORIGIN].every(Boolean)) {
+  throw Error('Missing Appwrite deploy configuration');
+}
 
 const revision=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
 const target=APPWRITE_ENDPOINT.replace(/\/$/,'')+'/functions/'+encodeURIComponent(APPWRITE_FUNCTION_ID);
@@ -27,7 +27,7 @@ async function api(path,method='GET',data) {
 }
 
 const {variables}=await api('/variables');
-const values={SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,APPWRITE_STUDIO_ORIGIN,STUDIO_PRIMARY_ORIGIN,APP_REVISION:revision};
+const values={APPWRITE_STUDIO_ORIGIN,APP_REVISION:revision};
 for (const [key,value] of Object.entries(values)) {
   const found=variables.find(variable=>variable.key===key);
   if (found?.value===value) continue;

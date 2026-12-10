@@ -1,5 +1,16 @@
 # Esercizio e rilascio
 
+## Porting nativo e continuità
+
+Usa `https://studio55.fra.appwrite.run/laboratorio/` per gestire le aziende e le nuove campagne. La funzione Appwrite usa Auth, Teams e le tabelle private di `studio55-mirror`. Verifica il commit attivo su `/health`. Il rilascio nativo richiede variabili Appwrite e funziona senza Supabase o Workers AI. Le istruzioni Cloudflare e Supabase nelle sezioni successive riguardano il servizio precedente.
+
+La migrazione di Spiaggia 55 Bellaria conserva gli UUID di account, azienda e campagne, l’email verificata, il ruolo titolare e la password bcrypt. Il confronto dei record in Appwrite ha verificato 30 campagne, 384 voci di listino, 32 attività, 4 contenuti e 1 prompt. Il dataset non conteneva file Storage, immagini creative o contatti. L’unica campagna registrata come pubblicata conserva le date originali. La pagina pubblica visibile dipende da quelle date. Il vecchio permalink usa `/laboratorio/p/spiaggia-55-bellaria` e conserva le ancore campagna.
+
+Per i dispositivi con modifiche offline del vecchio Studio, apri la copia già preparata su quell’origine, esporta le bozze locali e importa nell’azienda nativa. Confronta titoli e versioni prima di ripubblicare. La copia offline nativa ha la sua passphrase ed è legata all’origine Appwrite. La dismissione dell’host di recupero e del database legacy richiede conferma dell’accesso del titolare e verifica delle eventuali modifiche rimaste sui dispositivi.
+
+Rilascia con `node scripts/deploy-appwrite.mjs` oppure pubblica un archivio gzip di `appwrite.mjs`, `src/` e un `package.json` ESM sulla funzione esistente. Per un rollback seleziona il deployment precedente in Appwrite, poi verifica `/health`, autenticazione e pagine pubbliche. L’export per azienda in **Impostazioni** salva listino, campagne e archivio editoriale. L’import da UI recupera listino e bozze. Conserva l’export in una posizione privata separata.
+
+
 ## Ambienti e revisione
 
 | Servizio | Risorsa |

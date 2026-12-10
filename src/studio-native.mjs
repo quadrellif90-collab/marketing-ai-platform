@@ -28,6 +28,10 @@ const query=(filters,limit=100,cursor)=>'?' + new URLSearchParams([
 ]);
 const row=(table,id)=>db+table+'/rows'+(id ? '/'+id : '');
 const unpack=value=>({...JSON.parse(value.payload),id:value.$id,updatedAt:value.$updatedAt});
+const editorial = {tasks:120,content_assets:120,prompts:100};
+const activePublished=(item,now=Date.now())=>item?.status==='published' &&
+  (!item.startsAt||Date.parse(item.startsAt)<=now) && (!item.endsAt||Date.parse(item.endsAt)>now);
+
 const sessionCookie=(value,seconds)=>`${cookie}=${encodeURIComponent(value)}; Max-Age=${seconds}; Path=/; Secure; HttpOnly; SameSite=Lax`;
 
 class NativeError extends Error {
@@ -112,9 +116,10 @@ export async function nativeStudio(request,bindings,runtimeKey) {
       const asset=assets(path,bindings.APP_REVISION||'local');
       if (asset) return asset;
     }
+    const publicAlias=/^p\/([a-z0-9][a-z0-9-]{2,28})$/.exec(path.slice(root.length))?.[1];
     const match=/^campagna\/([a-zA-Z0-9_-]{1,36})(\/immagine\.jpg|\/richiesta)?$/.exec(path.slice(root.length));
     const action=path.startsWith(root+'api/') ? path.slice((root+'api/').length).split('/') : [];
-    if (!match && !action.length) return bad('Pagina non trovata.',404);
+    if (!match && !action.length && !publicAlias) return bad('Pagina non trovata.',404);
     if (request.method!=='GET' && request.headers.get('origin')!==url.origin) return bad('Origine non autorizzata.',403);
     const token=request.headers.get('cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookie+'='))?.slice(cookie.length+1);
     const client=appwrite(bindings,runtimeKey,token && decodeURIComponent(token));
@@ -134,11 +139,19 @@ export async function nativeStudio(request,bindings,runtimeKey) {
       }
     }
 
+    if (publicAlias && request.method==='GET') {
+      const row=await get('studio-workspaces','legacy-'+publicAlias);
+      const alias=row && unpack(row);
+      if (!alias || !safeID(alias.teamId)) return bad('Pagina non trovata.',404);
+      const {rows}=await system(db+'studio-campaigns/rows'+query({studio:[alias.teamId]},100));
+      const items=rows.map(unpack).filter(item=>activePublished(item));
+      return campaignIndex(alias.name,items);
+    }
     if (match) {
       const [,id,part]=match;
       const data=await get('studio-campaigns',id);
       const item=data && unpack(data);
-      if (!item || item.status!=='published') return bad('Campagna non disponibile.',404);
+      if (!activePublished(item)) return bad('Campagna non disponibile.',404);
       if (part==='/immagine.jpg' && request.method==='GET' && item.image) {
         return new Response(Buffer.from(item.image,'base64'),{headers:{...sharedHeaders,'content-type':'image/jpeg'}});
       }
@@ -213,7 +226,7 @@ export async function nativeStudio(request,bindings,runtimeKey) {
         await client('/teams',{method:'POST',data:{teamId:input.id,name}});
       }
       const existing=await get('studio-workspaces',input.id);
-      if (!existing) await add('studio-workspaces',input.id,{payload:JSON.stringify({name,catalog:[]})});
+      if (!existing) await add('studio-workspaces',input.id,{payload:JSON.stringify({name,catalog:[],archive:{}})});
       return json({id:input.id,name},201);
     }
 
@@ -231,11 +244,40 @@ export async function nativeStudio(request,bindings,runtimeKey) {
         if (!item || !Number.isSafeInteger(item.price) || item.price<0 || item.price>999999999 || !clean(item.name,160)) {
           throw new NativeError(400,'Una voce del listino contiene un prezzo o un nome non valido.');
         }
-        return {name:clean(item.name,160),price:item.price};
+        const name=clean(item.name,160);
+        const legacy=(studio.catalog??[]).find(previous=>previous.id===item.id && previous.name===name);
+        return legacy ? {...legacy,name,price:item.price} : {name,price:item.price};
       });
-      return json(unpack(await update('studio-workspaces',id,{payload:JSON.stringify({name:studio.name,catalog})})));
+      return json(unpack(await update('studio-workspaces',id,{payload:JSON.stringify({...JSON.parse(workspace.payload),catalog})})));
     }
 
+    if (part==='archivio' && request.method==='PUT') {
+      if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
+      const data=await body(1100000);
+      if (data.version!==workspace.$updatedAt) return bad('L’archivio è cambiato. Ricaricalo prima di salvare.',409);
+      const entryType=data.kind;
+      if (!Object.hasOwn(editorial,entryType)) return bad('Sezione archivio non valida.');
+      const current=JSON.parse(workspace.payload);
+      const stored=current.archive??{};
+      const rows=stored[entryType]??[];
+      const title=clean(data.title,200);
+      const recordId=data.id ?? randomUUID();
+      if (!safeID(recordId)) return bad('Identificativo non valido.');
+      const original=rows.find(item=>item.id===recordId);
+      if ((data.delete || data.done!==undefined) && !original) return bad('Voce non trovata.',404);
+      if (!original && (!title||rows.length>=editorial[entryType])) return bad('Inserisci un titolo o rimuovi una voce.');
+      if (data.delete && !['owner','admin'].includes(access)) return bad('Eliminazione riservata al titolare o all’amministratore.',403);
+      let entries;
+      if (data.delete) entries=rows.filter(item=>item.id!==recordId);
+      else {
+        const updated=original ? {...original} : {id:recordId,created_at:new Date().toISOString()};
+        if (title) updated.title=title;
+        if (typeof data.text==='string') updated.body=clean(data.text,20000);
+        if (entryType==='tasks' && typeof data.done==='boolean') updated.completed=data.done;
+        entries=original ? rows.map(item=>item.id===recordId?updated:item) : [updated,...rows];
+      }
+      return json(unpack(await update('studio-workspaces',id,{payload:JSON.stringify({...current,archive:{...stored,[entryType]:entries}})})));
+    }
     if (part==='richieste') {
       if (!['owner','admin'].includes(access)) return bad('Permessi insufficienti.',403);
       if (request.method==='GET') {
@@ -291,7 +333,9 @@ export async function nativeStudio(request,bindings,runtimeKey) {
     if ((status!=='draft' || current?.status==='published') && !['owner','admin'].includes(access)) {
       return bad('Pubblicazione riservata a titolari e amministratori.',403);
     }
-    const item={...campaignInput(input),status};
+    const item=status==='archived' && existing
+      ? {...JSON.parse(existing.payload),status}
+      : {...(current ? {legacy:current.legacy,startsAt:current.startsAt,endsAt:current.endsAt} : {}),...campaignInput(input),status};
     const payload={payload:JSON.stringify(item)};
     const saved=existing ? await update('studio-campaigns',itemId,payload) : await add('studio-campaigns',itemId,{studio:id,...payload});
     return json(unpack(saved),existing ? 200 : 201);
@@ -317,9 +361,15 @@ async function role(client,id,user,forceOwner=false) {
 
 function publicCampaign(item) {
   const engine=offerEngine();
-  const {price}=engine.build(item.input);
+  const price=item.input.price ? engine.build(item.input).price : null;
   const media=root+'campagna/'+item.id+'/immagine.jpg';
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public"><main><p>${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p><p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p><p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${root}campagna/${item.id}/richiesta"><h2>Chiedi disponibilità</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Dettagli della richiesta<textarea name="note" maxlength="800"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><label class="inline"><input name="consent" type="checkbox" required> Autorizzo l’uso dei dati per rispondere a questa richiesta.</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public"><main><p>${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${root}campagna/${item.id}/richiesta"><h2>Chiedi disponibilità</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Dettagli della richiesta<textarea name="note" maxlength="800"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><label class="inline"><input name="consent" type="checkbox" required> Autorizzo l’uso dei dati per rispondere a questa richiesta.</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
+}
+
+function campaignIndex(name,items) {
+  const title=name||'Campagne attive';
+  const cards=items.map(item=>`<article id="campagna-${escape(item.id)}" class="card"><h2><a href="${root}campagna/${escape(item.id)}">${escape(item.title)}</a></h2>${item.image?`<img src="${root}campagna/${escape(item.id)}/immagine.jpg" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p></article>`).join('');
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Studio55</title><link rel="stylesheet" href="${root}studio.css"><body class="public"><main><h1>${escape(title)}</h1>${cards||'<p>Nessuna campagna attiva.</p>'}</main></body></html>`,{headers:htmlHeaders});
 }
 
 async function booking(item,studio,data,add) {

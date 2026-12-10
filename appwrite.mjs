@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
-import worker from './src/worker.mjs';
+import { pwaAsset } from './src/presentation.mjs';
+import { retiredServiceWorker, studioHandoff } from './src/studio-handoff.mjs';
 import { nativeStudio } from './src/studio-native.mjs';
 import { validSequence } from './src/replication.mjs';
 
@@ -58,11 +59,19 @@ export default async function studio55({req,res}, bindings = process.env) {
     method,headers,
     body:method==='GET' || method==='HEAD' ? undefined : req.bodyBinary
   });
-  const native=url.pathname==='/' && method==='GET'
-    ? new Response(null,{status:302,headers:{location:'/laboratorio/','cache-control':'no-store'}})
-    : await nativeStudio(request,bindings,headers.get('x-appwrite-key'));
-  const result=native ?? await (url.pathname===bridge || url.pathname.startsWith(bridge+'/')
-    ? journal(request,bindings,headers.get('x-appwrite-key'))
-    : worker.fetch(request,bindings));
-  return res.binary(Buffer.from(await result.arrayBuffer()),result.status,Object.fromEntries(result.headers));
+  let result;
+  if (url.pathname===bridge || url.pathname.startsWith(bridge+'/')) {
+    result=await journal(request,bindings,headers.get('x-appwrite-key'));
+  } else {
+    result=studioHandoff(request,origin);
+    if (!result && ['GET','HEAD'].includes(method)) {
+      if (url.pathname==='/health') result=Response.json({status:'ok',version:'0.3.0',revision:bindings.APP_REVISION??'local'},
+        {headers:{'cache-control':'no-store'}});
+      else result=retiredServiceWorker(url.pathname) ??
+        (/^\/icon-(192|512)\.png$/.test(url.pathname) ? pwaAsset(url.pathname) : null);
+    }
+    result??=await nativeStudio(request,bindings,headers.get('x-appwrite-key'));
+    result??=Response.json({error:'Pagina non trovata.'},{status:404,headers:{'cache-control':'no-store'}});
+  }
+  return res.binary(method==='HEAD' ? Buffer.alloc(0) : Buffer.from(await result.arrayBuffer()),result.status,Object.fromEntries(result.headers));
 }
