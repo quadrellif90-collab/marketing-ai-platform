@@ -36,10 +36,10 @@
     </section>
     <section id="studio" hidden>
       <div class="workspace-bar">
-        <div><p class="eyebrow">Studio operativo</p><h1>Laboratorio campagne</h1></div>
+        <div><p id="sector" class="eyebrow">Studio operativo</p><h1>Laboratorio campagne</h1></div>
         <div class="workspace-tools"><label>Azienda<select id="workspaces"></select></label><button id="new-workspace" type="button" class="quiet">Nuova azienda</button></div>
       </div>
-      <form id="workspace-form" class="card compact" hidden><label>Nome dell’azienda<input name="name" required maxlength="80" placeholder="Es. Spiaggia 55 Bellaria"></label><button>Crea azienda</button><button type="button" id="cancel-workspace" class="quiet">Annulla</button></form>
+      <form id="workspace-form" class="card compact" hidden><label>Nome dell’azienda<input name="name" required maxlength="80" placeholder="Es. Spiaggia 55 Bellaria"></label><label>Settore<input name="sector" maxlength="100" placeholder="Es. Turismo"></label><button>Crea azienda</button><button type="button" id="cancel-workspace" class="quiet">Annulla</button></form>
       <section id="workspace-panels" hidden>
         <nav class="tabs" aria-label="Sezioni dello Studio">
           <button data-panel="builder" aria-current="page">Crea campagna</button>
@@ -96,6 +96,7 @@
           <label>Cerca nel listino<input id="catalog-filter" type="search"></label><div id="catalog-list"></div>
         </section>
         <section id="inbox" class="card" hidden><h2>Richieste di prenotazione</h2><div id="requests"></div><button id="more-requests" class="quiet" hidden>Carica altre richieste</button></section>
+        <section id="library" class="card flow" hidden aria-label="Archivio editoriale"></section>
         <section id="prefs" class="card flow" hidden>
           <h2>Impostazioni azienda</h2>
           <details><summary>Uso offline</summary>

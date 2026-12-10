@@ -74,6 +74,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   }
   function visible(running) {
     get('welcome').hidden=running;get('studio').hidden=!running;get('leave').hidden=!running;
+    get('sector').textContent=studio?.sector || 'Studio operativo';
   }
   function reset() {
     active=null;result=null;currentDraftId=crypto.randomUUID();revisions=new Map();
@@ -372,7 +373,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   async function snapshot(item) {
     if (!vault || !studio) return;
     const itemData=item && structuredClone(item);
-    const studioData={id:studio.id,name:studio.name,catalog:studio.catalog,archive:studio.archive,role:studio.role,updatedAt:studio.updatedAt};
+    const studioData={id:studio.id,name:studio.name,sector:studio.sector,catalog:studio.catalog,archive:studio.archive,role:studio.role,updatedAt:studio.updatedAt};
     await vault.change(state=>{
       state.native??={queue:[],records:{}};
       if(state.native.workspace?.id!==studioData.id)state.native.records={};
@@ -412,6 +413,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   async function loadWorkspace(id) {
     if (!id) {get('workspace-panels').hidden=true;return;}
     studio=await api('aziende/'+id);
+    get('sector').textContent=studio.sector || 'Studio operativo';
     catalog=studio.catalog;campaigns=[];requests=[];
     if(vault)await snapshot();
     get('workspace-panels').hidden=false;get('members-menu').hidden=studio.role!=='owner';get('catalog-form').hidden=studio.role==='viewer';
@@ -538,7 +540,8 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio) {
   bind(get('cancel-workspace'),'click',()=>{get('workspace-form').hidden=true;});
   let newWorkspaceId=crypto.randomUUID();
   bind(get('workspace-form'),'submit',async()=>{
-    const created=await api('aziende','POST',{id:newWorkspaceId,name:get('workspace-form').elements.name.value});
+    const created=await api('aziende','POST',{id:newWorkspaceId,...Object.fromEntries(new FormData(get('workspace-form')))});
+    get('workspace-form').reset();
     newWorkspaceId=crypto.randomUUID();studio={id:created.id};await setup();
   });
   bind(get('workspaces'),'change',()=>loadWorkspace(get('workspaces').value));

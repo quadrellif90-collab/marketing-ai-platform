@@ -12,6 +12,9 @@ test('Appwrite serves its native shell and redirects legacy links without forwar
   const shell=await request('/laboratorio/');
   assert.equal(shell.status,200);
   assert.match(shell.data.toString(),/<title>Studio55 · Marketing AI Platform<\/title>/);
+  for (const [,panel] of shell.data.toString().matchAll(/data-panel="([a-z]+)"/g)) {
+    assert.match(shell.data.toString(),new RegExp('id="'+panel+'"'));
+  }
   assert.doesNotMatch(shell.headers['content-security-policy'],/https:\/\/database.example/);
   const old=await request('/studio?secret=private');
   assert.equal(old.status,302);

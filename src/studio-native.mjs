@@ -213,11 +213,12 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const {teams}=await client('/teams'+query({},50));
       if (!teams.length) return json([]);
       const {rows}=await system(row('studio-workspaces')+query({'$id':teams.map(team=>team.$id)},50));
-      return json(rows.map(unpack).map(({id,name})=>({id,name})));
+      return json(rows.map(unpack).map(({id,name,sector})=>({id,name,sector})));
     }
     if (!id && request.method==='POST') {
       const input=await body(10000);
       const name=clean(input.name,80);
+      const sector=clean(input.sector,100);
       if (!name || !safeID(input.id)) return bad('Inserisci il nome dell’azienda.');
       const current=await client('/teams/'+input.id,{missing:true});
       if (current) await role(client,input.id,account.$id,true);
@@ -227,8 +228,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         await client('/teams',{method:'POST',data:{teamId:input.id,name}});
       }
       const existing=await get('studio-workspaces',input.id);
-      if (!existing) await add('studio-workspaces',input.id,{payload:JSON.stringify({name,catalog:[],archive:{}})});
-      return json({id:input.id,name},201);
+      if (!existing) await add('studio-workspaces',input.id,{payload:JSON.stringify({name,sector,catalog:[],archive:{}})});
+      return json({id:input.id,name,sector},201);
     }
 
     const workspace=await get('studio-workspaces',id);
