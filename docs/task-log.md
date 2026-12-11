@@ -31,3 +31,7 @@ Allineato il checkout Windows al codice Appwrite `ff9df61` sul ramo `lavoro-offl
 Aggiunto al server locale il collegamento autenticato al sito Appwrite esistente. `STUDIO55_APPWRITE_PROXY=true` usa il cookie Studio55 e richiede il normale accesso. Non serve una nuova chiave nell’ambiente Windows. La modalità a chiave rimane disponibile per un progetto di sviluppo dedicato.
 
 Sul PC Windows il server locale è avviato con il collegamento attivo. Chrome ha verificato l’accesso a Appwrite con un account di prova, il cookie sicuro, la sessione dopo il ricaricamento, l’isolamento dei workspace e la pagina pubblica di Spiaggia 55. L’accesso del titolare usa le sue credenziali esistenti. I dati sintetici del collaudo sono stati rimossi.
+
+## 11 dicembre 2026 · Onboarding Appwrite
+
+Chiusa la checklist del progetto Studio55 sulla Console Appwrite. L’API riporta 14 eventi completati, 62 saltati e zero in attesa. I 22 gruppi possibili della Console hanno almeno uno stato risolto, quindi il calcolo della Console restituisce il 100% anche con le sezioni condizionali. Sono stati usati gli stati di onboarding ufficiali per le funzionalità facoltative non usate dal progetto. Dashboard e pagina pubblica di Spiaggia 55 hanno continuato a rispondere con HTTP 200.
