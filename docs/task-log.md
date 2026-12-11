@@ -15,3 +15,9 @@ Per il prossimo incarico aggiorna questo registro indicando risultati, verifica 
 Aggiunti il comando per generare solo la foto e il flusso piano più foto. Il provider online è AI Horde gratuito, con selezione modello, coda nello Studio e demo anonima esplicita. Le alternative locali sono Stable Diffusion e LocalAI. Il browser invia al provider il solo prompt fotografico. I test coprono consenso, protocollo, ricezione dell’immagine e passaggio nel laboratorio.
 
 La produzione Appwrite esegue `c815ab2`. Chromium ha verificato entrambi i comandi e il trasferimento della foto al laboratorio con una risposta campione. Una richiesta reale è stata accettata da AI Horde e la sua posizione in coda è apparsa nella dashboard Appwrite. Alla chiusura del collaudo la richiesta anonima era ancora in attesa. La suite Node comprende 33 test superati.
+
+## 11 dicembre 2026 · Foto reale per Spiaggia 55 e installazione Windows
+
+Generazione reale inviata da **Genera solo l’immagine** nell’Assistente Appwrite con AI Horde gratuito. La richiesta è terminata e la foto è stata scaricata dal pulsante di Studio55. Il JPG quadrato da 512 px mostra due sdraio in un paesaggio balneare generato. È un concept per Spiaggia 55, senza caricamento di foto della struttura o pubblicazione di una campagna. Le aziende e gli account temporanei del collaudo sono stati rimossi.
+
+Per Windows x64, `scripts/install-studio55-ai-windows.ps1` verifica gli SHA256 dei pacchetti ufficiali di OpenDesign, Ollama e Stable Diffusion CPU e prepara l’avvio su loopback. La sintassi PowerShell è stata controllata. Il PC collegato risulta ancora offline. Per il desktop locale il preset Stable Diffusion usa 512 px e 12 passaggi con una finestra di attesa più ampia.

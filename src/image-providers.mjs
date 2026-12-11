@@ -27,7 +27,7 @@ export function imageProviders() {
     return new Blob([Uint8Array.from(atob(encoded),char=>char.charCodeAt(0))],{type:mime[prefix]});
   }
   async function send(url,{body,headers={},signal}={}) {
-    const timeout=AbortSignal.timeout(url.startsWith(horde)?22000:240000);
+    const timeout=AbortSignal.timeout(url.startsWith(horde)?22000:600000);
     const response=await fetch(url,{
       method:body?'POST':'GET',credentials:'omit',redirect:'error',
       headers:{...headers,...(body?{'content-type':'application/json'}:{})},
@@ -51,7 +51,7 @@ export function imageProviders() {
         model:settings.model,prompt,n:1,size:'512x512',response_format:'b64_json'
       }})
       : await send('http://127.0.0.1:7860/sdapi/v1/txt2img',{signal,body:{
-        prompt,negative_prompt:'text, watermark, logo, distorted objects',width:768,height:768,steps:20,batch_size:1
+        prompt,negative_prompt:'text, watermark, logo, distorted objects',width:512,height:512,steps:12,batch_size:1
       }});
     return {image:decode(settings.provider==='localai'?result?.data?.[0]?.b64_json:result?.images?.[0])};
   }
