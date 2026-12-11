@@ -29,3 +29,5 @@ Allineato il checkout Windows al codice Appwrite `ff9df61` sul ramo `lavoro-offl
 ## 11 dicembre 2026 · Collegamento Appwrite sul PC Windows
 
 Aggiunto al server locale il collegamento autenticato al sito Appwrite esistente. `STUDIO55_APPWRITE_PROXY=true` usa il cookie Studio55 e richiede il normale accesso. Non serve una nuova chiave nell’ambiente Windows. La modalità a chiave rimane disponibile per un progetto di sviluppo dedicato.
+
+Sul PC Windows il server locale è avviato con il collegamento attivo. Chrome ha verificato l’accesso a Appwrite con un account di prova, il cookie sicuro, la sessione dopo il ricaricamento, l’isolamento dei workspace e la pagina pubblica di Spiaggia 55. L’accesso del titolare usa le sue credenziali esistenti. I dati sintetici del collaudo sono stati rimossi.
