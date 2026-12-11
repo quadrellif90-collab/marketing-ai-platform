@@ -41,3 +41,9 @@ Chiusa la checklist del progetto Studio55 sulla Console Appwrite. L’API riport
 Creato il bucket privato `studio55-media`. Tre file di concept per Spiaggia 55 sono accessibili al suo team: la foto JPG, un clip MP4 di quattro secondi e un file WebVTT italiano. La lettura anonima della foto è stata rifiutata. Il video `spiaggia55-concept-estate` ha profilo H.264 quadrato, rendizione HLS 512 × 512 pronta, sottotitoli italiani pronti e timeline disponibile. Il manifest HLS è stato verificato.
 
 Messaging ha il topic privato `studio55-avvisi` e il provider nativo `studio55-appwrite-push` attivo. I destinatari iscritti sono zero e non è stato inviato alcun messaggio. Il progetto resta Free. La creazione di un monitor HTTP è stata rifiutata da Appwrite perché i controlli sintetici richiedono un piano superiore. Il sito continua a usare lo stesso deployment.
+
+## 11 dicembre 2026 · Analytics e servizi Appwrite rimanenti
+
+Attivata la proprietà web `studio55-web-analytics` per `https://studio55.fra.appwrite.run`, con identificazione utenti disattivata. Le metriche Appwrite riportano una occorrenza dell’evento sintetico `studio55_setup_check` e zero utenti identificati. La PWA non incorpora il tracciamento delle visite. La dashboard pubblica risponde con HTTP 200 e l’organizzazione è sul piano Free.
+
+La funzione `studio55` serve la PWA esistente. Appwrite Sites ha zero istanze. Il progetto usa la piattaforma Web/PWA e un solo database TablesDB. I controlli sintetici di Appwrite Monitors richiedono un piano superiore. Nessun nuovo collegamento Reviews o commento automatico è stato attivato su GitHub, che conserva i sorgenti. Il 100% dell’onboarding indica che tutte le voci della checklist sono state risolte, comprese quelle facoltative segnate come saltate.
