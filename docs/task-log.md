@@ -35,3 +35,9 @@ Sul PC Windows il server locale è avviato con il collegamento attivo. Chrome ha
 ## 11 dicembre 2026 · Onboarding Appwrite
 
 Chiusa la checklist del progetto Studio55 sulla Console Appwrite. L’API riporta 14 eventi completati, 62 saltati e zero in attesa. I 22 gruppi possibili della Console hanno almeno uno stato risolto, quindi il calcolo della Console restituisce il 100% anche con le sezioni condizionali. Sono stati usati gli stati di onboarding ufficiali per le funzionalità facoltative non usate dal progetto. Dashboard e pagina pubblica di Spiaggia 55 hanno continuato a rispondere con HTTP 200.
+
+## 11 dicembre 2026 · Storage, Messaging e Videos attivati su Appwrite
+
+Creato il bucket privato `studio55-media`. Tre file di concept per Spiaggia 55 sono accessibili al suo team: la foto JPG, un clip MP4 di quattro secondi e un file WebVTT italiano. La lettura anonima della foto è stata rifiutata. Il video `spiaggia55-concept-estate` ha profilo H.264 quadrato, rendizione HLS 512 × 512 pronta, sottotitoli italiani pronti e timeline disponibile. Il manifest HLS è stato verificato.
+
+Messaging ha il topic privato `studio55-avvisi` e il provider nativo `studio55-appwrite-push` attivo. I destinatari iscritti sono zero e non è stato inviato alcun messaggio. Il progetto resta Free. La creazione di un monitor HTTP è stata rifiutata da Appwrite perché i controlli sintetici richiedono un piano superiore. Il sito continua a usare lo stesso deployment.
