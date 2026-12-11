@@ -25,3 +25,7 @@ Per Windows x64, `scripts/install-studio55-ai-windows.ps1` verifica gli SHA256 d
 ## 11 dicembre 2026 · Installazione e collaudo sul PC Windows
 
 Allineato il checkout Windows al codice Appwrite `ff9df61` sul ramo `lavoro-offline`. Installati OpenDesign 0.27.4, Ollama 0.40.21 e Stable Diffusion CPU con il modello verificato. L’app locale ha generato con Chrome e scaricato un JPG da 512 × 512. Il test ha usato un workspace sintetico per l’accesso e il vero motore locale su loopback per la foto. Il checkout locale è privo di configurazione Appwrite, per l’accesso ai dati reali serve ancora `.env.local`. Nessun piano a pagamento attivato.
+
+## 11 dicembre 2026 · Collegamento Appwrite sul PC Windows
+
+Aggiunto al server locale il collegamento autenticato al sito Appwrite esistente. `STUDIO55_APPWRITE_PROXY=true` usa il cookie Studio55 e richiede il normale accesso. Non serve una nuova chiave nell’ambiente Windows. La modalità a chiave rimane disponibile per un progetto di sviluppo dedicato.

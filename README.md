@@ -50,7 +50,9 @@ Usa Git e Node.js 24. Esegui `npm ci` una prima volta con la rete disponibile. I
 npm run dev
 ```
 
-Apri [Studio55 locale](http://127.0.0.1:3000/laboratorio/). L’anteprima della schermata iniziale si avvia anche offline. Per usare accesso, aziende e campagne Appwrite, copia `.env.example` in `.env.local` e compila `APPWRITE_LOCAL_KEY`. Crea la chiave nel progetto Appwrite con gli scope `rows.read`, `rows.write` e `sessions.write`. La chiave resta sul tuo PC, e il server accetta connessioni solo da quel PC. Con il progetto `studio55` le modifiche della dashboard locale operano sui dati reali dell’azienda selezionata. Usa un’azienda di prova per lo sviluppo. La PWA di produzione mantiene il suo flusso di bozze offline.
+Apri [Studio55 locale](http://127.0.0.1:3000/laboratorio/). L’anteprima della schermata iniziale si avvia anche offline. Per usare i dati dell’Appwrite esistente, metti `STUDIO55_APPWRITE_PROXY=true` in `.env.local` e riavvia `npm run dev`. Poi accedi con lo stesso account di Studio55 online. Il server locale inoltra le richieste API della dashboard al sito Appwrite esistente e conserva la sessione del browser su loopback. Le modifiche operano sui dati reali dell’azienda selezionata. Usa un’azienda di prova per lo sviluppo.
+
+Per il collegamento diretto alle API di un progetto Appwrite, copia `.env.example` in `.env.local` e configura endpoint, progetto e `APPWRITE_LOCAL_KEY`. Crea la chiave con gli scope `rows.read`, `rows.write` e `sessions.write`. La chiave resta sul PC. La PWA di produzione mantiene il suo flusso di bozze offline.
 
 Prima del rilascio, esegui `npm run check`, `npm test` e `npx playwright install chromium` seguito da `npm run test:e2e`. Dopo aver ottenuto le dipendenze, puoi ripetere i test offline. L’agente che riprende il progetto parte da `main` e legge [AGENTS.md](AGENTS.md).
 
