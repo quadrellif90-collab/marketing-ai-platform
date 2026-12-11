@@ -21,3 +21,7 @@ La produzione Appwrite esegue `c815ab2`. Chromium ha verificato entrambi i coman
 Generazione reale inviata da **Genera solo l’immagine** nell’Assistente Appwrite con AI Horde gratuito. La richiesta è terminata e la foto è stata scaricata dal pulsante di Studio55. Il JPG quadrato da 512 px mostra due sdraio in un paesaggio balneare generato. È un concept per Spiaggia 55, senza caricamento di foto della struttura o pubblicazione di una campagna. Le aziende e gli account temporanei del collaudo sono stati rimossi.
 
 Per Windows x64, `scripts/install-studio55-ai-windows.ps1` verifica gli SHA256 dei pacchetti ufficiali di OpenDesign, Ollama e Stable Diffusion CPU e prepara l’avvio su loopback. La sintassi PowerShell è stata controllata. Il PC collegato risulta ancora offline. Per il desktop locale il preset Stable Diffusion usa 512 px e 12 passaggi con una finestra di attesa più ampia.
+
+## 11 dicembre 2026 · Installazione e collaudo sul PC Windows
+
+Allineato il checkout Windows al codice Appwrite `ff9df61` sul ramo `lavoro-offline`. Installati OpenDesign 0.27.4, Ollama 0.40.21 e Stable Diffusion CPU con il modello verificato. L’app locale ha generato con Chrome e scaricato un JPG da 512 × 512. Il test ha usato un workspace sintetico per l’accesso e il vero motore locale su loopback per la foto. Il checkout locale è privo di configurazione Appwrite, per l’accesso ai dati reali serve ancora `.env.local`. Nessun piano a pagamento attivato.
