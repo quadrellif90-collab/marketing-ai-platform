@@ -85,3 +85,7 @@ La conferma di pubblicazione mostra il payload effettivo, inclusi grafica, prezz
 I link di condivisione passano al modulo un canale da una lista chiusa. Le richieste nate da un link riportano il canale. I link generici conservano la provenienza diretta. La dashboard filtra per campagna, stato, canale e scadenza, mostra richieste e conferme ed esporta un CSV aggregato senza dati di contatto. Titolari e amministratori possono salvare una nota interna, una data per ricontattare e lo stato usando la versione Appwrite. I dati dei clienti rimangono nel CRM.
 
 Rilascio applicativo `927e995` attivo su Appwrite Free. Il collaudo HTTPS ha verificato la provenienza WhatsApp, le note visibili solo nel CRM, il promemoria e il rifiuto di una versione obsoleta. Rimossi i dati sintetici. Passano 36 test Node e il collaudo browser da telefono, con copia del link e CSV. Il PC Windows risultava offline.
+
+## 12 dicembre 2026 · Studio multi-azienda, modelli e revisioni
+
+Portafoglio autorizzato per azienda, ruoli Approvatore e Operatore, gestione membri, configurazione dei settori e delle etichette CRM, modelli portabili senza contenuto privato, regole AI con limite di risposta online, approvazione vincolata al contenuto e analisi di due varianti condivise. Le note e i responsabili restano nel CRM. L’attivazione del blocco pubblicazione è per azienda e l’impostazione predefinita conserva il flusso precedente. Il riepilogo delle aziende consulta fino a 50 righe recenti per elenco.

@@ -293,3 +293,82 @@ test('campaign link attribution stays on the form and accepts only known channel
   assert.equal((await request('campagna/campaign-id/richiesta?canale=altro',{method:'POST',data})).status,201);
   assert.equal(created[1].source,'direct');
 });
+
+test('workspace separates operator and approver, invalidates a changed approval and attributes test variants',async t=>{
+  const team='team',other='other',campaign='campaign';
+  let seq=0,staged;
+  const rows=new Map();
+  const key=(table,id)=>'https://appwrite.example/v1/tablesdb/studio55-mirror/tables/'+table+'/rows/'+id;
+  function put(table,id,object,studio){
+    rows.set(key(table,id),{$id:id,$updatedAt:'v'+(++seq),studio,payload:JSON.stringify(object)});
+  }
+  put('studio-workspaces',team,{name:'Stabilimento',catalog:[{name:'Riservato',price:32000}],business:{requireReview:true,services:['template']}});
+  put('studio-workspaces',other,{name:'Altra azienda'});
+  const data={input:{offer:'Feriale',brand:'Stabilimento',price:'279',list:'320',comparable:true},booking:true,compare:true,status:'draft'};
+  const created=[];
+  t.mock.method(globalThis,'fetch',async(address,options)=>{
+    const url=new URL(address);
+    const actor=options.headers['X-Appwrite-Session'];
+    if(url.pathname.endsWith('/account'))return Response.json({$id:actor,name:actor});
+    if(url.pathname.includes('/memberships')){
+      const entered=url.pathname.includes('/teams/team/');
+      const roles={manager:'owner',editor:'editor',reviewer:'approver',operator:'operator'};
+      return Response.json({memberships:entered&&roles[actor]?[{userId:actor,confirm:true,roles:[roles[actor]]}]:[]});
+    }
+    if(url.pathname.endsWith('/transactions')&&options.method==='POST')return Response.json({$id:'tx'});
+    if(url.pathname.endsWith('/transactions/tx')){
+      if(JSON.parse(options.body).commit){rows.set(staged.key,staged.row);staged=null;}
+      return Response.json({});
+    }
+    if(options.method==='PATCH'){
+      const {data}=JSON.parse(options.body);
+      const old=rows.get(address);
+      staged={key:address,row:{...old,...data,$updatedAt:'v'+(++seq)}};
+      return Response.json(staged.row);
+    }
+    if(options.method==='POST'&&url.pathname.endsWith('/rows')){
+      const {rowId,data}=JSON.parse(options.body);
+      const addr=address+'/'+rowId;
+      const record={$id:rowId,$updatedAt:'v'+(++seq),...data};
+      rows.set(addr,record);
+      if(address.includes('studio-requests'))created.push(JSON.parse(data.payload));
+      return Response.json(record);
+    }
+    return rows.has(address)?Response.json(rows.get(address)):Response.json({}, {status:404});
+  });
+  const call=(path,cookie,method='GET',data)=>request('api/aziende/'+path,{cookie,method,data});
+  const read=(id,actor,part='')=>call(id+part,actor);
+  const draftPath=team+'/campagne/'+campaign;
+  const saved=await call(draftPath,'editor','PUT',data);
+  assert.equal(saved.status,201);
+  const version=(await saved.json()).updatedAt;
+  assert.equal((await read(other,'editor')).status,403);
+  const limited=await(await read(team,'operator')).json();
+  assert.deepEqual(limited.catalog,[]);
+  assert.equal((await call(draftPath,'operator')).status,403);
+  assert.equal((await call(draftPath,'reviewer')).status,403);
+  assert.equal((await call(team+'/riscrivi','editor','POST',{prompt:'Prova'})).status,403);
+  assert.equal((await call(draftPath,'manager','PUT',{...data,version,status:'published'})).status,409);
+  const submitted=await call(team+'/revisioni/'+campaign,'editor','POST',{action:'submit',version});
+  assert.equal(submitted.status,200);
+  const pending=await submitted.json();
+  assert.equal(pending.state,'pending');
+  assert.equal((await call(team+'/revisioni/'+campaign,'editor','POST',{action:'approve',version:pending.updatedAt})).status,403);
+  const final=await call(team+'/revisioni/'+campaign,'reviewer','POST',{action:'approve',version:pending.updatedAt});
+  assert.equal(final.status,200);
+  const approved=await final.json();
+  assert.equal(approved.state,'approved');
+  assert.equal(approved.alternatives.length,2);
+  assert.equal((await call(draftPath,'manager','PUT',{...data,title:'Prezzo cambiato',version:approved.updatedAt,status:'published'})).status,409);
+  assert.equal((await call(draftPath,'manager','PUT',{...data,version:approved.updatedAt,status:'published'})).status,200);
+  const variant=await request('campagna/'+campaign+'?variante=savings&canale=whatsapp');
+  const html=await variant.text();
+  assert.match(html,/Risparmia 41/);
+  assert.match(html,/canale=whatsapp&amp;variante=savings/);
+  const form=await request('campagna/'+campaign+'/richiesta?variante=savings&canale=whatsapp',{
+    method:'POST',data:{name:'Cliente prova',email:'tenant-test@example.invalid',consent:true}
+  });
+  assert.equal(form.status,201);
+  assert.equal(created[0].variant,'savings');
+  assert.equal(created[0].source,'whatsapp');
+});

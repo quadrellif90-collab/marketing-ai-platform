@@ -25,6 +25,14 @@ Nella campagna pubblicata, **Condividi per canale** genera link distinti per Ins
 
 In **Impostazioni → Uso offline** vedi il numero delle bozze in coda. Se la stessa campagna è cambiata online, confronta i due testi e salva la tua versione come nuova bozza, oppure scegli la versione online. La coda è cifrata sul dispositivo. Dopo la sincronizzazione la campagna è disponibile agli altri dispositivi autorizzati.
 
+### Più aziende, team e approvazioni
+
+In **Altro → Portafoglio aziende** puoi passare tra aziende e vedere le bozze, le approvazioni, le scadenze e le richieste da assegnare visibili al tuo ruolo. In **Impostazioni → Membri e inviti**, il titolare gestisce accessi e ruoli. L’approvatore accede a portafoglio e revisioni. L’operatore gestisce portafoglio e richieste, con responsabile, stato, promemoria e motivo della chiusura.
+
+In **Impostazioni → Processi, settore e permessi AI**, scegli un settore, modifica i campi dell’offerta e i nomi degli stati delle richieste. Puoi decidere chi pubblica, rendere obbligatoria la revisione e limitare i motori di testo e la lunghezza delle risposte online. **Invia in approvazione** salva la bozza. Se il kit cambia, serve una nuova approvazione. I commenti e le decisioni sono visibili nella schermata **Approvazioni**. Quando una campagna è già pubblicata, duplicala per approvare una nuova versione.
+
+Puoi salvare obiettivo, canale, formato, stile e checklist come modello. **Esporta struttura** prepara un JSON portabile senza clienti, listini, credenziali o testi aziendali. Se vuoi confrontare **Esperienza** e **Risparmio**, abilita il confronto su una campagna con listino comparabile e modulo attivo, poi condividi i due link distinti. Le varianti di confronto usano soltanto testo, con la stessa struttura. Nei risultati trovi richieste e conferme per variante. I dati sono osservativi e dipendono da come distribuisci i link.
+
 ### Assistente AI
 
 Apri **Assistente AI** nel workspace. Da un incarico produce strategia, azioni, metriche, testo e direzione fotografica. Ogni piano completato online entra nella memoria aziendale. Seleziona un piano salvato per riprenderlo, oppure salva una revisione per registrare il testo e le decisioni aggiornati. Puoi trasferire testo e foto al laboratorio prima di pubblicare.

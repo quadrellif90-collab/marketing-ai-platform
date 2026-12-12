@@ -89,3 +89,7 @@ Anteprima pubblica prima della conferma, ricerca per titolo e stato e duplicazio
 ### Risultati delle campagne e follow-up
 
 Link per canale, attribuzione delle richieste, conteggi per fonte e campagna, note interne, promemoria, filtri ed export aggregato. I risultati si basano sui moduli ricevuti tramite Studio55 e sulle conferme registrate manualmente.
+
+### Studio multi-azienda e processi configurabili
+
+Il portafoglio riassume i dati operativi disponibili al ruolo. Ogni azienda può configurare campi di settore, nomi delle fasi CRM, regole di revisione e motori. I modelli copiabili preservano soltanto la struttura. Le approvazioni sono associate al contenuto effettivo della campagna. Le varianti Esperienza e Risparmio hanno link espliciti e conteggi osservativi. Quota e capacità vanno misurate con l’uso reale di più aziende sul piano Free.

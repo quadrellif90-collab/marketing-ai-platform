@@ -1,4 +1,4 @@
-export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,attachPhoto,owner,file,planner,imageProviders,ai,generateLocalAI}) {
+export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,attachPhoto,owner,file,planner,imageProviders,ai,generateLocalAI,allowed}) {
   const form=get('assistant-brief');
   const provider=get('assistant-provider');
   const model=get('assistant-model');
@@ -188,6 +188,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const raw=Object.fromEntries(new FormData(form));
     const data=planner.brief(raw);
     const kind=provider.value;
+    if(!allowed(kind))throw Error('Motore AI disabilitato per questa azienda.');
     const selectedModel=model.value.trim();
     const previous=selected?[selected,...records.filter(item=>item.id!==selected.id)]:records;
     const context=kind==='kilo'?planner.prompt(data,{sector:company.sector},[]):planner.prompt(data,company,previous);

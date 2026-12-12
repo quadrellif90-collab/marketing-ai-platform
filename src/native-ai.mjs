@@ -129,14 +129,14 @@ export async function aiSettings(request,section,profiles,body,json,bad) {
   return bad('Metodo non consentito.',405);
 }
 
-export async function rewriteOnline({key,prompt,format,model=freeRouter},profiles,json,bad) {
+export async function rewriteOnline({key,prompt,format,maxTokens,model=freeRouter},profiles,json,bad) {
   const structured=format==='marketing-plan';
   if(!freeModel(model))return bad('Scegli un modello OpenRouter gratuito.');
   if(typeof prompt!=='string' || !prompt.trim() || prompt.length>(structured?12000:4500))return bad('Controlla il brief.');
   const credential=key===undefined?(await profiles.get('openrouter'))?.key:key;
   if(!validKey('openrouter',credential))return bad('Collega OpenRouter in Impostazioni AI.',422);
   const response=await upstream('/chat/completions',{method:'POST',headers:bearer(credential),
-    body:JSON.stringify({model,messages:[{role:'user',content:prompt}],max_tokens:structured?2200:500,stream:false})});
+    body:JSON.stringify({model,messages:[{role:'user',content:prompt}],max_tokens:Math.min(structured?2200:500,maxTokens??2200),stream:false})});
   if([401,403].includes(response.status))return bad('OpenRouter ha rifiutato la chiave. Controlla il collegamento.',422);
   if(response.status===429)return bad('Quota gratuita OpenRouter esaurita. Riprova più tardi.',429);
   if(!response.ok)return bad('Modello gratuito non disponibile. Prova il router automatico.',503);

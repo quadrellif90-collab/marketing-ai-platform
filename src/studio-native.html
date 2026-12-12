@@ -50,6 +50,8 @@
             <button id="studio-menu" type="button" aria-controls="studio-more" aria-expanded="false"><span aria-hidden="true">•••</span>Altro</button>
           </div>
           <div id="studio-more" class="nav-secondary">
+            <button data-panel="portfolio">Portafoglio aziende</button>
+            <button data-panel="approvals">Approvazioni</button>
             <button data-panel="builder">Proposte e grafiche</button>
             <button data-panel="calendar">Calendario</button>
             <button data-panel="catalog">Listino e offerte</button>
@@ -60,6 +62,8 @@
         </nav>
         <div class="workspace-content">
         <section id="today" aria-label="Oggi"></section>
+        <section id="portfolio" class="card flow" hidden><h2>Portafoglio aziende</h2><p id="portfolio-status" role="status"></p><div id="portfolio-list"></div></section>
+        <section id="approvals" class="card flow" hidden><h2>Approvazioni</h2><p id="approval-status" role="status"></p><div id="approval-list"></div></section>
         <section id="assistant" hidden>
           <div class="layout">
             <form id="assistant-brief" class="card flow">
@@ -130,8 +134,16 @@
         <section id="builder" class="layout" hidden>
           <form id="brief" class="card flow">
             <h2>Definisci l’offerta</h2>
+            <details id="recipe-tools"><summary>Modelli di campagna</summary>
+              <label>Modello salvato<select id="choose-recipe"></select></label>
+              <div class="actions"><button id="apply-recipe" type="button" class="quiet">Usa modello</button><button id="export-recipe" type="button" class="quiet">Esporta struttura</button></div>
+              <label>Struttura JSON<input id="import-recipe-file" type="file" accept="application/json,.json"></label>
+              <button id="import-recipe" type="button" class="quiet">Usa struttura importata</button>
+              <p id="recipe-checks" role="status"></p>
+            </details>
             <p id="quick-brief-label" class="hint" hidden>Fase 1 di 2 · Conferma i dati dell’offerta, poi scegli la proposta.</p>
             <details id="offer-catalog"><summary>Usa una voce del listino</summary><label>Cerca voce<input id="offer-rate-search" type="search"></label><label>Voce<select id="offer-rate"></select></label><button id="apply-rate" type="button" class="quiet">Usa nel brief</button></details>
+            <div id="rate-provenance" hidden><p id="rate-source-label" class="hint"></p><button id="unlink-rate" type="button" class="quiet">Scollega fonte del listino</button></div>
             <label>Obiettivo<select name="goal"><option value="book">Più prenotazioni</option><option value="sell">Più vendite</option><option value="return">Far tornare i clienti</option></select></label>
             <div class="pair"><label>Canale<select name="channel"><option value="">Da scegliere</option><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="google">Google</option><option value="web">Sito web</option></select></label><label>Data editoriale<input name="editorialDate" type="date"></label></div>
             <label>Nome dell’offerta<input name="offer" maxlength="120" required placeholder="Es. Una settimana al mare"></label>
@@ -139,6 +151,7 @@
             <div class="pair"><label>Pubblico<input name="audience" maxlength="120" placeholder="Es. Famiglie"></label><label>Periodo<input name="period" maxlength="120" placeholder="Es. Dal 7 al 13 giugno"></label></div>
             <div class="pair"><label>Pubblica dal (UTC)<input name="startsDate" type="date"></label><label>Visibile fino al (UTC)<input name="endsDate" type="date"></label></div>
             <label>Condizioni<textarea name="conditions" rows="2" maxlength="800" placeholder="Es. Offerta valida in zona C"></textarea></label>
+            <details id="sector-details" hidden><summary>Dati specifici dell’attività</summary><div id="sector-fields" class="flow"></div></details>
             <h3>Prezzi e margine</h3>
 
             <div class="pair"><label>Prezzo obiettivo facoltativo (€)<input name="price" inputmode="decimal" placeholder="279"></label><label>Listino (€)<input name="list" inputmode="decimal" placeholder="320"></label></div>
@@ -171,11 +184,14 @@
                 <div class="actions"><button id="copy-ai-brief" type="button" class="quiet">Copia brief per l’AI</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Apri ChatGPT</a></div>
                 <p class="hint">Per ChatGPT o un’altra AI online, incolla il brief con il tuo account e riporta il risultato in «Testo della campagna». Verifica prezzi e condizioni prima di pubblicare.</p>
               </details>
-              <div class="publish-box"><label class="inline"><input id="booking" type="checkbox"> Raccogli richieste di prenotazione nella pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="publish" type="button" class="quiet">Anteprima e pubblica</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><button id="copy-campaign-link" type="button" class="quiet" hidden>Copia link pubblico</button> <a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a> <button id="campaign-requests" type="button" class="quiet" hidden>Richieste della campagna</button>
+              <div class="publish-box">
+                <label class="inline"><input id="compare-campaign" type="checkbox"> Confronta esperienza e risparmio con due link di prova</label>
+                <label class="inline"><input id="booking" type="checkbox"> Raccogli richieste di prenotazione nella pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="send-for-review" type="button" class="quiet">Invia in approvazione</button><button id="publish" type="button" class="quiet">Anteprima e pubblica</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><button id="copy-campaign-link" type="button" class="quiet" hidden>Copia link pubblico</button> <a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a> <button id="campaign-requests" type="button" class="quiet" hidden>Richieste della campagna</button>
                 <details id="campaign-sharing" hidden><summary>Condividi per canale</summary>
                   <label>Canale del link<select id="share-channel"></select></label>
                   <div class="actions"><button id="copy-channel-link" type="button" class="quiet">Copia link del canale</button><button id="share-channel-link" type="button">Condividi link</button></div>
                   <p class="hint">Il link identifica il canale nelle richieste inviate dal modulo.</p>
+                  <div id="compare-links" class="actions" hidden><button id="copy-variant-experience" type="button" class="quiet">Copia link Esperienza</button><button id="copy-variant-savings" type="button" class="quiet">Copia link Risparmio</button></div>
                 </details>
               </div>
             </div>
@@ -274,6 +290,26 @@
             </details>
           </section>
           <h3>Gestione azienda</h3>
+          <details id="organization-settings"><summary>Processi, settore e permessi AI</summary>
+            <form id="organization-form" class="flow">
+              <label>Modello di settore<select name="sector"></select></label>
+              <div id="organization-fields" class="flow"></div>
+              <div id="organization-states" class="pair"></div>
+              <label class="inline"><input name="requireReview" type="checkbox"> Richiedi l’approvazione prima di pubblicare</label>
+              <label class="inline"><input name="ownerPublishes" type="checkbox"> Riserva pubblicazione e archiviazione al titolare</label>
+              <fieldset><legend>Motori testo ammessi</legend><div id="organization-ai" class="flow"></div></fieldset>
+              <label>Limite di token per risposta AI online<input name="limit" type="number" min="300" max="2200" required></label>
+              <button>Salva configurazione aziendale</button>
+            </form>
+            <form id="recipe-save-form" class="flow">
+              <label>Nome modello<input name="name" maxlength="60" required></label>
+              <label class="inline"><input name="checks" type="checkbox" value="price"> Verifica prezzo e margine</label>
+              <label class="inline"><input name="checks" type="checkbox" value="availability"> Verifica disponibilità</label>
+              <label class="inline"><input name="checks" type="checkbox" value="conditions"> Verifica condizioni</label>
+              <button>Salva impostazioni della campagna aperta come modello</button>
+            </form>
+            <ul id="saved-recipe-list"></ul>
+          </details>
           <details id="brand-settings"><summary>Identità aziendale</summary>
             <form id="brand-form" class="flow">
               <div class="pair"><label>Tono<input name="tone" maxlength="160"></label><label>Pubblico abituale<input name="audience" maxlength="160"></label></div>
@@ -293,8 +329,9 @@
             <button id="configure-vault" class="quiet">Attiva o sblocca la copia</button><button id="sync" class="quiet">Sincronizza bozze</button>
             <p id="sync-status" role="status"></p><div id="sync-conflicts"></div>
           </details>
-          <details id="members-menu"><summary>Invita un membro</summary>
-            <form id="invite" class="pair"><label>Email<input type="email" name="email" required></label><label>Ruolo<select name="role"><option value="editor">Editor</option><option value="viewer">Lettore</option><option value="admin">Amministratore</option></select></label><button>Invia invito</button></form>
+          <details id="members-menu"><summary>Membri e inviti</summary>
+            <div id="team-members" class="flow"></div>
+            <form id="invite" class="pair"><label>Email<input type="email" name="email" required></label><label>Ruolo<select name="role"><option value="editor">Editor</option><option value="viewer">Lettore</option><option value="admin">Amministratore</option><option value="approver">Approvatore</option><option value="operator">Operatore richieste</option></select></label><button>Invia invito</button></form>
           </details>
           <details><summary>Archivio e importazione</summary>
             <label>Archivio JSON Studio55<input id="import-file" type="file" accept="application/json,.json"></label><button id="import" class="quiet">Importa nell’azienda aperta</button>
@@ -315,6 +352,7 @@
         <p id="review-price"></p><p id="review-conditions"></p>
       </article>
       <dl class="review-facts"><div><dt>Visibilità</dt><dd id="review-visibility"></dd></div><div><dt>Richieste di prenotazione</dt><dd id="review-booking"></dd></div></dl>
+      <div id="review-alternatives" class="flow"></div>
       <div class="actions"><button id="review-confirm" type="button">Conferma pubblicazione</button><button type="submit" class="quiet">Torna alle modifiche</button></div>
       <p id="review-status" class="hint" role="status"></p>
     </form>

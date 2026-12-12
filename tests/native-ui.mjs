@@ -26,6 +26,8 @@ let oauthChecked=false,kiloChecked=false;
 const user={id:'qa-user',name:'QA',email:'qa@example.invalid'};
 const company={id,name:'Spiaggia 55 Bellaria',sector:'Turismo',role:'owner',updatedAt:'v1',
   catalog:[{name:'Giornata in spiaggia',price:32000}],archive:{}};
+const second={...company,id:'studio-retail',name:'Negozio pilota',sector:'Commercio',catalog:[],role:'editor'};
+const reviews=new Map();
 const campaigns=new Map();
 let queuePhoto=null;
 const booking={id:'request-1',campaignId:'test-campaign',campaign:'Giornata in spiaggia',
@@ -38,7 +40,29 @@ await context.route('**/laboratorio/api/**',async route=>{
   const body=request.postDataJSON();
   let json;
   if(path==='me')json=user;
-  else if(path==='aziende')json=[company];
+  else if(path==='aziende')json=[company,second];
+  else if(path==='aziende/'+second.id)json=second;
+  else if(path.endsWith('/panoramica')){
+    const target=path.includes(second.id)?second:company;
+    json={role:target.role,review:1,drafts:2,expiring:0,unassigned:1,partial:false};
+  } else if(path==='aziende/'+id+'/organizzazione'){
+    assert.equal(body.version,company.updatedAt);
+    json={business:body.business,updatedAt:crypto.randomUUID()};
+    Object.assign(company,json);
+  } else if(path==='aziende/'+id+'/revisioni')json=[...reviews.values()];
+  else if(path.startsWith('aziende/'+id+'/revisioni/')){
+    const campaign=path.split('/').at(-1);
+    if(method==='GET')json=reviews.get(campaign);
+    else {
+      const row=campaigns.get(campaign);
+      assert.equal(body.version,row.updatedAt);
+      row.updatedAt=crypto.randomUUID();
+      const state=body.action==='submit'?'pending':'approved';
+      const review=[...(reviews.get(campaign)?.review??[]),{state,by:'QA',at:new Date().toISOString(),note:body.note}];
+      json={...row,state,review};
+      reviews.set(campaign,json);
+    }
+  }
   else if(path==='aziende/'+id)json=company;
   else if(path==='aziende/'+id+'/assistente')json=[];
   else if(path==='aziende/'+id+'/immagine-ai')json=queuePhoto;
@@ -280,6 +304,44 @@ try {
   await page.getByText('Immagine pronta per la revisione.').waitFor();
   await page.getByRole('button',{name:'Porta la foto nella campagna'}).click();
   await page.getByText(/Foto pronta. Compila/).waitFor();
+  await noOverflow();
+  await gotoPanel('Portafoglio aziende');
+  const secondCompany=page.locator('#portfolio-list article').filter({hasText:'Negozio pilota'});
+  await secondCompany.getByRole('button',{name:'Apri azienda'}).click();
+  await page.getByRole('heading',{name:'Negozio pilota',exact:true}).waitFor();
+  await page.locator('#workspaces').selectOption(id);
+  await page.getByRole('heading',{name:'Spiaggia 55 Bellaria',exact:true}).waitFor();
+  await gotoPanel('Impostazioni');
+  await page.getByText('Processi, settore e permessi AI',{exact:true}).click();
+  await page.locator('#organization-form [name=sector]').selectOption('beach');
+  await page.locator('#organization-form [name=field0]').fill('Fila e settore');
+  await page.locator('#organization-form [name=requireReview]').check();
+  await page.getByRole('button',{name:'Salva configurazione aziendale'}).click();
+  await page.getByText('Configurazione aziendale salvata.').waitFor();
+  assert.equal(company.business.fields[0],'Fila e settore');
+  await gotoPanel('Oggi');
+  await page.getByRole('button',{name:'Nuova campagna',exact:true}).click();
+  await page.getByLabel('Nome dell’offerta',{exact:true}).fill('Offerta stagione QA');
+  await page.getByText('Dati specifici dell’attività',{exact:true}).click();
+  await page.getByLabel('Fila e settore',{exact:true}).fill('Zona A');
+  await page.getByRole('button',{name:'Genera tre proposte'}).click();
+  await page.getByRole('button',{name:'Invia in approvazione'}).click();
+  await page.getByText('Bozza inviata in approvazione.').waitFor();
+  await page.getByText('Offerta stagione QA da Spiaggia 55 Bellaria · In approvazione',{exact:true}).click();
+  await page.getByRole('button',{name:'Approva versione'}).waitFor();
+  await page.screenshot({path:join(artifacts,'08-mobile-approvazioni.png'),fullPage:true,scale:'css'});
+  company.role='approver';
+  await page.reload();
+  await page.getByRole('heading',{name:'Approvazioni',exact:true}).waitFor();
+  await page.getByText('Offerta stagione QA da Spiaggia 55 Bellaria · In approvazione',{exact:true}).click();
+  await page.getByRole('button',{name:'Approva versione'}).click();
+  await page.getByText('Versione approvata.').waitFor();
+  assert.equal([...reviews.values()][0].state,'approved');
+  assert.equal(await page.locator('[data-panel="assistant"]').isVisible(),false);
+  company.role='operator';
+  await page.reload();
+  await page.getByRole('heading',{name:'Richieste di prenotazione',exact:true}).waitFor();
+  assert.equal(await page.locator('[data-panel="history"]').isVisible(),false);
   await noOverflow();
   assert.deepEqual(errors,[]);
   console.log('Studio55 UI: mobile navigation, settings, OpenRouter and Kilo PKCE callbacks, saved preferences, private field, campaign kit, brand, photo resume, booking, offline conflicts and desktop breakpoints passed. '+artifacts);

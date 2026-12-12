@@ -247,3 +247,10 @@
 .studio-app #request-campaign-summary:not(:empty) {margin-block:.65rem}
 .studio-app .request-record .request-meta {display:block;margin-block:.2rem .35rem}
 .studio-app #request-filter-box fieldset {margin-bottom:0}
+
+.studio-app .approval-entry {padding-block:.65rem}
+.studio-app .approval-entry img {display:block;max-width:min(100%,24rem);max-height:24rem;object-fit:contain}
+.studio-app .approval-entry button {margin-right:.5rem}
+.studio-app #sector-fields label {margin-block:.65rem}
+.studio-app #approval-list ol {padding-left:1.35rem}
+.studio-app #portfolio-list .record {gap:1rem}

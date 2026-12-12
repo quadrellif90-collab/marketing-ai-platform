@@ -78,7 +78,7 @@ export async function kiloConnection(request,section,profiles,body,json,bad) {
   });
 }
 
-export async function rewriteKilo({model=kiloDefault,prompt,format,allowKilo},profiles,json,bad) {
+export async function rewriteKilo({model=kiloDefault,prompt,format,maxTokens,allowKilo},profiles,json,bad) {
   const structured=format==='marketing-plan';
   if(!freeKilo(model))return bad('Scegli un modello Kilo gratuito.');
   if(allowKilo!==true)return bad('Conferma l’invio del brief a Kilo Free.');
@@ -108,7 +108,7 @@ export async function rewriteKilo({model=kiloDefault,prompt,format,allowKilo},pr
   }
   const response=await upstream('/chat/completions',{method:'POST',
     headers:{authorization:'Bearer '+credentials.access,'content-type':'application/json'},
-    body:JSON.stringify({model,messages:[{role:'user',content:prompt}],max_tokens:structured?2200:500,stream:false})}).catch(()=>null);
+    body:JSON.stringify({model,messages:[{role:'user',content:prompt}],max_tokens:Math.min(structured?2200:500,maxTokens??2200),stream:false})}).catch(()=>null);
   if(response?.status===429)return bad('Quota gratuita Kilo esaurita. Riprova più tardi.',429);
   if([401,403].includes(response?.status))return bad('Kilo ha rifiutato il collegamento. Controlla l’autorizzazione.',422);
   if(!response?.ok)return bad('Modello Kilo gratuito temporaneamente non disponibile.',503);

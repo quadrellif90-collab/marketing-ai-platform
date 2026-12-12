@@ -26,5 +26,11 @@ export function bookingInsights() {
     }
     return [...groups.values()].sort((a,b)=>b.total-a.total||a.label.localeCompare(b.label,'it'));
   }
-  return {sources,states,source,date,campaign,select,summarize};
+  function summarizeVariants(rows){
+    return [['experience','Esperienza'],['savings','Risparmio']].flatMap(([key,label])=>{
+      const group=rows.filter(item=>item.variant===key);
+      return group.length?[{label,total:group.length,confirmed:group.filter(item=>item.status==='confirmed').length}]:[];
+    });
+  }
+  return {sources,states,source,date,campaign,select,summarize,summarizeVariants};
 }
