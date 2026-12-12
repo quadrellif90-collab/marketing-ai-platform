@@ -1,19 +1,19 @@
 # Roadmap Studio55
 
+## Stato operativo attuale
+
 | Area | Stato |
 | --- | --- |
-| Dashboard, PWA, autenticazione, aziende e ruoli | Distribuiti. Test Chromium locale (375 e 1280 px) e test HTTPS autenticato in produzione con dati sintetici. |
-| Pagina Studio per tutte le aziende | Layout dello Studio originale, pagina diretta, calendario, grafiche, Coach e archivio. Proposte per settore via gateway o brief per il proprio account ChatGPT. Preventivo stagionale in Spiaggia 55. |
-| Lavoro offline e sincronizzazione | Copia cifrata per dispositivo, bozze e dati editoriali modificabili e coda sincronizzata con conflitti conservati. |
-| Configurazione integrazioni | Pannello per azienda con permessi, modelli e profili social. Chiave OpenAI personale temporanea e con conferma costi. OAuth Meta e LinkedIn implementato. App Developer, permessi e collaudo con profili di prova ancora aperti. |
-| Assistente e social | Conversazione con scelta modello online o Ollama locale. ChatGPT personale in scheda separata. Condivisione nativa e link ai social. L’adattatore OpenAI API richiede configurazione dedicata. |
-| Cataloghi, listini, CRM, contenuti, prompt e advertising | CRUD con policy per azienda. Listini CSV, JSON e stampa PDF. Advertising come piano operativo. |
-| Campagne, pagine pubbliche e automazioni | Approvazione, conferma, archiviazione e finestra di visibilità. Condivisione assistita. Pubblicazione diretta da Facebook, Instagram professionale e LinkedIn con conferma e ricevuta per rete. |
-| AI e MCP | Gateway autenticato con quote, fallback manuale e MCP in sola lettura. Workers AI, modello manuale e MCP verificati in produzione. Provider esterni configurabili con chiavi dedicate. |
-| Cloudflare e Supabase | Worker `studio55` sul nuovo indirizzo principale e migrazioni applicate a Studio55 Platform. Usa `/health` come riferimento per la revisione effettiva. |
-| Appwrite | Progetto Free con indirizzo secondario e giornale cifrato. Il failover dati resta una procedura controllata. |
-| Sicurezza, CI/CD e backup | RLS e test transazionali verificati su Supabase. GitHub è usato per il backup del sorgente. Rilascio diretto da Cloudflare. Ripristino cifrato verificato in un PostgreSQL 17 isolato con dati sintetici. Restano backup di produzione e prova del relativo ripristino. |
-| Avvio commerciale | Workspace assegnato al titolare. Importazione della base originale verificata con 30 bozze, 32 attività, 384 tariffe, 4 contenuti e 1 prompt. Eventuali modifiche salvate sul dispositivo richiedono il backup JSON dell’Archivio originale. Registrazione pubblica da collaudare con una destinazione SMTP autorizzata. |
+| App, accesso e aziende | PWA su Appwrite Free. Portfolio multi-azienda, ruoli operativi e separazione per Team verificati con attori sintetici. |
+| Campagne | Listino, varianti, kit, anteprima, link per canale, checklist di lancio, approvazione vincolata al contenuto e pagine pubbliche. |
+| CRM | Richieste, attribuzione del link, assegnazioni, promemoria, note private, esiti e CSV aggregati. |
+| AI | OpenRouter e Kilo Free, AI Horde, Ollama e altri motori locali supportati. Credenziali cifrate e policy per azienda. Gemini OAuth richiede un progetto Google Cloud e un client autorizzato. |
+| Offline | Bozze in copia cifrata e sincronizzazione con conservazione delle versioni in conflitto. Le richieste restano nel CRM online. |
+| Condivisione | Kit, copia testo, link e condivisione nativa. Le integrazioni di pubblicazione diretta Meta e LinkedIn appartengono alla versione storica e richiedono un’eventuale riattivazione dedicata. |
+| Infrastruttura | Appwrite è il primario. GitHub conserva i sorgenti. Cloudflare preserva i vecchi link e il recupero. Supabase è sospeso. |
+| Collaudi | Rilasci verificati su Appwrite e Chromium. Restano il pilot con collaboratori reali, il consenso con gli account provider effettivi e il ripristino completo da copia separata. |
+
+## Cronologia della migrazione
 
 Il rilascio del 2026-12-08 ha pubblicato `fab3075f936118ea01af59e4944901a12c362d54`. Il collaudo HTTPS ha verificato login, ruolo aziendale, opt-out CRM, MCP, Workers AI, approvazione, pubblicazione e archiviazione. L’account e il workspace sintetici sono stati rimossi. Il browser locale ha verificato anche l’installabilità e i layout a 375 e 1280 px. Chromium non ha accettato il certificato del proxy nell’esecuzione browser remota. Il test HTTPS di produzione ha usato il trust store dell’ambiente.
 
