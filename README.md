@@ -31,6 +31,8 @@ In **Altro → Portafoglio aziende** puoi passare tra aziende e vedere le bozze,
 
 In **Impostazioni → Processi, settore e permessi AI**, scegli un settore, modifica i campi dell’offerta e i nomi degli stati delle richieste. Puoi decidere chi pubblica, rendere obbligatoria la revisione e limitare i motori di testo e la lunghezza delle risposte online. **Invia in approvazione** salva la bozza. Se il kit cambia, serve una nuova approvazione. I commenti e le decisioni sono visibili nella schermata **Approvazioni**. Quando una campagna è già pubblicata, duplicala per approvare una nuova versione.
 
+I controlli di lancio possono essere imposti dall’azienda o arrivare dal modello applicato. Puoi salvare una bozza incompleta. Prima di inviarla in approvazione o pubblicarla, compila i dati richiesti e conferma i controlli in fondo all’anteprima. Una modifica alla creatività o al testo richiede una nuova conferma. Se l’azienda richiede una seconda persona, chi ha inviato il lavoro non può approvarlo. Da **Oggi → Prossime azioni** puoi aprire revisioni, campagne approvate o richieste da assegnare.
+
 Puoi salvare obiettivo, canale, formato, stile e checklist come modello. **Esporta struttura** prepara un JSON portabile senza clienti, listini, credenziali o testi aziendali. Se vuoi confrontare **Esperienza** e **Risparmio**, abilita il confronto su una campagna con listino comparabile e modulo attivo, poi condividi i due link distinti. Le varianti di confronto usano soltanto testo, con la stessa struttura. Nei risultati trovi richieste e conferme per variante. I dati sono osservativi e dipendono da come distribuisci i link.
 
 ### Assistente AI

@@ -93,3 +93,7 @@ Link per canale, attribuzione delle richieste, conteggi per fonte e campagna, no
 ### Studio multi-azienda e processi configurabili
 
 Il portafoglio riassume i dati operativi disponibili al ruolo. Ogni azienda può configurare campi di settore, nomi delle fasi CRM, regole di revisione e motori. I modelli copiabili preservano soltanto la struttura. Le approvazioni sono associate al contenuto effettivo della campagna. Le varianti Esperienza e Risparmio hanno link espliciti e conteggi osservativi. Quota e capacità vanno misurate con l’uso reale di più aziende sul piano Free.
+
+### Controlli di lancio e passaggi tra ruoli
+
+Checklist del modello e dell’azienda, invio atomico dall’anteprima, secondo approvatore facoltativo, rientro diretto dalla revisione alla bozza o alla pubblicazione, coda delle prossime azioni. Restano da misurare il tempo di preparazione sul telefono reale e il carico per azienda del piano Free.

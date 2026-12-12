@@ -1,5 +1,5 @@
 export function businessBrowser({get,el,bind,button,notice,api,workspace,companies,openWorkspace,
-  online,settings,business,file,currentRecipe,applyRecipe}) {
+  online,settings,business,file,currentRecipe,applyRecipe,openCampaign}) {
   const org=get('organization-form');
   const recipeForm=get('recipe-save-form');
   const option=(parent,label,value)=>{el('option',label,parent).value=value;};
@@ -14,6 +14,11 @@ export function businessBrowser({get,el,bind,button,notice,api,workspace,compani
   for(const [id,label] of Object.entries(business.ai)){
     const row=el('label',undefined,get('organization-ai'));row.className='inline';
     const field=el('input',undefined,row);field.type='checkbox';field.name='services';field.value=id;
+    row.append(label);
+  }
+  for(const [id,label] of Object.entries(business.checks)){
+    const row=el('label',undefined,get('organization-checks'));row.className='inline';
+    const field=el('input',undefined,row);field.type='checkbox';field.name='requiredChecks';field.value=id;
     row.append(label);
   }
   const fields=[0,1,2].map(index=>{
@@ -34,6 +39,8 @@ export function businessBrowser({get,el,bind,button,notice,api,workspace,compani
     labels.forEach((field,index)=>{field.value=config.fields[index];field.maxLength=60;});
     for(const [id,field] of states){field.value=config.states[id];field.maxLength=40;}
     for(const field of org.querySelectorAll('[name=services]'))field.checked=config.services.includes(field.value);
+    for(const field of org.querySelectorAll('[name=requiredChecks]'))field.checked=config.requiredChecks.includes(field.value);
+    org.elements.separateApproval.checked=config.separateApproval;
     org.elements.requireReview.checked=config.requireReview;org.elements.ownerPublishes.checked=config.ownerPublishes;
     org.elements.limit.value=config.limit;org.elements.sector.value=config.sector;
     fields.forEach(({title},index)=>{title.textContent=config.fields[index];});
@@ -62,7 +69,7 @@ export function businessBrowser({get,el,bind,button,notice,api,workspace,compani
     const values=new FormData(org);
     await save({...settings(),sector:values.get('sector'),fields:labels.map(field=>field.value),
       states:Object.fromEntries(states.map(([id,field])=>[id,field.value])),
-      services:values.getAll('services'),requireReview:values.has('requireReview'),ownerPublishes:values.has('ownerPublishes'),limit:Number(values.get('limit'))});
+      services:values.getAll('services'),requireReview:values.has('requireReview'),separateApproval:values.has('separateApproval'),requiredChecks:values.getAll('requiredChecks'),ownerPublishes:values.has('ownerPublishes'),limit:Number(values.get('limit'))});
   });
   const selectedRecipe=()=>{
     const value=get('choose-recipe').value;
@@ -148,16 +155,23 @@ export function businessBrowser({get,el,bind,button,notice,api,workspace,compani
     }
     if(version===portfolioVersion&&online())status.textContent=accessible.length+' aziende disponibili';
   }
-  async function approvals(){
+  let nextReview=null,reviewCount=0;
+  async function approvals(more=false){
     const company=workspace(),version=++reviewVersion;
+    if(more&&!nextReview)return;
     const status=get('approval-status');
-    const target=get('approval-list');target.replaceChildren();
+    const target=get('approval-list');
+    const moreButton=get('more-approvals');moreButton.hidden=true;
+    if(!more){target.replaceChildren();nextReview=null;reviewCount=0;}
     if(!online()){status.textContent='Connettiti per consultare le approvazioni.';return;}
     status.textContent='Caricamento delle revisioni…';
-    const list=await api('aziende/'+company.id+'/revisioni');
+    const state=get('approval-filter').value;
+    const result=await api('aziende/'+company.id+'/revisioni?pagina=1'+(state?'&stato='+state:'')+(nextReview?'&after='+nextReview:''));
     if(workspace()?.id!==company.id||version!==reviewVersion)return;
-    const labels={pending:'In approvazione',approved:'Approvata',changes:'Modifiche richieste'};
-    status.textContent=list.length?list.length+' revisioni recenti':'Nessuna revisione disponibile.';
+    const list=Array.isArray(result)?result:result.items;
+    nextReview=result.next??null;reviewCount+=list.length;moreButton.hidden=!nextReview;
+    const labels={pending:'In approvazione',approved:'Approvata',changes:'Modifiche richieste',stale:'Versione modificata'};
+    status.textContent=reviewCount?reviewCount+' revisioni caricate':nextReview?'Nessuna revisione nelle campagne caricate.':'Nessuna revisione disponibile.';
     for(const summary of list){
       const entry=el('details',undefined,target);entry.className='approval-entry';
       el('summary',summary.title+' · '+labels[summary.state],entry);
@@ -181,17 +195,29 @@ export function businessBrowser({get,el,bind,button,notice,api,workspace,compani
         }
         const history=el('ol',undefined,content);
         for(const action of item.review)el('li',[labels[action.state],action.by,new Date(action.at).toLocaleString('it-IT'),action.note].filter(Boolean).join(' · '),history);
+        for(const check of item.checks??[])el('p',check.label+' · '+(check.ready?'Completato':'Da completare'),content);
+        if(business.editors.includes(company.role)){
+          const publish=item.state==='approved'&&
+            (settings().ownerPublishes?company.role==='owner':business.managers.includes(company.role));
+          button(content,publish?'Vai alla pubblicazione':'Apri bozza',()=>openCampaign(item,publish));
+        }
         if(item.state==='pending'&&business.approvers.includes(company.role)){
           const note=el('textarea',undefined,el('label','Commento della revisione',content));note.rows=2;note.maxLength=800;
-          for(const [action,label] of [['approve','Approva versione'],['changes','Richiedi modifiche']])button(content,label,async()=>{
+          if(item.separateReviewerNeeded)el('p','Serve un approvatore diverso da chi ha inviato la bozza.',content);
+          for(const [action,label] of [['approve','Approva versione'],['changes','Richiedi modifiche']]){
+            if(action==='approve'&&item.separateReviewerNeeded)continue;
+            button(content,label,async()=>{
             if(action==='changes'&&!note.value.trim())throw Error('Indica le modifiche richieste.');
             await api('aziende/'+company.id+'/revisioni/'+item.id,'POST',{action,note:note.value,version:item.updatedAt});
             if(workspace()?.id===company.id)await approvals();
-            notice(action==='approve'?'Versione approvata.':'Modifiche richieste.');
-          });
+              notice(action==='approve'?'Versione approvata.':'Modifiche richieste.');
+            });
+          }
         }
       });
     }
   }
+  bind(get('more-approvals'),'click',()=>approvals(true));
+  bind(get('approval-filter'),'change',()=>approvals());
   return {paint,portfolio,approvals,members};
 }

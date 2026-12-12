@@ -302,9 +302,9 @@ test('workspace separates operator and approver, invalidates a changed approval 
   function put(table,id,object,studio){
     rows.set(key(table,id),{$id:id,$updatedAt:'v'+(++seq),studio,payload:JSON.stringify(object)});
   }
-  put('studio-workspaces',team,{name:'Stabilimento',catalog:[{name:'Riservato',price:32000}],business:{requireReview:true,services:['template']}});
+  put('studio-workspaces',team,{name:'Stabilimento',catalog:[{name:'Riservato',price:32000}],business:{requireReview:true,separateApproval:true,requiredChecks:['price'],services:['template']}});
   put('studio-workspaces',other,{name:'Altra azienda'});
-  const data={input:{offer:'Feriale',brand:'Stabilimento',price:'279',list:'320',comparable:true},booking:true,compare:true,status:'draft'};
+  const data={input:{offer:'Feriale',brand:'Stabilimento',price:'279',list:'320',comparable:true},booking:true,compare:true,status:'draft',launch:{confirmed:['price']}};
   const created=[];
   t.mock.method(globalThis,'fetch',async(address,options)=>{
     const url=new URL(address);
@@ -349,11 +349,18 @@ test('workspace separates operator and approver, invalidates a changed approval 
   assert.equal((await call(draftPath,'reviewer')).status,403);
   assert.equal((await call(team+'/riscrivi','editor','POST',{prompt:'Prova'})).status,403);
   assert.equal((await call(draftPath,'manager','PUT',{...data,version,status:'published'})).status,409);
-  const submitted=await call(team+'/revisioni/'+campaign,'editor','POST',{action:'submit',version});
+  const incomplete=await call(draftPath,'editor','PUT',{...data,launch:{},version,submitReview:true});
+  assert.equal(incomplete.status,409);
+  const submitted=await call(draftPath,'manager','PUT',{...data,version,submitReview:true,reviewNote:'Controlla il prezzo'});
   assert.equal(submitted.status,200);
   const pending=await submitted.json();
-  assert.equal(pending.state,'pending');
+  assert.equal(pending.review.state,'pending');
+  assert.equal(pending.review.history[0].note,'Controlla il prezzo');
+  assert.equal((await call(team+'/revisioni/'+campaign,'editor','GET')).status,200);
   assert.equal((await call(team+'/revisioni/'+campaign,'editor','POST',{action:'approve',version:pending.updatedAt})).status,403);
+  const own=await call(team+'/revisioni/'+campaign,'manager','GET');
+  assert.equal((await own.json()).separateReviewerNeeded,true);
+  assert.equal((await call(team+'/revisioni/'+campaign,'manager','POST',{action:'approve',version:pending.updatedAt})).status,403);
   const final=await call(team+'/revisioni/'+campaign,'reviewer','POST',{action:'approve',version:pending.updatedAt});
   assert.equal(final.status,200);
   const approved=await final.json();

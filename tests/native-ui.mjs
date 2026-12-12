@@ -79,6 +79,11 @@ await context.route('**/laboratorio/api/**',async route=>{
     else {
       if((stored?.updatedAt??null)!==body.version)return route.fulfill({status:409,json:{error:'La campagna è cambiata.'}});
       json={...body,id:campaign,updatedAt:crypto.randomUUID()};
+      if(body.submitReview){
+        delete json.submitReview;delete json.reviewNote;
+        const review=[...(reviews.get(campaign)?.review??[]),{state:'pending',by:'QA',at:new Date().toISOString(),note:body.reviewNote}];
+        reviews.set(campaign,{...json,state:'pending',review});
+      }
       campaigns.set(campaign,json);
     }
   } else if(path==='aziende/'+id+'/richieste')json=[booking,instagramBooking];
@@ -316,6 +321,7 @@ try {
   await page.locator('#organization-form [name=sector]').selectOption('beach');
   await page.locator('#organization-form [name=field0]').fill('Fila e settore');
   await page.locator('#organization-form [name=requireReview]').check();
+  await page.locator('#organization-form [name=requiredChecks][value=conditions]').check();
   await page.getByRole('button',{name:'Salva configurazione aziendale'}).click();
   await page.getByText('Configurazione aziendale salvata.').waitFor();
   assert.equal(company.business.fields[0],'Fila e settore');
@@ -324,8 +330,20 @@ try {
   await page.getByLabel('Nome dell’offerta',{exact:true}).fill('Offerta stagione QA');
   await page.getByText('Dati specifici dell’attività',{exact:true}).click();
   await page.getByLabel('Fila e settore',{exact:true}).fill('Zona A');
+  await page.locator('#brief [name=conditions]').fill('Valida dal lunedì al venerdì');
   await page.getByRole('button',{name:'Genera tre proposte'}).click();
   await page.getByRole('button',{name:'Invia in approvazione'}).click();
+  const approvalPreview=page.getByRole('dialog',{name:'Anteprima per l’approvatore'});
+  await approvalPreview.waitFor();
+  assert.equal(await approvalPreview.getByRole('button',{name:'Conferma invio in approvazione'}).isDisabled(),true);
+  await page.keyboard.press('Escape');
+  await page.locator('#launch-items input').check();
+  await page.locator('#copy').fill('Testo aggiornato dopo il controllo');
+  assert.equal(await page.locator('#launch-items input').isChecked(),false);
+  await page.locator('#launch-items input').check();
+  await page.getByRole('button',{name:'Invia in approvazione'}).click();
+  await approvalPreview.getByLabel('Nota per l’approvatore').fill('Controlla i giorni feriali');
+  await approvalPreview.getByRole('button',{name:'Conferma invio in approvazione'}).click();
   await page.getByText('Bozza inviata in approvazione.').waitFor();
   await page.getByText('Offerta stagione QA da Spiaggia 55 Bellaria · In approvazione',{exact:true}).click();
   await page.getByRole('button',{name:'Approva versione'}).waitFor();
@@ -342,6 +360,18 @@ try {
   await page.reload();
   await page.getByRole('heading',{name:'Richieste di prenotazione',exact:true}).waitFor();
   assert.equal(await page.locator('[data-panel="history"]').isVisible(),false);
+  company.role='owner';
+  await page.reload();
+  await page.getByRole('button',{name:'Campagne approvate',exact:true}).click();
+  assert.equal(await page.locator('#approval-filter').inputValue(),'approved');
+  await page.getByText('Offerta stagione QA da Spiaggia 55 Bellaria · Approvata',{exact:true}).click();
+  await page.getByRole('button',{name:'Vai alla pubblicazione'}).click();
+  const launchPreview=page.getByRole('dialog',{name:'Anteprima pubblica'});
+  await launchPreview.waitFor();
+  await launchPreview.getByText('Condizioni verificate · completato').waitFor();
+  await launchPreview.getByRole('button',{name:'Conferma pubblicazione'}).click();
+  await page.getByText('Pagina pubblicata.',{exact:true}).waitFor();
+  assert.ok([...campaigns.values()].some(item=>item.input.offer==='Offerta stagione QA'&&item.status==='published'));
   await noOverflow();
   assert.deepEqual(errors,[]);
   console.log('Studio55 UI: mobile navigation, settings, OpenRouter and Kilo PKCE callbacks, saved preferences, private field, campaign kit, brand, photo resume, booking, offline conflicts and desktop breakpoints passed. '+artifacts);

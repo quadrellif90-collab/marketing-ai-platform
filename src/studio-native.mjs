@@ -25,12 +25,24 @@ const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative
 const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://aihorde.net http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860 http://127.0.0.1:8080; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const fingerprint=item=>createHash('sha256').update(JSON.stringify([
-  item.input,item.mode,item.title,item.copy,item.image,item.booking,item.startsAt??null,item.endsAt??null,item.compare===true
+  item.input,item.mode,item.title,item.copy,item.image,item.booking,item.startsAt??null,item.endsAt??null,item.compare===true,...(item.launch?[item.launch]:[])
 ])).digest('hex');
 const validReview=item=>item.review?.fingerprint===fingerprint(item)?item.review.state:'';
-const reviewRecord=item=>({id:item.id,title:item.title,copy:item.copy,image:item.image,booking:item.booking,
+const reviewState=item=>validReview(item)||(item.review?'stale':'');
+function validateLaunch(item,config){
+  const missing=business.checklist(item,config).filter(check=>!check.ready);
+  if(missing.length)throw new NativeError(409,'Completa i controlli di lancio: '+missing.map(check=>check.label).join(', ')+'.');
+}
+function newReview(item,state,actor,note) {
+  const history=[...(item.review?.history??[]),{state,by:actor.name||actor.$id,at:new Date().toISOString(),note:clean(note,800)}].slice(-30);
+  return {state,fingerprint:fingerprint(item),history,
+    submitter:state==='pending'?actor.$id:item.review?.submitter,
+    ...(state==='approved'?{approver:actor.$id}:{})};
+}
+const reviewRecord=(item,config,user)=>({id:item.id,title:item.title,copy:item.copy,image:item.image,booking:item.booking,
   startsAt:item.startsAt,endsAt:item.endsAt,compare:item.compare===true,conditions:item.input?.conditions,
-  price:item.input?.price??'',catalogRef:item.input?.catalogRef,updatedAt:item.updatedAt,review:item.review?.history??[],state:validReview(item),
+  price:item.input?.price??'',catalogRef:item.input?.catalogRef,updatedAt:item.updatedAt,review:item.review?.history??[],state:reviewState(item),checks:business.checklist(item,config),
+  separateReviewerNeeded:config.separateApproval&&(!item.review?.submitter||item.review.submitter===user),
   alternatives:item.compare?comparison(item):[]});
 function comparison(item){
   return offerEngine().build(item.input).variants.filter(variant=>['experience','savings'].includes(variant.id));
@@ -141,7 +153,11 @@ function campaignInput(data) {
   }:{};
   // Legacy calls may preserve a pre-existing window.
   if(!schedule){delete input.startsDate;delete input.endsDate;}
-  return {input,mode:selection.id,title,copy,image,booking:data.booking===true,...(data.compare===true?{compare:true}:{}),...dates};
+  const checks=business.selectChecks(data.launch?.checks);
+  const confirmed=business.selectChecks(data.launch?.confirmed);
+  const launch=checks.length||confirmed.length?{checks,confirmed}:null;
+  return {input,mode:selection.id,title,copy,image,booking:data.booking===true,
+    ...(data.compare===true?{compare:true}:{}),...(launch?{launch}:{}),...dates};
 }
 
 export async function nativeStudio(request,bindings,runtimeKey,jwt) {
@@ -306,7 +322,9 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         business.operators.includes(access)?system(row('studio-requests')+query({studio:[id]},50,null,true)).then(value=>value.rows.map(unpack)):[]
       ]);
       const visible=access==='approver'?campaigns.filter(item=>item.status==='draft'&&validReview(item)==='pending'):campaigns;
-      return json({role:access,review:visible.filter(item=>item.status==='draft'&&validReview(item)==='pending').length,
+      return json({role:access,
+        review:visible.filter(item=>item.status==='draft'&&validReview(item)==='pending').length,
+        approved:visible.filter(item=>item.status==='draft'&&validReview(item)==='approved').length,
         drafts:access==='approver'?null:visible.filter(item=>item.status==='draft').length,
         expiring:visible.filter(item=>activePublished(item)&&item.endsAt&&Date.parse(item.endsAt)<=Date.now()+604800000).length,
         unassigned:business.operators.includes(access)?requests.filter(item=>!item.assignee&&['new','replied'].includes(item.status)).length:null,
@@ -323,17 +341,25 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     }
     if(part==='revisioni'){
       if(!business.editors.includes(access)&&access!=='approver')return bad('Permessi insufficienti.',403);
+      const listState=item=>access==='approver'?validReview(item):reviewState(item);
       if(!itemId&&request.method==='GET'){
-        const {rows}=await system(row('studio-campaigns')+query({studio:[id]},50,null,true));
-        return json(rows.map(unpack).filter(item=>item.status==='draft'&&validReview(item))
-          .map(item=>({id:item.id,title:item.title,state:validReview(item)})));
+        const paged=url.searchParams.get('pagina')==='1';
+        const after=paged?url.searchParams.get('after'):null;
+        if(after&&!safeID(after))return bad('Pagina non valida.');
+        const limit=paged?30:50;
+        const {rows}=await system(row('studio-campaigns')+query({studio:[id]},limit,after,true));
+        const state=paged?url.searchParams.get('stato'):null;
+        if(state&&!['pending','approved','changes','stale'].includes(state))return bad('Stato revisione non valido.');
+        const items=rows.map(unpack).filter(item=>item.status==='draft'&&listState(item)&&(!state||listState(item)===state))
+          .map(item=>({id:item.id,title:item.title,state:listState(item)}));
+        return json(paged?{items,next:rows.length===limit?rows.at(-1).$id:null}:items);
       }
       if(itemId&&request.method==='GET'){
         const data=await get('studio-campaigns',itemId);
         if(!data||data.studio!==id)return bad('Campagna non trovata.',404);
         const item=unpack(data);
-        if(item.status!=='draft'||!validReview(item))return bad('Revisione non disponibile.',404);
-        return json(reviewRecord(item));
+        if(item.status!=='draft'||!listState(item))return bad('Revisione non disponibile.',404);
+        return json(reviewRecord(item,config,account.$id));
       }
       if(!itemId||request.method!=='POST')return bad('Metodo non consentito.',405);
       const data=await body(4000);
@@ -348,11 +374,14 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         if(!business.editors.includes(access))return bad('Permessi insufficienti.',403);
       }else if(!business.approvers.includes(access)||validReview(item)!=='pending')
         return bad('La bozza richiede una revisione aperta e un approvatore.',403);
-      const history=[...(item.review?.history??[]),{state,by:account.name||account.$id,at:new Date().toISOString(),note:clean(data.note,800)}].slice(-30);
-      const review={state,fingerprint:fingerprint(item),history};
+      if(state==='approved'&&config.separateApproval&&(!item.review?.submitter||item.review.submitter===account.$id))
+        return bad('La versione deve essere approvata da un’altra persona.',403);
+      if(state==='changes'&&!clean(data.note,800))return bad('Indica le modifiche richieste.');
+      if(state!=='changes')validateLaunch(item,config);
+      const review=newReview(item,state,account,data.note);
       const saved=await updateVersioned('studio-campaigns',itemId,{payload:JSON.stringify({...JSON.parse(rowData.payload),review})},
         item.updatedAt,'La revisione è cambiata. Riapri la campagna.');
-      return json(reviewRecord(unpack(saved)));
+      return json(reviewRecord(unpack(saved),config,account.$id));
     }
     if(business.limited(access)&&!(
       access==='operator'&&['richieste','responsabili'].includes(part)))return bad('Permessi insufficienti.',403);
@@ -583,7 +612,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       return json(rows.map(record=>{
         const item=unpack(record);
         const {title,status,updatedAt,id:campaign,input,legacy}=item;
-        return {id:campaign,title,status,updatedAt,reviewState:validReview(item),channel:input?.channel??legacy?.channel??'',editorialDate:input?.editorialDate??legacy?.editorial_date??''};
+        return {id:campaign,title,status,updatedAt,reviewState:reviewState(item),channel:input?.channel??legacy?.channel??'',editorialDate:input?.editorialDate??legacy?.editorial_date??''};
       }));
     }
     if (!itemId) return bad('Specifica la campagna.',400);
@@ -610,7 +639,15 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         rate.price===Math.round(Number(item.input.list.replace(',','.'))*100));
       if(!verified)return bad('La fonte del listino è cambiata. Selezionala di nuovo o scollegala.',409);
     }
-    if(status==='published'&&config.requireReview&&validReview(item)!=='approved')
+    if(input.submitReview===true){
+      if(status!=='draft'||current?.status==='published')return bad('Puoi inviare in approvazione una bozza.',409);
+      validateLaunch(item,config);
+      item.review=newReview(item,'pending',account,input.reviewNote);
+    }
+    if(status==='published')validateLaunch(item,config);
+    if(status==='published'&&config.separateApproval&&(!item.review?.approver||item.review.approver===item.review.submitter))
+      return bad('Serve l’approvazione di un’altra persona prima di pubblicare.',409);
+    if(status==='published'&&(config.requireReview||config.separateApproval)&&validReview(item)!=='approved')
       return bad('La versione esatta della campagna deve essere approvata prima della pubblicazione.',409);
     const payload={payload:JSON.stringify(item)};
     const saved=existing ? await updateVersioned('studio-campaigns',itemId,payload,current.updatedAt,'La campagna è cambiata. Riaprila prima di salvare.') : await add('studio-campaigns',itemId,{studio:id,...payload});

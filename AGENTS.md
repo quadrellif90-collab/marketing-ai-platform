@@ -69,3 +69,5 @@ Il click su Anteprima e pubblica prepara una singola copia del payload. La confe
 I link campagna possono riportare il parametro canale con valori ammessi da booking-insights. Il modulo salva la provenienza dichiarata dal link. Mantieni note interne, email e date di contatto fuori da pagine pubbliche, prompt AI, copia offline e CSV aggregati.
 
 I ruoli Appwrite approver/operator sono limitati lato server prima delle sezioni interne. Le politiche aziendali sono nel workspace esistente. Mantieni le revisioni associate al fingerprint di contenuto, le richieste fuori da AI e copie offline e i modelli esportati privi di dati cliente. I confronti usano due varianti verificabili senza assegnazione casuale.
+
+La checklist di lancio al momento dell’invio unisce i controlli aziendali ai controlli del modello. Mantieni disponibile il salvataggio incompleto in bozza. Il payload submitReview salva contenuto e stato con una scrittura. Il secondo approvatore, se richiesto, deve avere un ID diverso da quello di chi ha inviato la versione.

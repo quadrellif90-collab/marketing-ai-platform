@@ -63,7 +63,7 @@
         <div class="workspace-content">
         <section id="today" aria-label="Oggi"></section>
         <section id="portfolio" class="card flow" hidden><h2>Portafoglio aziende</h2><p id="portfolio-status" role="status"></p><div id="portfolio-list"></div></section>
-        <section id="approvals" class="card flow" hidden><h2>Approvazioni</h2><p id="approval-status" role="status"></p><div id="approval-list"></div></section>
+        <section id="approvals" class="card flow" hidden><h2>Approvazioni</h2><label>Stato revisione<select id="approval-filter"><option value="">Tutti gli stati</option><option value="pending">In approvazione</option><option value="approved">Approvate</option><option value="changes">Modifiche richieste</option><option value="stale">Versioni modificate</option></select></label><p id="approval-status" role="status"></p><div id="approval-list"></div><button id="more-approvals" type="button" class="quiet" hidden>Carica altre revisioni</button></section>
         <section id="assistant" hidden>
           <div class="layout">
             <form id="assistant-brief" class="card flow">
@@ -184,6 +184,9 @@
                 <div class="actions"><button id="copy-ai-brief" type="button" class="quiet">Copia brief per l’AI</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Apri ChatGPT</a></div>
                 <p class="hint">Per ChatGPT o un’altra AI online, incolla il brief con il tuo account e riporta il risultato in «Testo della campagna». Verifica prezzi e condizioni prima di pubblicare.</p>
               </details>
+              <fieldset id="launch-checklist" hidden><legend>Controlli di lancio</legend>
+                <p class="hint">Conferma i controlli quando i dati della campagna sono definitivi.</p><div id="launch-items" class="flow"></div>
+              </fieldset>
               <div class="publish-box">
                 <label class="inline"><input id="compare-campaign" type="checkbox"> Confronta esperienza e risparmio con due link di prova</label>
                 <label class="inline"><input id="booking" type="checkbox"> Raccogli richieste di prenotazione nella pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="send-for-review" type="button" class="quiet">Invia in approvazione</button><button id="publish" type="button" class="quiet">Anteprima e pubblica</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><button id="copy-campaign-link" type="button" class="quiet" hidden>Copia link pubblico</button> <a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a> <button id="campaign-requests" type="button" class="quiet" hidden>Richieste della campagna</button>
@@ -223,6 +226,7 @@
               <label>Provenienza<select id="request-filter-source"><option value="">Tutti i canali</option></select></label>
               <label>Stato<select id="request-filter-state"><option value="">Tutti gli stati</option></select></label>
               <label class="inline"><input id="request-filter-due" type="checkbox"> Da ricontattare entro oggi</label>
+              <label class="inline"><input id="request-filter-unassigned" type="checkbox"> Senza responsabile</label>
             </div>
           </fieldset>
           </details>
@@ -296,6 +300,8 @@
               <div id="organization-fields" class="flow"></div>
               <div id="organization-states" class="pair"></div>
               <label class="inline"><input name="requireReview" type="checkbox"> Richiedi l’approvazione prima di pubblicare</label>
+              <label class="inline"><input name="separateApproval" type="checkbox"> Richiedi una persona diversa da chi ha inviato la bozza</label>
+              <fieldset><legend>Controlli obbligatori per ogni campagna</legend><div id="organization-checks" class="flow"></div></fieldset>
               <label class="inline"><input name="ownerPublishes" type="checkbox"> Riserva pubblicazione e archiviazione al titolare</label>
               <fieldset><legend>Motori testo ammessi</legend><div id="organization-ai" class="flow"></div></fieldset>
               <label>Limite di token per risposta AI online<input name="limit" type="number" min="300" max="2200" required></label>
@@ -353,6 +359,8 @@
       </article>
       <dl class="review-facts"><div><dt>Visibilità</dt><dd id="review-visibility"></dd></div><div><dt>Richieste di prenotazione</dt><dd id="review-booking"></dd></div></dl>
       <div id="review-alternatives" class="flow"></div>
+      <ul id="review-launch-checks"></ul>
+      <label id="review-note-field" hidden>Nota per l’approvatore<textarea id="review-note" maxlength="800" rows="2"></textarea></label>
       <div class="actions"><button id="review-confirm" type="button">Conferma pubblicazione</button><button type="submit" class="quiet">Torna alle modifiche</button></div>
       <p id="review-status" class="hint" role="status"></p>
     </form>
