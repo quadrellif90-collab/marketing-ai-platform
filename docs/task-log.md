@@ -106,3 +106,8 @@ Aggiunti export cifrato, verifica locale e anteprima di origine e destinazione. 
 La revisione `7c1e5e1` è online su Appwrite Free, deployment `6b1d6fc8b329b84800da`. Passano 38 test Node e il collaudo Chromium. In HTTPS, un browser a 390 px ha scaricato e ripristinato il file tra due aziende sintetiche. Verificati prezzo, attività completata, testo, JPEG, assenza di duplicati, bozza privata e pagina pubblica di Spiaggia 55 raggiungibile. Le risorse QA sono state rimosse. Il PC Windows risultava offline.
 
 Restano da verificare il ripristino amministrativo completo e la procedura con un backup reale del titolare.
+
+
+## 12 dicembre 2026 · Recupero selettivo delle impostazioni
+
+Esteso il backup cifrato a logo, foto autorizzata, tono, settore, campi delle offerte, etichette delle richieste, regole di lancio e AI, modelli di campagna. L’anteprima permette di recuperare le impostazioni separatamente dai contenuti. Il server applica le sezioni selezionate con una transazione e mantiene le impostazioni già configurate. I file precedenti restano leggibili. Richieste, membri, memoria AI e credenziali restano nel perimetro del ripristino amministrativo.

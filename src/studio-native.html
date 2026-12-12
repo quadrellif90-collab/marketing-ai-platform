@@ -340,7 +340,7 @@
             <form id="invite" class="pair"><label>Email<input type="email" name="email" required></label><label>Ruolo<select name="role"><option value="editor">Editor</option><option value="viewer">Lettore</option><option value="admin">Amministratore</option><option value="approver">Approvatore</option><option value="operator">Operatore richieste</option></select></label><button>Invia invito</button></form>
           </details>
           <details id="backup-menu"><summary>Backup e ripristino</summary>
-            <p>Porta con te listino, campagne con grafiche, attività, contenuti e prompt. Il file si apre con la tua passphrase.</p>
+            <p>Porta con te campagne, listino, archivio editoriale e impostazioni aziendali. Il file si apre con la tua passphrase.</p>
             <form id="backup-create" class="flow">
               <label>Passphrase per il nuovo backup<input name="passphrase" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
               <label>Ripeti passphrase<input name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
@@ -353,7 +353,11 @@
             </form>
             <div id="backup-preview" class="flow" hidden>
               <p id="backup-summary"></p>
+              <label class="inline"><input id="backup-content" type="checkbox" checked> Ripristina listino, campagne e archivio editoriale</label>
               <p class="hint">Le campagne entrano come bozze. Le copie già ripristinate vengono saltate.</p>
+              <label id="backup-brand-option" class="inline" hidden><input id="backup-brand" type="checkbox"> Ripristina identità visiva e tono di voce</label>
+              <label id="backup-business-option" class="inline" hidden><input id="backup-business" type="checkbox"> Ripristina regole di lavoro, settore e modelli</label>
+              <p id="backup-settings-note" class="hint" hidden></p>
               <div class="actions">
                 <button id="backup-restore">Ripristina nell’azienda selezionata</button>
                 <button id="backup-cancel" class="quiet">Annulla ripristino</button>

@@ -21,12 +21,57 @@ export function workspaceBackup() {
     if(!valid)throw Error('Il contenuto del backup non è compatibile con Studio55.');
     for(const rows of [data.campaigns,...Object.keys(editorial).map(kind=>data.archive[kind])])
       if(new Set(rows.map(row=>row.id)).size!==rows.length)throw Error('Il backup contiene identificativi duplicati.');
+    if(data.settings!==undefined){
+      if(!object(data.settings)||Object.keys(data.settings).some(key=>!['brand','business'].includes(key)||!object(data.settings[key])))
+        throw Error('Le impostazioni del backup non sono valide.');
+      if(data.settings.brand)brand(data.settings.brand);
+    }
     return data;
   }
 
-  function build(company,campaigns) {
+  function brand(input,previous={}) {
+    const result={...previous};
+    for(const [name,max] of Object.entries({tone:160,audience:160,avoid:320,decisions:650})) {
+      result[name]=typeof input[name]==='string'?input[name].trim().slice(0,max):'';
+    }
+    for(const name of ['background','accent']){
+      if(typeof input[name]!=='string'||!/^#[0-9a-f]{6}$/i.test(input[name]))throw Error('Controlla i colori.');
+      result[name]=input[name];
+    }
+    for(const [name,max] of [['logo',30000],['approvedPhoto',130000]]){
+      if(!Object.hasOwn(input,name))continue;
+      const value=input[name];
+      if(!text(value,max)||(value&&!/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(value)))
+        throw Error('Immagine aziendale non valida.');
+      result[name]=value;
+    }
+    return result;
+  }
+
+  function settingsPlan(current,saved,config) {
+    const plan={add:{},same:[],conflicts:[]};
+    for(const [key,normalize] of [['brand',brand],['business',config]]){
+      if(!Object.hasOwn(saved,key))continue;
+      const value=normalize(saved[key]);
+      if(!current[key])plan.add[key]=value;
+      else {
+        const previous=normalize(current[key]);
+        const equal=key==='brand'
+          ? Object.keys({...previous,...value}).every(field=>(previous[field]??'')===(value[field]??''))
+          : JSON.stringify(previous)===JSON.stringify(value);
+        (equal?plan.same:plan.conflicts).push(key);
+      }
+    }
+    return plan;
+  }
+
+  function build(company,campaigns,config) {
     return validate({
       workspaceId:company.id,name:company.name,createdAt:new Date().toISOString(),
+      ...((company.brand||company.business)?{settings:{
+        ...(company.brand?{brand:brand(company.brand)}:{}),
+        ...(company.business?{business:config(company.business)}:{})
+      }}:{}),
       catalog:(company.catalog??[]).map(({name,price})=>({name,price})),
       campaigns:campaigns.map(({id,title,input,copy,image,mode,legacy,booking,compare,launch})=>({
         id,title,input,copy:copy??legacy?.body??'',image:image??'',mode,booking,compare,
@@ -88,5 +133,5 @@ export function workspaceBackup() {
     return 'copy-'+Array.from(new Uint8Array(digest).slice(0,15),byte=>byte.toString(16).padStart(2,'0')).join('');
   }
 
-  return {build,encrypt,decrypt,restoredId};
+  return {build,encrypt,decrypt,restoredId,brand,settingsPlan};
 }

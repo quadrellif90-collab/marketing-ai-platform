@@ -866,6 +866,11 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       else notice('Bozze in coda sincronizzate.');
     } finally {skip=0;renderSync();}
   }
+  function paintRequestStates() {
+    const stateFilter=get('request-filter-state');stateFilter.replaceChildren(el('option','Tutti gli stati'));
+    stateFilter.firstElementChild.value='';
+    for(const [id,label] of Object.entries(settings().states))el('option',label,stateFilter).value=id;
+  }
   async function loadWorkspace(id) {
     resetBackup();
     const version=++workspaceVersion;historyVersion++;requestVersion++;
@@ -877,9 +882,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     get('sector').textContent=studio.sector || 'Studio operativo';
     get('workspace-name').textContent=studio.name;
     catalog=studio.catalog??[];campaigns=[];requests=[];requestGroups=[];pinnedRequestCampaign=null;
-    const stateFilter=get('request-filter-state');stateFilter.replaceChildren(el('option','Tutti gli stati'));
-    stateFilter.firstElementChild.value='';
-    for(const [id,label] of Object.entries(settings().states))el('option',label,stateFilter).value=id;
+    paintRequestStates();
     clearRequestFilters();get('approval-filter').value='';campaignTerm='';campaignStatus='';
     get('campaign-search-form').reset();
     if(vault&&!business.limited(studio.role))await snapshot();
@@ -1282,7 +1285,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       const list=await campaignCopies(items,id=>context.request('/campagne/'+id),true);
       if((await context.request('')).updatedAt!==workspace.updatedAt)
         throw Error('Il listino o l’archivio è cambiato durante l’esportazione. Riprova.');
-      const archive=backup.build(workspace,list);
+      const archive=backup.build(workspace,list,business.config);
       const encrypted=await backup.encrypt(archive,passphrase);
       context.check();
       file('studio55-'+workspace.id+'-'+archive.createdAt.slice(0,10)+'.studio55',encrypted,'application/octet-stream');
@@ -1299,7 +1302,21 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     backupStatus('Verifica del file…');
     try {
       const data=await backup.decrypt(archive,passphrase);
+      const target=data.settings?await context.request(''):studio;
+      const plan=backup.settingsPlan(target,data.settings??{},business.config);
       context.check();
+      get('backup-content').checked=true;
+      const labels={brand:'Identità visiva',business:'Regole e modelli'};
+      const notes=[];
+      for(const [key,label] of Object.entries(labels)){
+        const available=Object.hasOwn(plan.add,key);
+        get('backup-'+key+'-option').hidden=!available;
+        get('backup-'+key).checked=false;
+        if(plan.conflicts.includes(key))notes.push(label+': la destinazione ha già una configurazione diversa.');
+        if(plan.same.includes(key))notes.push(label+': la destinazione ha già la stessa configurazione.');
+      }
+      get('backup-settings-note').hidden=!notes.length;
+      get('backup-settings-note').textContent=notes.join(' ');
       const entries=Object.values(data.archive).reduce((count,rows)=>count+rows.length,0);
       get('backup-summary').textContent=data.name+' · '+iso(data.createdAt)+'. Destinazione: '+studio.name+
         '. Voci di listino: '+data.catalog.length+'. Campagne: '+data.campaigns.length+'. Voci editoriali: '+entries+'.';
@@ -1319,6 +1336,13 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     const restore=pendingRestore;
     if(!restore)return;
     const {context,data}=restore;
+    const includeContent=get('backup-content').checked;
+    const selected=Object.fromEntries(['brand','business'].filter(key=>data.settings?.[key]&&get('backup-'+key).checked)
+      .map(key=>[key,data.settings[key]]));
+    const includeSettings=Object.keys(selected).length>0;
+    if(!includeContent&&!includeSettings){
+      backupStatus('Seleziona i contenuti o le impostazioni da ripristinare.');return;
+    }
     const openButton=get('backup-open').querySelector('button');
     openButton.disabled=true;get('backup-cancel').disabled=true;
     let count=0,skipped=0,entries=0;
@@ -1328,7 +1352,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       const rateKey=rate=>JSON.stringify([rate.name,rate.price]);
       const sourceRates=new Set(merged.map(rateKey));
       const initialRates=merged.length;
-      for(const rate of data.catalog){
+      for(const rate of includeContent?data.catalog:[]){
         const key=rateKey(rate);
         if(!sourceRates.has(key)){
           merged.push(rate);sourceRates.add(key);
@@ -1337,7 +1361,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       const added=merged.length-initialRates;
       if(merged.length>1000)throw Error('Il listino risultante supera 1.000 voci. Scegli un’altra azienda.');
       const additions=[];
-      for(const [kind,rows] of Object.entries(data.archive)){
+      for(const [kind,rows] of Object.entries(includeContent?data.archive:{})){
         if(!Object.hasOwn({tasks:1,content_assets:1,prompts:1},kind))continue;
         const existing=target.archive?.[kind]??[];
         const ids=new Set(existing.map(row=>row.id));
@@ -1349,9 +1373,11 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
         if(existing.length+additions.filter(row=>row.kind===kind).length>(kind==='prompts'?100:120))
           throw Error('L’archivio di destinazione non ha spazio sufficiente. Scegli un’altra azienda.');
       }
+      if(includeSettings)target=await context.request('/impostazioni-backup','PUT',{settings:selected,version:target.updatedAt});
       if(added)target=await context.request('/listino','PUT',{catalog:merged,version:target.updatedAt});
-      const existingCampaigns=new Set((await allCampaigns(context.company)).map(row=>row.id));
-      for(const row of data.campaigns){
+      const existingCampaigns=new Set(includeContent&&data.campaigns.length?
+        (await allCampaigns(context.company)).map(row=>row.id):[]);
+      for(const row of includeContent?data.campaigns:[]){
         const id=await backup.restoredId(context.company,data.workspaceId,'campaign',row.id);
         if(existingCampaigns.has(id)||(context.company===data.workspaceId&&existingCampaigns.has(row.id))) {skipped++;continue;}
         const input={...row.input,offer:row.input?.offer||row.title,brand:target.name,startsDate:'',endsDate:''};
@@ -1375,10 +1401,14 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
         entries++;
       }
       context.check();
-      Object.assign(studio,{catalog:target.catalog,archive:target.archive,updatedAt:target.updatedAt});
+      Object.assign(studio,{catalog:target.catalog,archive:target.archive,updatedAt:target.updatedAt,
+        brand:target.brand,business:target.business});
+      if(includeSettings){
+        teamUI.paint();paintRequestStates();await displayBrand();context.check();
+      }
       catalog=studio.catalog??[];offerRates();renderCatalog();
       pendingRestore=null;get('backup-preview').hidden=true;
-      backupStatus('Ripristino completato. '+count+' nuove bozze, '+skipped+' campagne già presenti, '+added+' voci di listino e '+entries+' voci editoriali aggiunte.');
+      backupStatus('Ripristino completato. '+count+' nuove bozze, '+skipped+' campagne già presenti, '+added+' voci di listino e '+entries+' voci editoriali aggiunte.'+(includeSettings?' Impostazioni aziendali verificate.':''));
     } catch(error) {
       context.check();
       backupStatus(error.message+' Le voci già salvate sono conservate. Puoi riprovare con lo stesso file.');

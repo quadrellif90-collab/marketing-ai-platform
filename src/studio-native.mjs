@@ -19,6 +19,7 @@ import { imageProviders } from './image-providers.mjs';
 const root='/laboratorio/';
 const insight=bookingInsights();
 const business=businessWorkspace();
+const backup=workspaceBackup();
 const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
 const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
@@ -460,21 +461,30 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const data=await body(174000);
       if(data.version!==workspace.$updatedAt)return bad('L’azienda è cambiata. Riaprila prima di salvare.',409);
       const current=JSON.parse(workspace.payload);
-      const brand={...current.brand};
-      for(const [name,max] of Object.entries({tone:160,audience:160,avoid:320,decisions:650}))brand[name]=clean(data[name],max);
-      for(const name of ['background','accent']){
-        if(typeof data[name]!=='string'||!/^#[0-9a-f]{6}$/i.test(data[name]))return bad('Controlla i colori.');
-        brand[name]=data[name];
-      }
-      for(const [name,max] of [['logo',30000],['approvedPhoto',130000]]){
-        if(!Object.hasOwn(data,name))continue;
-        const value=data[name];
-        if(typeof value!=='string' || value.length>max || (value && !/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(value)))
-          return bad('Immagine aziendale non valida.');
-        brand[name]=value;
-      }
+      let brand;
+      try {brand=backup.brand(data,current.brand);}
+      catch(error){return bad(error.message);}
       const updated=await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...current,brand})},data.version,'L’azienda è cambiata. Riaprila prima di salvare.');
       return json({brand,updatedAt:updated.$updatedAt});
+    }
+    if(part==='impostazioni-backup'&&!itemId&&request.method==='PUT'){
+      if(!manager)return bad('Ripristino riservato al titolare o all’amministratore.',403);
+      const data=await body(200000);
+      const targets=data.settings;
+      if(!targets||typeof targets!=='object'||Array.isArray(targets)||
+        !Object.keys(targets).length||Object.keys(targets).some(key=>!['brand','business'].includes(key)||
+          !targets[key]||typeof targets[key]!=='object'||Array.isArray(targets[key])))
+        return bad('Seleziona le impostazioni da ripristinare.');
+      if(data.version!==workspace.$updatedAt)return bad('L’azienda è cambiata. Verifica di nuovo il backup.',409);
+      const current=JSON.parse(workspace.payload);
+      let plan;
+      try {plan=backup.settingsPlan(current,targets,business.config);}
+      catch(error){return bad(error.message);}
+      if(plan.conflicts.length)return bad('La destinazione ha già impostazioni diverse. Verifica di nuovo il backup.',409);
+      if(!Object.keys(plan.add).length)return json({...info,role:access});
+      const saved=await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...current,...plan.add})},
+        data.version,'L’azienda è cambiata. Verifica di nuovo il backup.');
+      return json({...unpack(saved),role:access});
     }
     if (part==='listino' && request.method==='PUT') {
       if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);

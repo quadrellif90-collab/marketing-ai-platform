@@ -55,6 +55,11 @@ await context.route('**/laboratorio/api/**',async route=>{
     assert.equal(recovered.has(draftId),false);
     json={...body,id:draftId,updatedAt:crypto.randomUUID()};
     recovered.set(draftId,json);
+  } else if(path==='aziende/'+second.id+'/impostazioni-backup'){
+    assert.equal(body.version,second.updatedAt);
+    assert.deepEqual(Object.keys(body.settings),['brand','business']);
+    Object.assign(second,body.settings,{updatedAt:crypto.randomUUID()});
+    json=second;
   } else if(path==='aziende/'+second.id+'/listino'||path==='aziende/'+second.id+'/archivio'){
     assert.equal(body.version,second.updatedAt);
     if(path.endsWith('/listino'))second.catalog=body.catalog;
@@ -434,6 +439,19 @@ try {
   await openBackup(passphrase);
   await page.locator('#backup-summary').getByText(/Destinazione: Negozio pilota/).waitFor();
   await page.screenshot({path:join(artifacts,'09-mobile-backup.png'),fullPage:true,scale:'css'});
+  await page.getByLabel('Ripristina listino, campagne e archivio editoriale').uncheck();
+  await page.getByLabel('Ripristina identità visiva e tono di voce').check();
+  await page.getByLabel('Ripristina regole di lavoro, settore e modelli').check();
+  await page.getByRole('button',{name:'Ripristina nell’azienda selezionata',exact:true}).click();
+  await page.locator('#backup-status').getByText(/Impostazioni aziendali verificate/).waitFor();
+  assert.equal(recovered.size,0);
+  assert.deepEqual(second.catalog,[]);
+  assert.equal(second.business.fields[0],'Fila e settore');
+  assert.equal(second.business.requireReview,true);
+  assert.equal(second.brand.background,company.brand.background);
+  await openBackup(passphrase);
+  await page.locator('#backup-settings-note').filter({hasText:/già la stessa configurazione/}).waitFor();
+  assert.equal(await page.locator('#backup-brand-option').isVisible(),false);
   await page.getByRole('button',{name:'Ripristina nell’azienda selezionata',exact:true}).click();
   await page.locator('#backup-status').getByText(/Ripristino completato/).waitFor();
   assert.ok(recovered.size>0);

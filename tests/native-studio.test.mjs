@@ -408,3 +408,46 @@ test('portable backup seals only content, rejects tampering and scopes repeatabl
   assert.equal(await backup.restoredId('azienda-2',data.workspaceId,'campaign','camp-1'),id);
   assert.notEqual(await backup.restoredId('azienda-3',data.workspaceId,'campaign','camp-1'),id);
 });
+
+test('backup settings are filtered, atomically added by managers and preserve configured settings',async t=>{
+  let stored={$id:'team',$updatedAt:'v1',payload:JSON.stringify({name:'QA',catalog:[{name:'Listino',price:1000}]})};
+  let staged,writes=0,role='editor';
+  t.mock.method(globalThis,'fetch',(address,options)=>{
+    const url=new URL(address);
+    if(url.pathname.endsWith('/account'))return Response.json({$id:'member'});
+    if(url.pathname.endsWith('/teams/team/memberships'))return Response.json({memberships:[{userId:'member',confirm:true,roles:[role]}]});
+    if(url.pathname.endsWith('/studio-workspaces/rows/team')){
+      if(options.method==='PATCH'){
+        const data=JSON.parse(options.body);
+        assert.equal(data.transactionId,'tx');
+        staged=data.data.payload;
+      }
+      return Response.json(stored);
+    }
+    if(url.pathname.endsWith('/transactions'))return Response.json({$id:'tx'});
+    if(url.pathname.endsWith('/transactions/tx')){
+      assert.equal(JSON.parse(options.body).commit,true);
+      stored={...stored,$updatedAt:'v2',payload:staged};writes++;
+      return Response.json({});
+    }
+    assert.fail('Unexpected outbound request: '+address);
+  });
+  const put=async(version,settings)=>request('api/aziende/team/impostazioni-backup',
+    {method:'PUT',cookie:'actor',data:{version,settings}});
+  const config={brand:{background:'#112233',accent:'#ddeeff',tone:'Tono QA',creds:'outside'},
+    business:{sector:'retail',requireReview:true,recipes:[{name:'Promo QA',channel:'email'}],apiKey:'outside'}};
+  assert.equal((await put('v1',config)).status,403);
+  role='admin';
+  assert.equal((await put('v0',config)).status,409);
+  assert.equal((await put('v1',{brand:{...config.brand,logo:'invalid'}})).status,400);
+  const added=await put('v1',config);
+  assert.equal(added.status,200);
+  const value=await added.json();
+  assert.equal(value.business.recipes[0].name,'Promo QA');
+  assert.equal(value.brand.tone,'Tono QA');
+  assert.equal(value.catalog[0].price,1000);
+  assert.doesNotMatch(stored.payload,/outside/);
+  assert.equal((await put('v2',config)).status,200);
+  assert.equal((await put('v2',{business:{...config.business,sector:'beach'}})).status,409);
+  assert.equal(writes,1);
+});
