@@ -64,6 +64,13 @@
           <div class="layout">
             <form id="assistant-brief" class="card flow">
               <h2>Incarico di marketing</h2>
+              <fieldset><legend>Come vuoi preparare il testo?</legend><div class="actions">
+                <button type="button" class="quiet" data-ai-mode="template">Bozza guidata</button>
+                <button type="button" class="quiet" data-ai-mode="online">Gratis online</button>
+                <button type="button" class="quiet" data-ai-mode="local">Modello sul PC</button>
+              </div></fieldset>
+              <p id="assistant-brand-context" class="hint" hidden></p>
+              <p id="assistant-fallback" class="hint" role="status" hidden></p>
               <label>Cosa deve preparare l’assistente?<textarea name="task" rows="3" maxlength="600" required placeholder="Es. Prepara il lancio estivo con un piano di contenuti e una foto per l’annuncio"></textarea></label>
               <label>Offerta o progetto<input name="offer" maxlength="120" required></label>
               <div class="pair"><label>Obiettivo<input name="goal" maxlength="180" required placeholder="Es. Ricevere richieste di prenotazione"></label><label>Pubblico<input name="audience" maxlength="180"></label></div>
@@ -107,6 +114,8 @@
               <p id="assistant-photo-status" role="status"></p>
               <img id="assistant-photo" alt="Creatività generata per la campagna" hidden>
               <div class="actions">
+                <button id="assistant-attach-photo" type="button" class="quiet" hidden>Porta la foto nella campagna</button>
+                <button id="assistant-photo-forget" type="button" class="quiet" hidden>Rimuovi dalla coda</button>
                 <a id="assistant-download-photo" download="studio55-foto.jpg" hidden>Scarica foto</a>
                 <button id="assistant-use" type="button">Apri nel laboratorio campagne</button>
                 <button id="assistant-export" type="button" class="quiet">Esporta piano</button>
@@ -128,7 +137,7 @@
             <label>Nome dell’offerta<input name="offer" maxlength="120" required placeholder="Es. Una settimana al mare"></label>
             <label>Vantaggio da mettere in evidenza<textarea name="benefit" rows="2" maxlength="560" placeholder="Es. Ombrellone e due lettini inclusi"></textarea></label>
             <div class="pair"><label>Pubblico<input name="audience" maxlength="120" placeholder="Es. Famiglie"></label><label>Periodo<input name="period" maxlength="120" placeholder="Es. Dal 7 al 13 giugno"></label></div>
-            <div class="pair"><label>Pubblica dal<input name="startsDate" type="date"></label><label>Visibile fino al<input name="endsDate" type="date"></label></div>
+            <div class="pair"><label>Pubblica dal (UTC)<input name="startsDate" type="date"></label><label>Visibile fino al (UTC)<input name="endsDate" type="date"></label></div>
             <label>Condizioni<textarea name="conditions" rows="2" maxlength="800" placeholder="Es. Offerta valida in zona C"></textarea></label>
             <h3>Prezzi e margine</h3>
 
@@ -221,7 +230,8 @@
                 <button id="detect-local" class="quiet" type="button">Cerca modelli locali</button>
                 <p id="detect-status" class="hint" role="status"></p>
               </details>
-              <button>Salva preferenze AI</button>
+              <div class="actions"><button>Salva preferenze AI</button><button type="button" id="test-ai" class="quiet">Prova motore testo</button></div>
+              <p id="test-ai-status" role="status"></p>
             </form>
             <details><summary>Altri servizi AI</summary>
               <p class="hint">Per ChatGPT, Claude o Gemini puoi copiare il brief dal laboratorio e riportare la risposta nella campagna. I modelli disponibili tramite OpenRouter e Kilo dipendono dal loro catalogo gratuito.</p>
@@ -229,10 +239,24 @@
             </details>
           </section>
           <h3>Gestione azienda</h3>
+          <details id="brand-settings"><summary>Identità aziendale</summary>
+            <form id="brand-form" class="flow">
+              <div class="pair"><label>Tono<input name="tone" maxlength="160"></label><label>Pubblico abituale<input name="audience" maxlength="160"></label></div>
+              <label>Frasi da evitare<textarea name="avoid" maxlength="320" rows="2"></textarea></label>
+              <label>Decisioni approvate<textarea name="decisions" maxlength="650" rows="3"></textarea></label>
+              <div class="pair"><label>Colore principale<input name="background" type="color" value="#142e2b"></label><label>Colore di accento<input name="accent" type="color" value="#e6f28e"></label></div>
+              <label>Logo<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <label class="inline"><input name="removeLogo" type="checkbox"> Rimuovi logo salvato</label>
+              <label>Foto autorizzata per le campagne<input name="approvedPhoto" type="file" accept="image/png,image/jpeg,image/webp"></label>
+              <label class="inline"><input name="removePhoto" type="checkbox"> Rimuovi foto salvata</label>
+              <p id="brand-media-status" class="hint" role="status"></p><button>Salva identità</button>
+            </form>
+          </details>
           <details><summary>Uso offline</summary>
             <p>La copia di lavoro è cifrata su questo dispositivo. Le modifiche in coda vengono inviate al rientro online con la sessione attiva.</p>
             <label>Passphrase offline<input id="vault-passphrase" type="password" minlength="12" placeholder="Almeno 12 caratteri"></label>
             <button id="configure-vault" class="quiet">Attiva o sblocca la copia</button><button id="sync" class="quiet">Sincronizza bozze</button>
+            <p id="sync-status" role="status"></p><div id="sync-conflicts"></div>
           </details>
           <details id="members-menu"><summary>Invita un membro</summary>
             <form id="invite" class="pair"><label>Email<input type="email" name="email" required></label><label>Ruolo<select name="role"><option value="editor">Editor</option><option value="viewer">Lettore</option><option value="admin">Amministratore</option></select></label><button>Invia invito</button></form>

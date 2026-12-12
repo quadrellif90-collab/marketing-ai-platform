@@ -1,10 +1,17 @@
-export function drawCreative(canvas, {brand,title,width,height,theme='blue',image}) {
+export function drawCreative(canvas, {brand,title,width,height,theme='blue',image,identity,logo}) {
   canvas.width=width;
   canvas.height=height;
   const context=canvas.getContext('2d');
-  const [background,foreground,accent]={
+  let [background,foreground,accent]={
     blue:['#1538bc','#fff','#f6d54d'],sun:['#f6d54d','#162755','#fff'],sea:['#083c48','#fff','#8be3d3']
   }[theme];
+  if(identity?.background){
+    background=identity.background;
+    accent=identity.accent||accent;
+    const rgb=background.slice(1).match(/.{2}/g).map(value=>parseInt(value,16)/255);
+    const linear=value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4;
+    foreground=rgb.map(linear).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0)>.179?'#000':'#fff';
+  }
   context.fillStyle=background;
   context.fillRect(0,0,width,height);
   if (image) {
@@ -20,7 +27,10 @@ export function drawCreative(canvas, {brand,title,width,height,theme='blue',imag
   context.fillStyle=image ? '#fff' : foreground;
   context.textBaseline='top';
   context.font='600 35px system-ui, sans-serif';
-  context.fillText(brand,inset,inset+42,maxWidth);
+  if(logo){
+    const scale=Math.min(105/logo.width,65/logo.height);
+    context.drawImage(logo,inset,inset+28,logo.width*scale,logo.height*scale);
+  } else context.fillText(brand,inset,inset+42,maxWidth);
   const size=Math.round(Math.min(width*0.095,height*0.15));
   context.font='750 '+size+'px system-ui, sans-serif';
   let line='';

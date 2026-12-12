@@ -1,4 +1,4 @@
-export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,file,planner,imageProviders,ai,generateLocalAI}) {
+export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,attachPhoto,owner,file,planner,imageProviders,ai,generateLocalAI}) {
   const form=get('assistant-brief');
   const provider=get('assistant-provider');
   const model=get('assistant-model');
@@ -8,7 +8,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   const photo=get('assistant-photo');
   const imageProvider=get('assistant-image-provider');
   const imageStatus=get('assistant-photo-status');
-  let activeWorkspace, current, pending, image, photoBlob, photoRun, records=[], selected;
+  let activeWorkspace, current, pending, image, photoBlob, photoRun, records=[], selected, photoJob;
   const canEdit=()=>['owner','admin','editor'].includes(workspace()?.role);
   function actions() {
     get('assistant-photo-generate').hidden=!canEdit();
@@ -20,7 +20,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   function clearImage() {
     if(image)URL.revokeObjectURL(image);
     image=null;photoBlob=null;photo.removeAttribute('src');photo.hidden=true;
-    get('assistant-download-photo').hidden=true;
+    get('assistant-download-photo').hidden=true;get('assistant-attach-photo').hidden=true;
   }
   function show(entry) {
     current=entry;
@@ -65,12 +65,17 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   async function load(more=false) {
     const company=workspace();
     if(!company)return;
+    const brand=company.brand;
+    const source=get('assistant-brand-context');
+    source.hidden=!brand;
+    source.textContent=brand?'Identità aziendale disponibile · '+[brand.tone,brand.audience,brand.decisions?'decisioni approvate':''].filter(Boolean).join(' · '):'';
+
     const id=company.id;
     get('assistant-generate-actions').hidden=!canEdit();
     get('assistant-readonly').hidden=canEdit();
     if(activeWorkspace!==id) {
       photoRun?.abort();
-      activeWorkspace=id;records=[];selected=null;current=null;pending=null;clearImage();form.reset();
+      activeWorkspace=id;photoJob=null;get('assistant-photo-forget').hidden=true;records=[];selected=null;current=null;pending=null;clearImage();form.reset();
       applyPreferences(ai().preferences);
       get('assistant-result').hidden=true;get('assistant-save').hidden=true;
       renderHistory();
@@ -85,13 +90,18 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     renderHistory();
     actions();
     get('assistant-more').hidden=items.length!==20;
-    const queued=queuedPhoto(id);
-    if(queued&&!photoRun&&canEdit()){
-      if(get('assistant-result').hidden){
-        const entry=items.find(item=>item.id===queued.task);
-        show(entry??null);
+    if(canEdit()&&!photoRun&&!more){
+      const remote=await api('aziende/'+id+'/immagine-ai').catch(()=>null);
+      if(workspace()?.id!==id)return;
+      photoJob=remote||queuedPhoto(id);
+      get('assistant-photo-forget').hidden=!photoJob;
+      if(photoJob){
+        if((current?.id??null)!==photoJob.task || get('assistant-result').hidden)
+          show(items.find(item=>item.id===photoJob.task)??null);
+        const queued=photoJob;
+        if(queued.image)paintPhoto(new Blob([Uint8Array.from(atob(queued.image),c=>c.charCodeAt(0))],{type:'image/jpeg'}));
+        else runPhoto('',null,queued).catch(error=>{imageStatus.textContent=error.message;});
       }
-      if((current?.id??null)===(queued.task??null)) runPhoto('',null,queued).catch(error=>{imageStatus.textContent=error.message;});
     }
   }
 
@@ -118,6 +128,9 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const label=kind==='kilo'?'Kilo':'OpenRouter';
     const connected=profile.connections[kind==='kilo'?'kilo':'openrouter'];
     get('assistant-kilo-field').hidden=kind!=='kilo';
+    get('assistant-brand-context').hidden=kind==='kilo'||!workspace()?.brand;
+    const mode=online?'online':kind==='template'?'template':'local';
+    for(const button of form.querySelectorAll('[data-ai-mode]'))button.setAttribute('aria-pressed',String(button.dataset.aiMode===mode));
     get('assistant-text-connection').textContent=!online?'':connected && connected!=='expired'
       ? 'Modello gratuito · '+profile.preferences[kind==='kilo'?'kiloModel':'onlineModel']
       : 'Collega '+label+' in Impostazioni AI.';
@@ -125,6 +138,18 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   provider.addEventListener('change',()=>{
     model.value=ai().preferences[provider.value]||'';
     toggleProvider();
+  });
+  for(const button of form.querySelectorAll('[data-ai-mode]'))bind(button,'click',()=>{
+    const {preferences,connections}=ai();
+    const mode=button.dataset.aiMode;
+    if(mode==='online')provider.value=['kilo','remote'].includes(preferences.textProvider)?preferences.textProvider:
+      connections.kilo==='oauth'&&!connections.openrouter?'kilo':'remote';
+    else if(mode==='local')provider.value=preferences.textProvider==='lmstudio'?'lmstudio':'ollama';
+    else provider.value='template';
+    model.value=preferences[provider.value]||'';
+    if(mode!=='template')get('assistant-photo-settings').open=true;
+    toggleProvider();
+    get('assistant-fallback').hidden=true;
   });
   function toggleImageProvider() {
     get('assistant-horde-settings').hidden=imageProvider.value!=='horde';
@@ -158,7 +183,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const company=workspace();
     if(!canEdit())throw Error('Permessi insufficienti.');
     const withPhoto=event.submitter?.value==='both';
-    if(withPhoto&&(photoRun||queuedPhoto(company.id)))throw Error('C’è già un’immagine in lavorazione per questa azienda.');
+    if(withPhoto&&(photoRun||queuedPhoto(company.id)&&!queuedPhoto(company.id).image))throw Error('C’è già un’immagine in lavorazione per questa azienda.');
     const settings=withPhoto?photoConfig():null;
     const raw=Object.fromEntries(new FormData(form));
     const data=planner.brief(raw);
@@ -166,7 +191,9 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const selectedModel=model.value.trim();
     const previous=selected?[selected,...records.filter(item=>item.id!==selected.id)]:records;
     const context=kind==='kilo'?planner.prompt(data,{sector:company.sector},[]):planner.prompt(data,company,previous);
-    let response;
+    let response,plan;
+    const fallback=get('assistant-fallback');fallback.hidden=true;
+    try {
     if(['kilo','remote'].includes(kind)){
       const kilo=kind==='kilo';
       const label=kilo?'Kilo':'OpenRouter';
@@ -187,8 +214,16 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     else{
       response=await generateLocalAI(kind,selectedModel,context,true);
     }
+    plan=planner.read(response,{minimumActions:3});
+    } catch(error) {
+      if(workspace()?.id!==company.id)return;
+      if(kind!=='template'){
+        fallback.textContent='Il brief è conservato. Puoi correggere il collegamento o scegliere Bozza guidata.';
+        fallback.hidden=false;
+      }
+      throw error;
+    }
     if(workspace()?.id!==company.id)return;
-    const plan=planner.read(response);
     const entry={id:crypto.randomUUID(),workspace:company.id,brief:data,plan,note:raw.note,
       provider:['remote','kilo'].includes(kind)?'remote':kind==='template'?'template':'local'};
     show(entry);
@@ -233,22 +268,42 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     if(pending){pending=null;get('assistant-save').hidden=true;}
   });
   function queuedPhoto(company) {
+    if(company===activeWorkspace&&photoJob)return photoJob;
     try {
-      const job=JSON.parse(sessionStorage.getItem('studio55-image-'+company));
+      const job=JSON.parse((owner()?localStorage.getItem('studio55-image-'+owner()+'-'+company):null)||sessionStorage.getItem('studio55-image-'+company));
       return imageProviders.validID(job?.id)?job:null;
     } catch {return null;}
   }
-  function rememberPhoto(company,job) {
+  async function rememberPhoto(company,job) {
+    if(workspace()?.id===company){
+      photoJob=job;
+      get('assistant-photo-forget').hidden=!job;
+    }
     try {
-      if(job)sessionStorage.setItem('studio55-image-'+company,JSON.stringify(job));
-      else sessionStorage.removeItem('studio55-image-'+company);
+      if(job&&owner())localStorage.setItem('studio55-image-'+owner()+'-'+company,JSON.stringify({id:job.id,task:job.task}));
+      else {
+        if(owner())localStorage.removeItem('studio55-image-'+owner()+'-'+company);
+        sessionStorage.removeItem('studio55-image-'+company);
+      }
     } catch { /* The current tab can still display the result. */ }
+    if(!isOffline()&&ai().available){
+      try {await api('aziende/'+company+'/immagine-ai',job?'PUT':'DELETE',job??undefined);}
+      catch {if(workspace()?.id===company)notice('Coda salvata solo su questo dispositivo.',true);}
+    }
+  }
+  function paintPhoto(jpg) {
+    clearImage();photoBlob=jpg;
+    image=URL.createObjectURL(jpg);
+    photo.src=image;photo.hidden=false;
+    get('assistant-attach-photo').hidden=!canEdit();
+    get('assistant-download-photo').href=image;get('assistant-download-photo').hidden=false;
+    imageStatus.textContent='Immagine pronta per la revisione.';
   }
   async function runPhoto(prompt,settings,queued) {
     if(photoRun)throw Error('Un’immagine è già in lavorazione.');
     const company=workspace().id;
     const task=current?.id??null;
-    if(queued && (queued.task??null)!==task)throw Error('Apri il piano associato per riprendere la generazione.');
+    if(queued && current && (queued.task??null)!==task)throw Error('Apri il piano associato per riprendere la generazione.');
     const controller=new AbortController();
     photoRun=controller;
     get('assistant-photo-generate').disabled=true;
@@ -262,7 +317,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
       else result=await imageProviders.start(prompt,settings,controller.signal);
       let blob=result.image;
       if(result.job){
-        rememberPhoto(company,{id:result.job,task});
+        if(!queued)await rememberPhoto(company,{id:result.job,task});
         for(let attempt=0;attempt<120&&sameView();attempt++){
           const progress=await imageProviders.status(result.job,controller.signal);
           if(progress.image){blob=progress.image;break;}
@@ -274,7 +329,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
           imageStatus.textContent='La foto è ancora in coda. Seleziona «Genera immagine» per ricontrollarla.';
           return;
         }
-        rememberPhoto(company,null);
+
       }
       if(!sameView())return;
       const decoded=await createImageBitmap(blob);
@@ -286,14 +341,18 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
       canvas.getContext('2d').drawImage(decoded,0,0,canvas.width,canvas.height);decoded.close();
       const jpg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.9));
       if(!jpg || !sameView())return;
-      clearImage();
-      photoBlob=jpg;
-      image=URL.createObjectURL(jpg);
-      photo.src=image;photo.hidden=false;
-      get('assistant-download-photo').href=image;get('assistant-download-photo').hidden=false;
-      imageStatus.textContent='Immagine pronta per la revisione.';
+      paintPhoto(jpg);
+      if(result.job){
+        const thumbnail=el('canvas');
+        const fit=Math.min(1,420/Math.max(canvas.width,canvas.height));
+        thumbnail.width=Math.max(1,Math.round(canvas.width*fit));thumbnail.height=Math.max(1,Math.round(canvas.height*fit));
+        thumbnail.getContext('2d').drawImage(canvas,0,0,thumbnail.width,thumbnail.height);
+        const compact=[.74,.54,.32,.18].map(quality=>thumbnail.toDataURL('image/jpeg',quality).split(',')[1])
+          .find(value=>value.length<=41000);
+        await rememberPhoto(company,{id:result.job,task:queued?.task??task,...(compact?{image:compact}:{})});
+      }
     } catch(error) {
-      if(error.terminal)rememberPhoto(company,null);
+      if(error.terminal)await rememberPhoto(company,null);
       if(sameView()) imageStatus.textContent=error instanceof TypeError
         ?'Controlla la rete o che il motore locale sia in esecuzione.':error.message;
     } finally {
@@ -305,6 +364,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   bind(get('assistant-photo-generate'),'click',async()=>{
     if(!canEdit())throw Error('Permessi insufficienti.');
     const queued=queuedPhoto(workspace().id);
+    if(queued?.image)throw Error('Rimuovi la foto precedente dalla coda per generarne un’altra.');
     const prompt=imagePrompt.value.trim();
     if(!queued&&!prompt)throw Error('Inserisci la descrizione dell’immagine.');
     await runPhoto(prompt,queued?null:photoConfig(),queued);
@@ -314,11 +374,19 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const pending=queuedPhoto(workspace().id);
     const prompt=get('assistant-visual').value.trim();
     if(!prompt&&!pending)throw Error('Inserisci una descrizione visiva.');
+    if(pending?.image)throw Error('Rimuovi la foto precedente dalla coda per generarne un’altra.');
     if(pending?.task)throw Error('Apri il piano associato per riprendere la generazione.');
     const settings=pending?null:photoConfig();
     show(null);
     imagePrompt.value=prompt;
     await runPhoto(prompt,settings,pending);
+  });
+  bind(get('assistant-attach-photo'),'click',async()=>{
+    if(photoBlob&&canEdit())await attachPhoto(photoBlob,current);
+  });
+  bind(get('assistant-photo-forget'),'click',async()=>{
+    if(photoRun)throw Error('Attendi il controllo in corso prima di rimuovere la coda.');
+    await rememberPhoto(workspace().id,null);clearImage();imageStatus.textContent='Riferimento rimosso.';
   });
   bind(get('assistant-use'),'click',async()=>{
     if(!current)return;

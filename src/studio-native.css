@@ -212,3 +212,7 @@
 .public.studio-app main { padding-block: clamp(2rem,7vw,5rem); }
 .public.studio-app article + article { margin-top: 1rem; }
 .public.studio-app input, .public.studio-app textarea { margin-block-end: .45rem; }
+.studio-app fieldset {min-width:0;border:1px solid var(--line);border-radius:.6rem;padding:.75rem}
+.studio-app legend {padding:0 .35rem;font-weight:650}
+.studio-app [data-ai-mode][aria-pressed=true] {background:var(--blue);color:#fff}
+.studio-app #request-campaign-summary {color:var(--muted);font-size:.9rem}

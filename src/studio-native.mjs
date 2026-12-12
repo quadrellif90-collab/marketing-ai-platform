@@ -146,6 +146,22 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     const get=async (table,id)=>system(row(table,id),{missing:true});
     const add=(table,id,data)=>system(row(table),{method:'POST',data:{rowId:id,data,permissions:[]}});
     const update=(table,id,data)=>system(row(table,id),{method:'PATCH',data:{data}});
+    async function updateVersioned(table,id,data,version,message) {
+      const transaction=await system('/tablesdb/transactions',{method:'POST',data:{ttl:60}});
+      const tx='/tablesdb/transactions/'+encodeURIComponent(transaction.$id);
+      let committed=false;
+      try {
+        await system(row(table,id),{method:'PATCH',data:{data,transactionId:transaction.$id}});
+        // Compare after staging. Appwrite rejects a commit if the staged row has changed since staging.
+        const latest=await get(table,id);
+        if(latest?.$updatedAt!==version)throw new NativeError(409,message);
+        await system(tx,{method:'PATCH',data:{commit:true}});
+        committed=true;
+        return await get(table,id);
+      } finally {
+        if(!committed)await system(tx,{method:'PATCH',data:{rollback:true}}).catch(()=>{});
+      }
+    }
     async function body(limit=500000) {
       const raw=await boundedText(request,limit);
       if (raw===null) throw new NativeError(413,'Il contenuto supera il limite consentito.');
@@ -294,8 +310,25 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const request=await body(18000);
       return await (request.provider==='kilo'?rewriteKilo:rewriteOnline)(request,ai,json,bad);
     }
-    if (part==='immagine-ai' && request.method==='POST') {
-      if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
+    if(part==='immagine-ai'){
+      if(!['owner','admin','editor'].includes(access))return bad('Permessi insufficienti.',403);
+      const slot='photo:'+id;
+      if(request.method==='GET')return json(await ai.get(slot));
+      if(request.method==='DELETE'){
+        if(ai.available)await ai.remove(slot);
+        return json({});
+      }
+      if(request.method==='PUT'){
+        if(!ai.available)return bad('Salvataggio della coda non disponibile.',503);
+        const {id:job,task,image}=await body(45000);
+        const images=imageProviders();
+        if(!images.validID(job) || (task!=null && !safeID(task)) ||
+           (image!=null && (typeof image!=='string'||image.length>41000||!/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(image))))
+          return bad('Riferimento foto non valido.');
+        await ai.save(slot,{id:job,task:task??null,...(image?{image}:{})});
+        return json({});
+      }
+      if(request.method!=='POST')return bad('Metodo non consentito.',405);
       const {prompt,model}=await body(4500);
       if (typeof prompt!=='string' || !prompt.trim() || prompt.length>1000) return bad('Controlla la descrizione visiva.');
       const credential=await ai.get('horde');
@@ -304,6 +337,27 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const settings=images.config({provider:'horde',key:credential.key,model});
       try { return json(await images.start(prompt.trim(),settings)); }
       catch(error) { return bad(error.message,502); }
+    }
+    if(part==='identita' && request.method==='PUT') {
+      if(!['owner','admin'].includes(access))return bad('Impostazioni riservate al titolare o all’amministratore.',403);
+      const data=await body(174000);
+      if(data.version!==workspace.$updatedAt)return bad('L’azienda è cambiata. Riaprila prima di salvare.',409);
+      const current=JSON.parse(workspace.payload);
+      const brand={...current.brand};
+      for(const [name,max] of Object.entries({tone:160,audience:160,avoid:320,decisions:650}))brand[name]=clean(data[name],max);
+      for(const name of ['background','accent']){
+        if(typeof data[name]!=='string'||!/^#[0-9a-f]{6}$/i.test(data[name]))return bad('Controlla i colori.');
+        brand[name]=data[name];
+      }
+      for(const [name,max] of [['logo',30000],['approvedPhoto',130000]]){
+        if(!Object.hasOwn(data,name))continue;
+        const value=data[name];
+        if(typeof value!=='string' || value.length>max || (value && !/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(value)))
+          return bad('Immagine aziendale non valida.');
+        brand[name]=value;
+      }
+      const updated=await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...current,brand})},data.version,'L’azienda è cambiata. Riaprila prima di salvare.');
+      return json({brand,updatedAt:updated.$updatedAt});
     }
     if (part==='listino' && request.method==='PUT') {
       if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
@@ -411,7 +465,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       ? {...JSON.parse(existing.payload),status}
       : {...(current ? {legacy:current.legacy,startsAt:current.startsAt,endsAt:current.endsAt} : {}),...campaignInput(input),status};
     const payload={payload:JSON.stringify(item)};
-    const saved=existing ? await update('studio-campaigns',itemId,payload) : await add('studio-campaigns',itemId,{studio:id,...payload});
+    const saved=existing ? await updateVersioned('studio-campaigns',itemId,payload,current.updatedAt,'La campagna è cambiata. Riaprila prima di salvare.') : await add('studio-campaigns',itemId,{studio:id,...payload});
     return json(unpack(saved),existing ? 200 : 201);
   } catch (error) {
     if (error instanceof NativeError && error.status<500) return bad(error.message,error.status);

@@ -80,7 +80,42 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     get('sector').textContent=studio?.sector || 'Studio operativo';
     get('workspace-name').textContent=studio?.name || 'Laboratorio campagne';
   }
+  const brandForm=get('brand-form');
+  let logoBitmap, brandPhoto, brandVersion=0;
   let quick=false, scheduleEdited=false;
+  async function decodeImage(data) {
+    return createImageBitmap(new Blob([Uint8Array.from(atob(data),c=>c.charCodeAt(0))],{type:'image/jpeg'}));
+  }
+  async function displayBrand() {
+    const version=++brandVersion;
+    logoBitmap?.close();brandPhoto?.close();logoBitmap=null;brandPhoto=null;
+    const {brand={},role}=studio??{};
+    brandForm.reset();
+    for(const name of ['tone','audience','avoid','decisions','background','accent'])
+      if(brand[name])brandForm.elements[name].value=brand[name];
+    brandForm.querySelector('button').disabled=offlineSnapshot()||!['owner','admin'].includes(role);
+    get('brand-media-status').textContent=[brand.logo?'Logo salvato':'',brand.approvedPhoto?'Foto autorizzata salvata':''].filter(Boolean).join(' · ');
+    const [logo,photo]=await Promise.all([brand.logo,brand.approvedPhoto].map(data=>data?decodeImage(data).catch(()=>null):null));
+    if(version!==brandVersion){logo?.close();photo?.close();return;}
+    logoBitmap=logo;brandPhoto=photo;
+    if(active)renderCanvas(get('art'),{...active,...edited()});
+  }
+  async function compressedBrandImage(file,max) {
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>12_000_000)throw Error('Scegli JPG, PNG o WebP fino a 12 MB.');
+    const bitmap=await createImageBitmap(file);
+    try {
+      const canvas=el('canvas');
+      const ratio=Math.min(1,(max===30000?240:760)/Math.max(bitmap.width,bitmap.height));
+      canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      for(const quality of [.84,.65,.45,.28]){
+        const data=canvas.toDataURL('image/jpeg',quality).split(',')[1];
+        if(data.length<=max)return data;
+      }
+    } finally {bitmap.close();}
+    throw Error('Scegli un’immagine aziendale più leggera.');
+  }
   function editBrief() {
     brief.hidden=false;get('edit-quick-brief').hidden=true;
   }
@@ -116,7 +151,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       ctx.drawImage(bitmap,(width-w)/2,(height-h)/2,w,h);
       return;
     }
-    drawCreative(canvas,{brand:studio.name,title:variant.headline.trim().slice(0,120),width,height,theme:variant.theme,image:picture});
+    drawCreative(canvas,{brand:studio.name,title:variant.headline.trim().slice(0,120),width,height,theme:variant.theme,image:picture||brandPhoto,identity:studio.brand,logo:logoBitmap});
   }
   function select(mode) {
     if (active) revisions.set(active.id,edited());
@@ -191,11 +226,11 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       if (!vault) throw Error('Attiva prima una copia offline cifrata.');
       await vault.change(state=>{
         state.native.queue=state.native.queue.filter(item=>item.id!==id);
-        state.native.queue.push({id,studio:studio.id,payload});
+        state.native.queue.push({id,studio:studio.id,payload,changeId:crypto.randomUUID()});
         state.native.records={...state.native.records,[id]:{...payload,id,updatedAt:payload.version}};
       });
       saved={...payload,id,updatedAt:payload.version};
-      notice('Bozza salvata nella coda offline.');
+      renderSync();notice('Bozza salvata nella coda offline.');
     }
     if (offlineSnapshot()) await queueDraft();
     else {
@@ -213,18 +248,23 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
         notice(status==='published'?'Pagina pubblicata.':'Bozza salvata.');
       }
     }
-    studio.opened=saved;setLink(saved);
+    studio.opened=saved;setLink(saved);renderSync();
   }
   async function openSaved(item) {
     const id=item.id;
     let data;
     if (offline || !navigator.onLine) data=vault?.current().native.records?.[id];
-    else data=await api(path('/campagne/'+id));
+    else {
+      const queued=vault?.current().native.queue.find(entry=>entry.studio===studio.id&&entry.id===id);
+      data=queued?vault.current().native.records?.[id]:await api(path('/campagne/'+id));
+    }
     if (!data) throw Error('Apri questa campagna online per salvarne una copia.');
     if (vault&&!offline) await snapshot(data);
     reset();
     studio.opened=data;studio.selectedMode=data.mode;
-    const fields={channel:data.legacy?.channel??'',editorialDate:data.legacy?.editorial_date??'',...data.input};
+    const fields={channel:data.legacy?.channel??'',editorialDate:data.legacy?.editorial_date??'',
+      startsDate:data.startsAt?.slice(0,10)??'',endsDate:Number.isFinite(Date.parse(data.endsAt))
+        ?new Date(Date.parse(data.endsAt)-1).toISOString().slice(0,10):'',...data.input};
     for(const [key,value] of Object.entries(fields)) {
       if (!brief.elements[key]) continue;
       if (key==='comparable') brief.elements[key].checked=value;
@@ -372,9 +412,12 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   async function inbox(more=false) {
     const target=get('requests');
     if (!['owner','admin'].includes(studio.role)||offline) {
+      get('request-summary').textContent='';get('request-campaign-summary').replaceChildren();
       target.replaceChildren(el('p','Questa sezione richiede un accesso online da amministratore o titolare.'));return;
     }
+    const company=studio.id;
     const batch=await api(path('/richieste'+(more&&requests.length?'?after='+requests.at(-1).id:'')));
+    if(studio?.id!==company)return;
     requests=more?[...requests,...batch]:batch;
     get('more-requests').hidden=batch.length<50;
     const groups=new Map();
@@ -468,7 +511,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   async function snapshot(item) {
     if (!vault || !studio) return;
     const itemData=item && structuredClone(item);
-    const studioData={id:studio.id,name:studio.name,sector:studio.sector,catalog:studio.catalog,archive:studio.archive,role:studio.role,updatedAt:studio.updatedAt};
+    const studioData={id:studio.id,name:studio.name,sector:studio.sector,catalog:studio.catalog,archive:studio.archive,brand:studio.brand,role:studio.role,updatedAt:studio.updatedAt};
     await vault.change(state=>{
       state.native??={queue:[],records:{}};
       if(state.native.workspace?.id!==studioData.id)state.native.records={};
@@ -476,34 +519,71 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       if(itemData)state.native.records[itemData.id]=itemData;
     });
   }
+  function renderSync() {
+    const queue=vault?.current().native?.queue??[];
+    const conflicts=queue.filter(entry=>entry.conflict);
+    get('sync-status').textContent=vault ? queue.length+' bozze in coda · '+conflicts.length+' conflitti'
+      : 'Attiva la copia cifrata per lavorare offline.';
+    const list=get('sync-conflicts');list.replaceChildren();
+    for(const entry of conflicts.filter(item=>item.studio===studio?.id)) {
+      const row=el('section',undefined,list);row.className='record';
+      const compare=el('div',undefined,row);
+      el('h4',entry.payload.title,compare);
+      el('strong','Versione offline',compare);el('p',entry.payload.copy,compare);
+      el('strong','Versione online',compare);el('p',entry.conflict.copy,compare);
+      button(row,'Salva la mia come nuova bozza',async()=>{
+        const saved=await api('aziende/'+entry.studio+'/campagne/'+entry.conflict.copyId,'PUT',
+          {...entry.payload,version:null,status:'draft'});
+        await resolveQueue(entry,entry.conflict);
+        await snapshot(saved);renderSync();notice('Conservate entrambe le versioni.');
+      });
+      button(row,'Mantieni la versione online',async()=>{
+        if(!confirm('Eliminare la modifica offline e mantenere la versione online?'))return;
+        const remote=await api('aziende/'+entry.studio+'/campagne/'+entry.id);
+        await resolveQueue(entry,remote);renderSync();notice('Usata la versione online.');
+      });
+    }
+  }
+  async function resolveQueue(entry,remote) {
+    await vault.change(state=>{
+      const current=state.native.queue.find(item=>item.id===entry.id);
+      if(!current || current.changeId!==entry.changeId)return;
+      state.native.queue=state.native.queue.filter(item=>item.id!==entry.id);
+      if(state.native.workspace?.id===entry.studio)state.native.records[entry.id]=remote;
+    });
+  }
   async function synchronize() {
-    if (!vault || !navigator.onLine) return;
-    if (skip) return;
+    if (!vault || !navigator.onLine || skip) return;
     skip=1;
     try {
       const me=await api('me');
       if (me.id!==vault.current().actor) throw Error('Accedi con l’account della copia offline.');
       account=me;offline=false;
       for(const entry of vault.current().native.queue) {
+        if(entry.conflict)continue;
         try {
           const saved=await api('aziende/'+entry.studio+'/campagne/'+entry.id,'PUT',entry.payload);
-          await vault.change(state=>{
-            state.native.queue=state.native.queue.filter(item=>item.id!==entry.id);
-            if (state.native.workspace?.id===entry.studio) state.native.records[entry.id]=saved;
-          });
-          if(studio?.opened?.id===entry.id)studio.opened=saved;
+          await resolveQueue(entry,saved);
+          if(studio?.opened?.id===entry.id&& !vault.current().native.queue.some(item=>item.id===entry.id))studio.opened=saved;
         } catch(error) {
           if(error.status!==409)throw error;
-          const remote=await api('aziende/'+entry.studio+'/campagne/'+entry.id).catch(()=>null);
+          const remote=await api('aziende/'+entry.studio+'/campagne/'+entry.id);
           const {version:_version,...local}=entry.payload;
-          if (!remote || !Object.keys(local).every(key=>JSON.stringify(local[key])===JSON.stringify(remote[key]))) {
-            throw Error('Una bozza è cambiata online. La copia offline è conservata. Esporta il testo prima di conciliare.');
+          if(Object.keys(local).every(key=>JSON.stringify(local[key])===JSON.stringify(remote[key]))) {
+            await resolveQueue(entry,remote);
+          } else {
+            await vault.change(state=>{
+              const current=state.native.queue.find(item=>item.id===entry.id);
+              if(current && current.changeId===entry.changeId)
+                current.conflict={...remote,copyId:crypto.randomUUID()};
+            });
           }
-          await vault.change(state=>{state.native.queue=state.native.queue.filter(item=>item.id!==entry.id);if(state.native.workspace?.id===entry.studio)state.native.records[entry.id]=remote;});
         }
       }
-      notice('Bozze in coda sincronizzate.');
-    } finally {skip=0;}
+      const conflicts=vault.current().native.queue.some(entry=>entry.conflict);
+      if(conflicts)notice('Due versioni conservate. Apri Impostazioni → Uso offline per confrontarle.',true);
+      else notice('Bozze in coda sincronizzate.');
+    } finally {skip=0;renderSync();}
   }
   async function loadWorkspace(id) {
     const version=++workspaceVersion;
@@ -517,7 +597,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     if(vault)await snapshot();
     if(version!==workspaceVersion)return;
     get('workspace-panels').hidden=false;get('members-menu').hidden=studio.role!=='owner';get('catalog-form').hidden=studio.role==='viewer';
-    reset();offerRates();renderToday();showPanel('today');
+    reset();offerRates();renderToday();showPanel('today');await displayBrand();
   }
   async function setup() {
     const options=get('workspaces');options.replaceChildren();
@@ -641,7 +721,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   });
   bind(get('leave'),'click',async()=>{
     if(!offline)await api('auth/logout','POST',{});
-    workspaceVersion++;studio=null;vault=null;account=null;offline=false;ai.reset();reset();visible(false);
+    workspaceVersion++;studio=null;vault=null;account=null;offline=false;ai.reset();reset();visible(false);await displayBrand();
   });
   bind(get('new-workspace'),'click',()=>{get('workspace-form').hidden=false;get('workspace-form').elements.name.focus();});
   bind(get('cancel-workspace'),'click',()=>{get('workspace-form').hidden=true;});
@@ -665,6 +745,19 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   });
   const assistant=marketingBrowser({get,el,bind,notice,api,workspace:()=>studio,isOffline:offlineSnapshot,file,planner,imageProviders,
     ai:()=>ai.snapshot(),generateLocalAI,
+    owner:()=>account?.id,
+    async attachPhoto(photo,entry){
+      if(entry){
+        studio.opened=null;reset();
+        brief.elements.offer.value=entry.brief.offer;brief.elements.audience.value=entry.brief.audience;
+        brief.elements.channel.value=entry.brief.channel;
+        generate();
+      }
+      showPanel('builder');
+      await photoFrom(photo);
+      if(active)renderCanvas(get('art'),{...active,...edited()});
+      notice(active?'Foto inserita. Salva la bozza per conservarla.':'Foto pronta. Compila l’offerta per usarla nella grafica.');
+    },
     async applyCampaign(plan,data,photo){
       studio.opened=null;reset();
       brief.elements.offer.value=data.offer;
@@ -691,7 +784,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   ai.reset();
   async function openAISettings() {
     showPanel('prefs');
-    get('ai-title').focus();
+    get('ai-title').focus();renderSync();
     await ai.loadModels();
   }
   for(const node of document.querySelectorAll('[data-ai-settings]')) bind(node,'click',openAISettings);
@@ -708,7 +801,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       section.tabIndex=-1;
       section.focus();
     }
-    if(panel==='prefs')await ai.loadModels();
+    if(panel==='prefs'){renderSync();await ai.loadModels();}
     if(panel==='today')renderToday();else if(panel==='assistant'){await ai.load().catch(()=>{});await assistant.load();}else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   for(const name of ['startsDate','endsDate'])brief.elements[name].addEventListener('change',()=>{scheduleEdited=true;});
@@ -762,7 +855,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     const password=get('vault-passphrase').value;
     if(password.length<12)throw Error('Usa almeno 12 caratteri.');
     vault=await storage.get(account.email,password,account.id);
-    get('vault-passphrase').value='';await snapshot();notice('Copia offline cifrata pronta.');
+    get('vault-passphrase').value='';await snapshot();renderSync();notice('Copia offline cifrata pronta.');
   });
   bind(get('open-vault'),'click',async()=>{
     vault=await storage.get(get('offline-email').value,get('offline-password').value);
@@ -771,7 +864,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     get('offline-password').value='';offline=true;studio=structuredClone(stored);catalog=studio.catalog??[];
     get('workspaces').replaceChildren(el('option',studio.name));visible(true);get('workspace-form').hidden=true;
     get('workspace-panels').hidden=false;get('catalog-form').hidden=true;get('members-menu').hidden=true;
-    reset();offerRates();renderToday();showPanel('today');
+    reset();offerRates();renderToday();showPanel('today');await displayBrand();
   });
   bind(get('sync'),'click',synchronize);
   window.addEventListener('online',()=>{if(vault?.current().native?.queue.length)synchronize().catch(e=>notice(e.message,true));});
@@ -790,11 +883,23 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     file('studio55-archivio.json',JSON.stringify({name:studio.name,catalog,campaigns:list,archive:studio.archive??{}},null,2),'application/json');
   });
   bind(get('import'),'click',importArchive);
+  bind(brandForm,'submit',async()=>{
+    const company=studio.id;
+    const values=Object.fromEntries(new FormData(brandForm));
+    const {logo,approvedPhoto,removeLogo,removePhoto,...fields}=values;
+    for(const [name,file,remove,max] of [['logo',logo,removeLogo,30000],['approvedPhoto',approvedPhoto,removePhoto,130000]]){
+      if(remove)fields[name]='';
+      else if(file?.size)fields[name]=await compressedBrandImage(file,max);
+    }
+    const saved=await api('aziende/'+company+'/identita','PUT',{...fields,version:studio.updatedAt});
+    if(studio?.id!==company)return;
+    Object.assign(studio,saved);await displayBrand();await snapshot();notice('Identità aziendale salvata.');
+  });
   function aiPrompt(includeCompany=true) {
     const data=input();
     return 'Riscrivi il testo per il canale e lo stile indicati usando solo il brief. Evita prezzi, percentuali o affermazioni non indicate. Rispondi con il solo testo in italiano. Brief: '+JSON.stringify(
       {offerta:data.offer,azienda:includeCompany?studio.name:undefined,settore:studio.sector,canale:channels[data.channel],vantaggio:data.benefit,
-        pubblico:data.audience,periodo:data.period,condizioni:data.conditions,stile:active.name});
+        pubblico:data.audience,periodo:data.period,condizioni:data.conditions,stile:active.name,tono:includeCompany?studio.brand?.tone:undefined});
   }
   bind(get('copy-ai-brief'),'click',async()=>{
     await navigator.clipboard.writeText(aiPrompt());
@@ -828,6 +933,27 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     const current=active;
     const copy=await generateLocalAI(get('local-ai').value,get('model').value.trim(),aiPrompt());
     if(active===current)applyAI(copy);
+  });
+  bind(get('test-ai'),'click',async()=>{
+    const target=get('test-ai-status');
+    target.textContent='Prova in corso…';
+    const prompt='Rispondi con una sola parola: OK.';
+    const preferences=Object.fromEntries(new FormData(get('ai-preferences')));
+    const kind=preferences.textProvider;
+    try {
+      if(kind==='template'){target.textContent='Bozza guidata disponibile anche offline.';return;}
+      if(['ollama','lmstudio'].includes(kind)) {
+        const response=await generateLocalAI(kind,preferences[kind],prompt);
+        if(!response?.trim())throw Error('Il motore non ha restituito un testo.');
+      }else{
+        if(offlineSnapshot())throw Error('Serve una connessione.');
+        const kilo=kind==='kilo';
+        // The test sends an isolated synthetic prompt, never campaign or company data.
+        await api(path('/riscrivi'),'POST',{provider:kind,allowKilo:kilo,
+          model:preferences[kilo?'kiloModel':'onlineModel'],prompt});
+      }
+      target.textContent='Collegamento e modello verificati.';
+    }catch(error){target.textContent=error.message||'Motore non disponibile.';}
   });
   if ('serviceWorker' in navigator)navigator.serviceWorker.register(root+'sw.js').catch(()=>{});
   if(navigator.onLine&&!recovering)finishLogin().catch(error=>{if(error.status!==401)notice(error.message,true);});
