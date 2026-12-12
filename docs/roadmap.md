@@ -81,3 +81,7 @@ Il pilot locale di `@voltagent/evals@2.0.5` ha valutato due piani sintetici senz
 ## 12 dicembre 2026 · Flusso rapido, kit e ripresa del lavoro
 
 Le sette migliorie del brainstorming usano i dati e l’infrastruttura già presenti. Il collaudo guidato copre un listino sintetico, varianti, export, identità aziendale, ripresa foto, richieste e conflitti offline. Il tempo obiettivo di cinque minuti va confermato con una campagna reale preparata dal titolare su telefono. I conteggi per campagna si riferiscono alle richieste caricate. La valutazione VoltAgent è disponibile come test locale facoltativo.
+
+### Revisione della pubblicazione
+
+Anteprima pubblica prima della conferma, ricerca per titolo e stato e duplicazione in bozza. Le versioni storiche si riusano senza trascinare le date già impostate. Il test mobile copre conferma e annullamento.

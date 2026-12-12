@@ -75,3 +75,7 @@ La coda AI Horde è riprendibile dopo la chiusura, con riferimento per account e
 Il runner opzionale VoltAgent in `scripts/evaluate-plans.mjs` valuta tre piani sintetici senza API, account o rete. Mantieni i pacchetti di valutazione fuori dalla funzione Appwrite.
 
 Appwrite ha attivato il codice `a1f8620` sul piano Free. Il collaudo HTTPS ha verificato identità aziendale, transazione/versione, date, transizione bozza/pubblicata/archiviata, richiesta sintetica e stato Risposto, persistenza del riferimento foto e pagina pubblica reale di Spiaggia 55. Account, azienda, campagna e richiesta di prova sono stati rimossi. I 35 test Node, i test browser e la valutazione VoltAgent su tre casi sono passati. La prova cronometrata con un’offerta reale resta da fare. Il PC Windows risultava offline.
+
+## 12 dicembre 2026 · Anteprima pubblica e ricerca campagne
+
+La conferma di pubblicazione mostra il payload effettivo, inclusi grafica, prezzo, periodo e modulo. Il dialogo supporta tastiera e annullamento senza modifiche. Campagne offre ricerca per titolo, filtri per stato, duplicazione in bozza e rilettura delle campagne salvate. La ricerca online consulta fino a 500 risultati di origine paginati. La duplicazione conserva testo e grafica, riapre una nuova bozza e lascia vuote le date. Il test browser verifica annullamento, payload pubblicato, filtro e duplicazione.

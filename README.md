@@ -17,6 +17,8 @@ Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la p
 
 Apri **Oggi → Nuova campagna**. Scegli un obiettivo, usa una voce del listino e verifica prezzo, condizioni e date. Il flusso passa all’anteprima con varianti esperienza, risparmio verificato e prezzo del pacchetto quando l’offerta è comparabile. Scarica post e storia o copia il messaggio WhatsApp. Dopo la pubblicazione puoi copiare il link. Le finestre di visibilità usano date inclusive in UTC.
 
+Con **Anteprima e pubblica** controlli la grafica, il testo, il prezzo, la visibilità e il modulo prima di confermare. In **Campagne** puoi cercare per titolo, filtrare per stato e usare **Duplica in bozza** per riutilizzare i contenuti. La copia riceve un nuovo collegamento al salvataggio e riparte senza le date della campagna di partenza.
+
 Titolari e amministratori possono salvare tono, pubblico, colori, logo, foto autorizzata e decisioni nelle **Impostazioni → Identità aziendale**. In **Richieste** possono distinguere Nuova, Risposto, Confermata e Chiusa, e vedere i conteggi delle richieste caricate per campagna.
 
 In **Impostazioni → Uso offline** vedi il numero delle bozze in coda. Se la stessa campagna è cambiata online, confronta i due testi e salva la tua versione come nuova bozza, oppure scegli la versione online. La coda è cifrata sul dispositivo. Dopo la sincronizzazione la campagna è disponibile agli altri dispositivi autorizzati.

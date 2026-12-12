@@ -171,11 +171,21 @@
                 <div class="actions"><button id="copy-ai-brief" type="button" class="quiet">Copia brief per l’AI</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Apri ChatGPT</a></div>
                 <p class="hint">Per ChatGPT o un’altra AI online, incolla il brief con il tuo account e riporta il risultato in «Testo della campagna». Verifica prezzi e condizioni prima di pubblicare.</p>
               </details>
-              <div class="publish-box"><label class="inline"><input id="booking" type="checkbox"> Raccogli richieste di prenotazione nella pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="publish" type="button" class="quiet">Pubblica pagina</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><button id="copy-campaign-link" type="button" class="quiet" hidden>Copia link pubblico</button> <a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a></div>
+              <div class="publish-box"><label class="inline"><input id="booking" type="checkbox"> Raccogli richieste di prenotazione nella pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="publish" type="button" class="quiet">Anteprima e pubblica</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><button id="copy-campaign-link" type="button" class="quiet" hidden>Copia link pubblico</button> <a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a></div>
             </div>
           </section>
         </section>
-        <section id="history" class="card" hidden><h2>Campagne salvate</h2><div id="campaigns"></div><button id="more-campaigns" class="quiet" hidden>Carica altre campagne</button></section>
+        <section id="history" class="card flow" hidden>
+          <h2>Campagne salvate</h2>
+          <form id="campaign-search-form" class="pair">
+            <label>Cerca nell’archivio<input id="campaign-search" type="search" maxlength="120" placeholder="Titolo della campagna"></label>
+            <label>Stato<select id="campaign-filter"><option value="">Tutti gli stati</option><option value="draft">Bozze</option><option value="approved">Approvate</option><option value="published">Pubblicate</option><option value="archived">Archiviate</option></select></label>
+            <button type="submit">Cerca</button>
+            <button id="clear-campaign-search" type="button" class="quiet" hidden>Azzera filtri</button>
+          </form>
+          <p id="campaign-search-status" class="hint" role="status"></p>
+          <div id="campaigns"></div><button id="more-campaigns" class="quiet" hidden>Carica altre campagne</button>
+        </section>
         <section id="calendar" class="card" hidden aria-label="Calendario editoriale"></section>
         <section id="catalog" class="card" hidden>
           <h2>Listino</h2>
@@ -270,6 +280,20 @@
       </section>
     </section>
   </main>
+  <dialog id="publish-review" aria-labelledby="publish-review-title">
+    <form method="dialog" class="flow">
+      <header><h2 id="publish-review-title" tabindex="-1" autofocus>Anteprima pubblica</h2><p>Controlla i contenuti che saranno accessibili dal link della campagna.</p></header>
+      <article class="publish-summary">
+        <h3 id="review-title"></h3>
+        <img id="review-image" alt="Grafica della campagna">
+        <p id="review-copy" class="campaign-copy"></p>
+        <p id="review-price"></p><p id="review-conditions"></p>
+      </article>
+      <dl class="review-facts"><div><dt>Visibilità</dt><dd id="review-visibility"></dd></div><div><dt>Richieste di prenotazione</dt><dd id="review-booking"></dd></div></dl>
+      <div class="actions"><button id="review-confirm" type="button">Conferma pubblicazione</button><button type="submit" class="quiet">Torna alle modifiche</button></div>
+      <p id="review-status" class="hint" role="status"></p>
+    </form>
+  </dialog>
   <p id="message" class="notice" role="status" hidden></p>
 </body>
 </html>

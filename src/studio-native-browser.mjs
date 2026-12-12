@@ -209,62 +209,102 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     link.hidden=item?.status!=='published';get('copy-campaign-link').hidden=link.hidden;
     if (item?.status==='published') link.href=root+'campagna/'+item.id;
   }
-  async function save(status) {
-    if (!active||!studio) throw Error('Genera una proposta prima di salvarla.');
-    if (status==='published' && !confirm('Pubblicare testo, prezzo e grafica su una pagina Studio55 accessibile a chi ha il link?')) return;
-    if (status==='draft' && studio.opened?.status==='published' && !confirm('Ritirare la pagina pubblica e tornare in bozza?')) return;
+  function prepareSave(status) {
+    if(!active||!studio)throw Error('Genera una proposta prima di salvarla.');
     const fields=input();
-    engine.build(fields);
+    const offer=engine.build(fields);
+    if(fields.startsDate&&fields.endsDate&&fields.startsDate>fields.endsDate)
+      throw Error('La fine della pubblicazione precede l’inizio.');
+    const variant=offer.variants.find(item=>item.id===active.id);
     const copy=edited();
-    const id=studio.opened?.id??currentDraftId;
-    const payload={input:fields,mode:active.id,title:copy.headline,copy:copy.body,
-      image:canvasJPEG(['feed','square'].includes(get('format').value)?get('format').value:'feed').split(',')[1],
-      booking:get('booking').checked,status,version:studio.opened?.updatedAt??null};
-    let saved;
-    async function queueDraft() {
-      if (status!=='draft') throw Error('La pubblicazione richiede la connessione.');
-      if (!vault) throw Error('Attiva prima una copia offline cifrata.');
-      await vault.change(state=>{
-        state.native.queue=state.native.queue.filter(item=>item.id!==id);
-        state.native.queue.push({id,studio:studio.id,payload,changeId:crypto.randomUUID()});
-        state.native.records={...state.native.records,[id]:{...payload,id,updatedAt:payload.version}};
-      });
-      saved={...payload,id,updatedAt:payload.version};
-      renderSync();notice('Bozza salvata nella coda offline.');
-    }
-    if (offlineSnapshot()) await queueDraft();
-    else {
-      try {
-        saved=await api(path('/campagne/'+id),'PUT',payload);
-        if (vault?.current().native.queue.some(item=>item.id===id)) {
-          await vault.change(state=>{state.native.queue=state.native.queue.filter(item=>item.id!==id);});
-        }
-      } catch (error) {
-        if (!(error instanceof TypeError) || !vault || status!=='draft') throw error;
-        await queueDraft();
-      }
-      if (saved && !vault?.current().native.queue.some(item=>item.id===id)) {
-        await snapshot(saved);
-        notice(status==='published'?'Pagina pubblicata.':'Bozza salvata.');
-      }
-    }
-    studio.opened=saved;setLink(saved);renderSync();
+    const title=(copy.headline||variant.headline).slice(0,120);
+    const image=canvasJPEG(['feed','square'].includes(get('format').value)?get('format').value:'feed',
+      {...active,headline:title}).split(',')[1];
+    return {workspace:studio.id,id:studio.opened?.id??currentDraftId,offer,
+      payload:{input:fields,mode:active.id,title,copy:copy.body||variant.body,image,
+        booking:get('booking').checked,status,version:studio.opened?.updatedAt??null}};
   }
-  async function openSaved(item) {
+  const review=get('publish-review');
+  let reviewed,saving=false;
+  function showReview() {
+    if(!['owner','admin'].includes(studio?.role))throw Error('La pubblicazione richiede il ruolo di titolare o amministratore.');
+    if(offlineSnapshot())throw Error('La pubblicazione richiede la connessione.');
+    const draft=prepareSave('published');
+    const {payload,offer}=draft;
+    get('review-title').textContent=payload.title;
+    get('review-copy').textContent=payload.copy;
+    get('review-image').src='data:image/jpeg;base64,'+payload.image;
+    get('review-price').textContent=offer.price===null?'':'Prezzo totale '+engine.euro(offer.price);
+    get('review-conditions').textContent=[payload.input.period,payload.input.conditions].filter(Boolean).join(' · ');
+    const start=Object.hasOwn(payload.input,'startsDate')?payload.input.startsDate:studio.opened?.startsAt?.slice(0,10);
+    const end=Object.hasOwn(payload.input,'endsDate')?payload.input.endsDate:
+      Number.isFinite(Date.parse(studio.opened?.endsAt))?new Date(Date.parse(studio.opened.endsAt)-1).toISOString().slice(0,10):'';
+    const window=[start?'Dal '+editorialLabel(start):'Dalla pubblicazione',end?'fino al '+editorialLabel(end)+' (UTC)':''].filter(Boolean).join(' ');
+    get('review-visibility').textContent=window;
+    get('review-booking').textContent=payload.booking?'Modulo visibile sulla pagina':'Modulo disattivato';
+    get('review-status').textContent='';
+    reviewed=draft;review.showModal();get('publish-review-title').focus();
+  }
+  async function save(status,draft) {
+    if(saving)throw Error('Salvataggio già in corso.');
+    if(status==='draft' && studio.opened?.status==='published' && !confirm('Ritirare la pagina pubblica e tornare in bozza?')) return;
+    const {id,workspace,payload}=draft??prepareSave(status);
+    if(studio?.id!==workspace)throw Error('L’azienda selezionata è cambiata. Riapri la campagna.');
+    saving=true;
+    try {
+      let saved;
+      async function queueDraft() {
+        if (status!=='draft') throw Error('La pubblicazione richiede la connessione.');
+        if (!vault) throw Error('Attiva prima una copia offline cifrata.');
+        await vault.change(state=>{
+          state.native.queue=state.native.queue.filter(item=>item.id!==id);
+          state.native.queue.push({id,studio:workspace,payload,changeId:crypto.randomUUID()});
+          state.native.records={...state.native.records,[id]:{...payload,id,updatedAt:payload.version}};
+        });
+        saved={...payload,id,updatedAt:payload.version};
+        renderSync();notice('Bozza salvata nella coda offline.');
+      }
+      if (offlineSnapshot()) await queueDraft();
+      else {
+        try {
+          saved=await api('aziende/'+workspace+'/campagne/'+id,'PUT',payload);
+          if (vault?.current().native.queue.some(item=>item.id===id)) {
+            await vault.change(state=>{state.native.queue=state.native.queue.filter(item=>item.id!==id);});
+          }
+        } catch (error) {
+          if (!(error instanceof TypeError) || !vault || status!=='draft') throw error;
+          await queueDraft();
+        }
+        if (studio?.id===workspace && saved && !vault?.current().native.queue.some(item=>item.id===id)) {
+          await snapshot(saved);
+          notice(status==='published'?'Pagina pubblicata.':'Bozza salvata.');
+        }
+      }
+      if(studio?.id===workspace){studio.opened=saved;setLink(saved);renderSync();}
+    } finally { saving=false; }
+  }
+  review.addEventListener('cancel',event=>{if(saving)event.preventDefault();});
+  review.querySelector('form').addEventListener('submit',event=>{if(saving)event.preventDefault();});
+  review.addEventListener('close',()=>{reviewed=null;get('review-image').removeAttribute('src');});
+  async function openSaved(item,{duplicate=false}={}) {
     const id=item.id;
+    const workspace=studio.id;
     let data;
     if (offline || !navigator.onLine) data=vault?.current().native.records?.[id];
     else {
       const queued=vault?.current().native.queue.find(entry=>entry.studio===studio.id&&entry.id===id);
       data=queued?vault.current().native.records?.[id]:await api(path('/campagne/'+id));
     }
+    if(studio?.id!==workspace)return;
     if (!data) throw Error('Apri questa campagna online per salvarne una copia.');
     if (vault&&!offline) await snapshot(data);
+    if(studio?.id!==workspace)return;
     reset();
-    studio.opened=data;studio.selectedMode=data.mode;
+    studio.opened=duplicate?null:data;studio.selectedMode=data.mode;
     const fields={channel:data.legacy?.channel??'',editorialDate:data.legacy?.editorial_date??'',
       startsDate:data.startsAt?.slice(0,10)??'',endsDate:Number.isFinite(Date.parse(data.endsAt))
         ?new Date(Date.parse(data.endsAt)-1).toISOString().slice(0,10):'',...data.input};
+    if(duplicate){fields.startsDate='';fields.endsDate='';fields.editorialDate='';}
     for(const [key,value] of Object.entries(fields)) {
       if (!brief.elements[key]) continue;
       if (key==='comparable') brief.elements[key].checked=value;
@@ -275,25 +315,35 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     get('headline').value=data.title;get('copy').value=data.copy;get('booking').checked=data.booking;
     renderCanvas(get('art'),{...active,...edited()});
     if(data.image) {
-      const src=Uint8Array.from(atob(data.image),c=>c.charCodeAt(0));
-      const bitmap=await createImageBitmap(new Blob([src],{type:'image/jpeg'}));
-      if (studio.opened?.id===id) {
+      const generation=photoVersion;
+      const bitmap=await decodeImage(data.image);
+      if(studio?.id===workspace && generation===photoVersion) {
         savedPicture={bitmap,title:data.title,mode:data.mode};
         renderCanvas(get('art'),{...active,...edited()});
       } else bitmap.close();
     }
-    setLink(data);
+    if(studio?.id===workspace)setLink(duplicate?null:data);
+    if(duplicate&&studio?.id===workspace)notice('Copia pronta. Salvala per creare una nuova bozza.');
   }
+  let campaignTerm='',campaignStatus='',historyVersion=0;
+  const searchableTitle=value=>(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('it-IT');
   function renderHistory() {
     const list=get('campaigns');list.replaceChildren();
-    if (!campaigns.length)el('p','Nessuna campagna salvata.',list);
+    const visible=campaigns.filter(item=>(!campaignStatus||item.status===campaignStatus)&&
+      searchableTitle(item.title).includes(campaignTerm));
+    if(!visible.length)el('p',campaignStatus||campaignTerm?'Nessuna corrispondenza.':'Nessuna campagna salvata.',list);
+    get('campaign-search-status').textContent=campaignStatus||campaignTerm
+      ?visible.length+(visible.length===1?' risultato':' risultati')+(campaigns.length>=500?' nelle prime 500 campagne':''):'';
+    get('clear-campaign-search').hidden=!campaignStatus&&!campaignTerm;
     const label={draft:'Bozza',approved:'Approvata',published:'Pubblicata',archived:'Archiviata'};
-    for(const item of campaigns) {
+    for(const item of visible) {
       const entry=el('article',undefined,list);entry.className='record';
       const left=el('div',undefined,entry);el('h3',item.title,left);
       el('small',[label[item.status]??item.status,channels[item.channel],item.editorialDate&&editorialLabel(item.editorialDate)].filter(Boolean).join(' · '),left);
       const actions=el('div',undefined,entry);actions.className='actions';
       button(actions,'Apri',()=>openSaved(item));
+      if(['owner','admin','editor'].includes(studio.role))
+        button(actions,'Duplica in bozza',()=>openSaved(item,{duplicate:true}));
       if (item.status==='published' && !offline) {
         const link=el('a','Pagina pubblica',actions);link.href=root+'campagna/'+item.id;link.target='_blank';link.rel='noopener';
         if (['owner','admin'].includes(studio.role)) button(actions,'Archivia',async()=>{
@@ -307,6 +357,8 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     }
   }
   async function history(more=false) {
+    const company=studio.id;
+    const request=++historyVersion;
     if(offlineSnapshot()) {
       campaigns=Object.values(vault?.current().native.records??{}).map(({id,title,status,input,legacy})=>({
         id,title,status,channel:input?.channel??legacy?.channel,editorialDate:input?.editorialDate??legacy?.editorial_date
@@ -314,9 +366,12 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       get('more-campaigns').hidden=true;
     }
     else {
-      const batch=await api(path('/campagne'+(more&&campaigns.length?'?after='+campaigns.at(-1).id:'')));
+      const filtered=Boolean(campaignStatus||campaignTerm);
+      const batch=filtered?await allCampaigns(company):
+        await api('aziende/'+company+'/campagne'+(more&&campaigns.length?'?after='+campaigns.at(-1).id:''));
+      if(studio?.id!==company || request!==historyVersion)return;
       campaigns=more ? [...campaigns,...batch] : batch;
-      get('more-campaigns').hidden=batch.length<10;
+      get('more-campaigns').hidden=filtered||batch.length<10;
     }
     renderHistory();
   }
@@ -586,14 +641,15 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     } finally {skip=0;renderSync();}
   }
   async function loadWorkspace(id) {
-    const version=++workspaceVersion;
+    const version=++workspaceVersion;historyVersion++;
     if (!id) {get('workspace-panels').hidden=true;return;}
     const company=await api('aziende/'+id);
     if(version!==workspaceVersion)return;
     studio=company;
     get('sector').textContent=studio.sector || 'Studio operativo';
     get('workspace-name').textContent=studio.name;
-    catalog=studio.catalog;campaigns=[];requests=[];
+    catalog=studio.catalog;campaigns=[];requests=[];campaignTerm='';campaignStatus='';
+    get('campaign-search-form').reset();
     if(vault)await snapshot();
     if(version!==workspaceVersion)return;
     get('workspace-panels').hidden=false;get('members-menu').hidden=studio.role!=='owner';get('catalog-form').hidden=studio.role==='viewer';
@@ -839,7 +895,21 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     file('kit-campagna-studio55.html',`<!doctype html><html lang="it"><meta charset="utf-8"><title>Kit Studio55</title><h1>${safe(studio.name)} · Kit campagna</h1>${sections}${kit}</html>`,'text/html');
   });
   bind(get('save'),'click',()=>save('draft'));
-  bind(get('publish'),'click',()=>save('published'));
+  bind(get('publish'),'click',showReview);
+  bind(get('review-confirm'),'click',async()=>{
+    get('review-status').textContent='Pubblicazione in corso…';
+    try{await save('published',reviewed);review.close();}
+    catch(error){get('review-status').textContent=error.message||'Pubblicazione non riuscita.';}
+  });
+  bind(get('campaign-search-form'),'submit',async()=>{
+    campaignTerm=searchableTitle(get('campaign-search').value.trim());
+    campaignStatus=get('campaign-filter').value;
+    get('campaign-search-status').textContent='Ricerca in corso…';
+    await history();
+  });
+  bind(get('clear-campaign-search'),'click',async()=>{
+    get('campaign-search-form').reset();campaignTerm='';campaignStatus='';await history();
+  });
   bind(get('reset-brief'),'click',()=>{studio.opened=null;reset();brief.elements.offer.focus();});
   bind(get('more-campaigns'),'click',()=>history(true));
   bind(get('more-requests'),'click',()=>inbox(true));
