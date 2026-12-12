@@ -66,3 +66,13 @@ L’Assistente genera immagini dentro Studio55 con AI Horde online, Stable Diffu
 ## 12 dicembre 2026 · Studio mobile e Impostazioni AI native
 
 La nuova navigazione mobile espone Oggi, Assistente e Campagne. Impostazioni AI gestisce OpenRouter con OAuth PKCE o chiave, preferenze per i modelli gratuiti, token AI Horde e ricerca dei motori locali. Le credenziali personali sono cifrate nella tabella privata Appwrite. ChatGPT resta disponibile tramite brief e account personale. Restano da verificare il consenso con un account OpenRouter reale e il flusso nel browser nativo del telefono del titolare.
+
+
+## 12 dicembre 2026 · OAuth dei provider e valutazione VoltAgent
+
+- **Kilo** supporta OAuth 2.1 pubblico con PKCE, token rotanti e revoca. Studio55 usa la risorsa inference con i soli modelli gratuiti. L’autorizzazione reale richiede il consenso dell’utente.
+- **Gemini** supporta OAuth per la Gemini API. L’attivazione diretta richiede un progetto Google Cloud con API abilitata, client OAuth, schermata del consenso e verifica del livello gratuito. [Google](https://ai.google.dev/gemini-api/docs/oauth)
+- **ChatGPT e Claude** hanno credenziali distinte dalle API di inferenza. Il login Codex non autorizza chiamate generiche OpenAI API. Anthropic vieta il login Claude.ai per app di terze parti. [OpenAI](https://developers.openai.com/api/reference/overview#authentication) · [Anthropic](https://code.claude.com/docs/en/legal-and-compliance)
+- **OpenCode Console, Z.ai e DeepSeek** documentano API key per l’inferenza. Nessun OAuth pubblico per queste API è stato identificato nelle guide consultate. [OpenCode](https://opencode.ai/docs/console/models/) · [Z.ai](https://docs.z.ai/api-reference/introduction) · [DeepSeek](https://api-docs.deepseek.com/)
+
+Il pilot locale di `@voltagent/evals@2.0.5` ha valutato due piani sintetici senza API, credenziali o VoltOps. Il controllo esige almeno tre azioni e rileva che il validatore attuale accetta un piano con una sola azione. Punteggio 0,5 su 1 atteso. In modalità sviluppo il pacchetto tenta di aggiornare il registro da models.dev. Con `NODE_ENV=production` e fetch bloccato, il pilot ha concluso con zero chiamate. Prima di introdurre il framework a runtime, verificare un caso che richiede stato persistente o approvazione tra più sessioni. La funzione Appwrite attuale ha un timeout di 30 secondi e le immagini possono rimanere in coda per minuti. [VoltAgent Workflows](https://voltagent.dev/docs/workflows/overview/) · [VoltAgent Evals](https://github.com/VoltAgent/voltagent/tree/main/packages/evals)

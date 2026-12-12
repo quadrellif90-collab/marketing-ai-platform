@@ -25,6 +25,8 @@ Scegli **Genera piano e immagine** oppure **Genera solo l’immagine**. La foto 
 
 Per il testo puoi usare la bozza guidata, OpenRouter Free, Ollama o LM Studio. In **Altro → Impostazioni → Motori e collegamenti AI**, collega OpenRouter con OAuth oppure salva una chiave personale. Imposta il motore e scegli il router automatico o un modello gratuito dal catalogo. Il salvataggio è personale e vale anche da un altro dispositivo con lo stesso account Studio55. **Scollega** rimuove la chiave da Studio55. Per revocarla anche dal provider, usa la pagina delle chiavi OpenRouter.
 
+In **Motori e collegamenti AI**, **Collega Kilo** usa il consenso OAuth ufficiale del gateway. Seleziona **Kilo Free** come motore testo e scegli un modello gratuito. A ogni generazione conferma che il brief non contenga dati personali o riservati. **Scollega Kilo** revoca l’autorizzazione salvata. Il catalogo cambia secondo le quote e la disponibilità dei gestori.
+
 Per i motori locali, apri **Modelli installati su questo dispositivo** e usa **Cerca modelli locali**. Studio55 da telefono raggiunge i motori sul telefono. I motori installati sul PC funzionano dal browser del PC. Se vuoi usare ChatGPT con il tuo account, copia il brief dal laboratorio e riportane la risposta. Studio55 mantiene questo flusso separato dalle API dei provider.
 
 Per ripetere il collaudo della nuova UI, avvia `npm run dev` e poi `npm run test:native-ui`. Il test usa un workspace e risposte provider simulati.

@@ -112,8 +112,15 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
 
   function toggleProvider(){
     get('assistant-model-field').hidden=!['ollama','lmstudio'].includes(provider.value);
-    get('assistant-text-connection').textContent=provider.value!=='remote'?'':ai().connections.openrouter
-      ? 'Modello gratuito · '+ai().preferences.onlineModel:'Collega OpenRouter in Impostazioni AI.';
+    const kind=provider.value;
+    const online=['kilo','remote'].includes(kind);
+    const profile=ai();
+    const label=kind==='kilo'?'Kilo':'OpenRouter';
+    const connected=profile.connections[kind==='kilo'?'kilo':'openrouter'];
+    get('assistant-kilo-field').hidden=kind!=='kilo';
+    get('assistant-text-connection').textContent=!online?'':connected && connected!=='expired'
+      ? 'Modello gratuito · '+profile.preferences[kind==='kilo'?'kiloModel':'onlineModel']
+      : 'Collega '+label+' in Impostazioni AI.';
   }
   provider.addEventListener('change',()=>{
     model.value=ai().preferences[provider.value]||'';
@@ -128,6 +135,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   imageProvider.addEventListener('change',toggleImageProvider);
   function applyPreferences(preferences) {
     provider.value=preferences.textProvider;
+    get('assistant-kilo-consent').checked=false;
     model.value=preferences[provider.value]||'';
     imageProvider.value=preferences.imageProvider;
     get('assistant-horde-model').value=preferences.hordeModel;
@@ -157,13 +165,24 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const kind=provider.value;
     const selectedModel=model.value.trim();
     const previous=selected?[selected,...records.filter(item=>item.id!==selected.id)]:records;
-    const context=planner.prompt(data,company,previous);
+    const context=kind==='kilo'?planner.prompt(data,{sector:company.sector},[]):planner.prompt(data,company,previous);
     let response;
-    if(kind==='remote'){
-      if(isOffline())throw Error('OpenRouter richiede una connessione.');
-      if(!ai().connections.openrouter)throw Error('Collega OpenRouter in Impostazioni AI.');
+    if(['kilo','remote'].includes(kind)){
+      const kilo=kind==='kilo';
+      const label=kilo?'Kilo':'OpenRouter';
+      const profile=ai();
+      if(isOffline())throw Error(label+' richiede una connessione.');
+      const connected=profile.connections[kilo?'kilo':'openrouter'];
+      if(!connected || connected==='expired')throw Error('Collega '+label+' in Impostazioni AI.');
+      const allowKilo=kilo&&get('assistant-kilo-consent').checked;
+      if(kilo&&!allowKilo) {
+        get('assistant-photo-settings').open=true;
+        get('assistant-kilo-consent').focus();
+        throw Error('Conferma l’invio del brief a Kilo Free.');
+      }
+      get('assistant-kilo-consent').checked=false;
       response=(await api('aziende/'+company.id+'/riscrivi','POST',{
-        model:ai().preferences.onlineModel,prompt:context,format:'marketing-plan'})).copy;
+        provider:kind,allowKilo,model:profile.preferences[kilo?'kiloModel':'onlineModel'],prompt:context,format:'marketing-plan'})).copy;
     }else if(kind==='template')response=planner.draft(data,company,previous[0]);
     else{
       response=await generateLocalAI(kind,selectedModel,context,true);
@@ -171,7 +190,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     if(workspace()?.id!==company.id)return;
     const plan=planner.read(response);
     const entry={id:crypto.randomUUID(),workspace:company.id,brief:data,plan,note:raw.note,
-      provider:kind==='remote'?'remote':kind==='template'?'template':'local'};
+      provider:['remote','kilo'].includes(kind)?'remote':kind==='template'?'template':'local'};
     show(entry);
     const visual=get('assistant-visual').value.trim()||plan.imagePrompt;
     imagePrompt.value=visual;

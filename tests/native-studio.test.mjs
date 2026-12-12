@@ -215,3 +215,59 @@ test('AI profile stores ciphertext, isolates accounts and uses a saved credentia
   assert.equal((await call('GET')).value.connections.openrouter,null);
   assert.equal((await call('PUT','horde',{key:'0000000000'})).status,400);
 });
+
+test('Kilo public client, private OAuth rotation and free-model restrictions',async t=>{
+  const {aiProfiles}=await import('../src/native-ai.mjs');
+  const {kiloClientDocument,kiloConnection,rewriteKilo}=await import('../src/native-kilo.mjs');
+  const rows=new Map();
+  const system=async(path,{method='GET',data}={})=>{
+    if(method==='POST'){
+      const address=path+'/'+data.rowId;
+      if(rows.has(address))throw Object.assign(Error('Connect operation already in progress'),{status:409});
+      rows.set(address,data.data);
+    }
+    if(method==='PUT')rows.set(path,data.data);
+    if(method==='DELETE')rows.delete(path);
+    return rows.get(path)??null;
+  };
+  const manifest=kiloClientDocument();
+  const metadata=await request('oauth/kilo-client.json');
+  assert.deepEqual(await metadata.json(),manifest);
+  const credentials=aiProfiles(system,'account',Buffer.alloc(32,44).toString('base64url'));
+  const api=(method,endpoint,input)=>kiloConnection({method},endpoint,credentials,async()=>input,reply,bad);
+  const reply=(value,status=200)=>({value,status});
+  const bad=(message,status=400)=>({message,status});
+  const calls=t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url.endsWith('/token')) {
+      assert.equal(options.body.get('client_id'),manifest.client_id);
+      const initial=options.body.get('grant_type')==='authorization_code';
+      if(initial)assert.equal(options.body.get('redirect_uri'),manifest.redirect_uris[0]);
+      else assert.equal(options.body.get('refresh_token'),'original');
+      return Response.json({scope:'kilo-gateway:inference',token_type:'Bearer',
+        access_token:initial?'access-one':'access-two',refresh_token:initial?'original':'rotated',
+        expires_in:initial?5:600});
+    }
+    if(url.endsWith('/revoke')) {
+      assert.equal(options.body.get('token'),'rotated');
+      return new Response(null,{status:200});
+    }
+    assert.equal(url,'https://ai-gateway.kilo.ai/api/v1/chat/completions');
+    assert.equal(options.headers.authorization,'Bearer access-two');
+    assert.equal(JSON.parse(options.body).model,'kilo-auto/free');
+    return Response.json({choices:[{message:{content:'Una prova senza costi'}}]});
+  });
+  const input={code:'test-code',verifier:'a'.repeat(43),redirectUri:manifest.redirect_uris[0]};
+  assert.equal((await api('POST','kilo-oauth',{...input,responseIssuer:'https://wrong.invalid'})).status,400);
+  const connected=await api('POST','kilo-oauth',{...input,responseIssuer:'https://uts.kiloapps.io'});
+  assert.equal(connected.value.source,'oauth');
+  assert.equal(JSON.stringify([...rows]).includes('access-one'),false);
+  assert.equal((await rewriteKilo({prompt:'Una campagna'},credentials,reply,bad)).status,400);
+  assert.equal((await rewriteKilo({model:'openai/paid',prompt:'Una campagna',allowKilo:true},credentials,reply,bad)).status,400);
+  const results=await Promise.allSettled(Array.from({length:2},()=>rewriteKilo({prompt:'Una campagna',allowKilo:true},credentials,reply,bad)));
+  assert.equal(results.filter(result=>result.status==='fulfilled').length,1);
+  assert.equal(results.find(result=>result.status==='rejected').reason.status,409);
+  assert.equal((await credentials.get('kilo')).refresh,'rotated');
+  assert.equal(calls.mock.calls.filter(call=>call.arguments[0].endsWith('/token')).length,2);
+  assert.equal((await api('DELETE','kilo')).status,200);
+  assert.equal(await credentials.get('kilo'),null);
+});

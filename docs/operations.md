@@ -14,6 +14,8 @@ Nella funzione Appwrite `studio55`, `STUDIO55_AI_VAULT_KEY` è un valore segreto
 
 Il server MCP nativo è `POST https://studio55.fra.appwrite.run/mcp`. Usa un JWT di breve durata creato dalla sessione utente Appwrite via `POST /account/jwt`, inviato come Bearer. Offre `list_workspaces` e `list_campaigns` con i ruoli Appwrite. I dati dei contatti sono esclusi.
 
+Kilo usa il client OAuth pubblico documentato in [Kilo Gateway](https://kilo.ai/docs/gateway/oauth). I token restano cifrati nella stessa tabella dei collegamenti. La funzione usa una riga di blocco per account durante collegamento, rotazione e revoca. Registra il tentativo prima della rotazione e salva il nuovo valore prima di usarlo. Un esito incerto richiede un nuovo consenso. In caso di timeout dell’infrastruttura che lasci un blocco orfano, attendi oltre il timeout massimo della funzione e rimuovi esclusivamente la riga il cui ID è l’hash SHA-256 troncato a 36 caratteri di `studio55-ai:<account-id>:lock-kilo`. Controlla prima timestamp e account. Se il consenso è stato revocato nel portale Kilo, un nuovo collegamento sostituisce le credenziali locali.
+
 Rilascia con `node scripts/deploy-appwrite.mjs` oppure pubblica un archivio gzip di `appwrite.mjs`, `src/` e un `package.json` ESM sulla funzione esistente. Per un rollback seleziona il deployment precedente in Appwrite, poi verifica `/health`, autenticazione e pagine pubbliche. L’export per azienda in **Impostazioni** salva listino, campagne e archivio editoriale. L’import da UI recupera listino e bozze. Conserva l’export in una posizione privata separata.
 
 

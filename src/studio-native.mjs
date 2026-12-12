@@ -8,6 +8,7 @@ import { nativeBrowser } from './studio-native-browser.mjs';
 import { marketingPlan } from './marketing-plan.mjs';
 import { marketingBrowser } from './marketing-browser.mjs';
 import { aiBrowser, generateLocalAI } from './native-ai-browser.mjs';
+import { kiloClientDocument, rewriteKilo } from './native-kilo.mjs';
 import { aiProfiles, aiSettings, rewriteOnline } from './native-ai.mjs';
 import { imageProviders } from './image-providers.mjs';
 
@@ -69,6 +70,7 @@ function appwrite(bindings,runtime,session,jwt) {
 }
 
 function assets(path, revision) {
+  if (path===root+'oauth/kilo-client.json') return json(kiloClientDocument(),200,{'cache-control':'public, max-age=300'});
   if (path===root) return new Response(html,{headers:htmlHeaders});
   if (path===root+'studio.js') return new Response(js,{headers:{...sharedHeaders,'content-type':'application/javascript; charset=utf-8'}});
   if (path===root+'studio.css') return new Response(css,{headers:{...sharedHeaders,'content-type':'text/css; charset=utf-8'}});
@@ -278,7 +280,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     }
     if (part==='riscrivi' && request.method==='POST') {
       if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
-      return await rewriteOnline(await body(18000),ai,json,bad);
+      const request=await body(18000);
+      return await (request.provider==='kilo'?rewriteKilo:rewriteOnline)(request,ai,json,bad);
     }
     if (part==='immagine-ai' && request.method==='POST') {
       if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);

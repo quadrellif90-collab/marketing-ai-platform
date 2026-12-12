@@ -150,6 +150,9 @@
 .studio-app .notice.error { background: #842b2b; }
 .studio-app .card :is(h2,h3,h4,p) { overflow-wrap: anywhere; }
 
+@media (min-width:1181px) {
+  .studio-app .connection-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
 @media (min-width:861px) and (max-width:1180px) {
   .studio-app #assistant .layout { grid-template-columns: minmax(0,1fr); }
 }

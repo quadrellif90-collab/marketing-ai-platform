@@ -644,7 +644,12 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     const local=['ollama','lmstudio'].includes(state.preferences.textProvider)?state.preferences.textProvider:'ollama';
     get('local-ai').value=local;
     get('model').value=state.preferences[local];
-    get('enhance-online').textContent=state.connections.openrouter?'Genera con OpenRouter Free':'Collega OpenRouter';
+    const kilo=state.preferences.textProvider==='kilo';
+    const name=kilo?'Kilo':'OpenRouter';
+    const connected=state.connections[kilo?'kilo':'openrouter'];
+    get('enhance-online').textContent=connected&&connected!=='expired'?'Genera con '+name+' Free':'Collega '+name;
+    get('builder-kilo-field').hidden=!kilo||!connected||connected==='expired';
+    get('builder-kilo-consent').checked=false;
   }});
   ai.reset();
   async function openAISettings() {
@@ -734,10 +739,10 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     file('studio55-archivio.json',JSON.stringify({name:studio.name,catalog,campaigns:list,archive:studio.archive??{}},null,2),'application/json');
   });
   bind(get('import'),'click',importArchive);
-  function aiPrompt() {
+  function aiPrompt(includeCompany=true) {
     const data=input();
     return 'Riscrivi il testo per il canale e lo stile indicati usando solo il brief. Evita prezzi, percentuali o affermazioni non indicate. Rispondi con il solo testo in italiano. Brief: '+JSON.stringify(
-      {offerta:data.offer,azienda:studio.name,settore:studio.sector,canale:channels[data.channel],vantaggio:data.benefit,
+      {offerta:data.offer,azienda:includeCompany?studio.name:undefined,settore:studio.sector,canale:channels[data.channel],vantaggio:data.benefit,
         pubblico:data.audience,periodo:data.period,condizioni:data.conditions,stile:active.name});
   }
   bind(get('copy-ai-brief'),'click',async()=>{
@@ -753,9 +758,18 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     if(offlineSnapshot())throw Error('Per il modello online serve una connessione.');
     await ai.load();
     const profile=ai.snapshot();
-    if(!profile.connections.openrouter)return openAISettings();
+    const kilo=profile.preferences.textProvider==='kilo';
+    const connected=profile.connections[kilo?'kilo':'openrouter'];
+    if(!connected || connected==='expired')return openAISettings();
+    const allowKilo=kilo&&get('builder-kilo-consent').checked;
+    if(kilo&&!allowKilo) {
+      get('builder-kilo-consent').focus();
+      throw Error('Conferma l’invio del brief a Kilo Free.');
+    }
+    get('builder-kilo-consent').checked=false;
     const current=active;
-    const rewritten=await api(path('/riscrivi'),'POST',{prompt:aiPrompt(),model:profile.preferences.onlineModel});
+    const rewritten=await api(path('/riscrivi'),'POST',{
+      provider:kilo?'kilo':'remote',allowKilo,prompt:aiPrompt(!kilo),model:profile.preferences[kilo?'kiloModel':'onlineModel']});
     if(active===current) applyAI(rewritten.copy);
   });
   get('local-ai').addEventListener('change',()=>{get('model').value=ai.localModel(get('local-ai').value);});

@@ -1,0 +1,118 @@
+const issuer='https://uts.kiloapps.io';
+const gateway='https://ai-gateway.kilo.ai';
+const webOrigin='https://studio55.fra.appwrite.run';
+const root='/laboratorio/';
+const clientId=webOrigin+root+'oauth/kilo-client.json';
+const scope='kilo-gateway:inference';
+const redirectUris=[webOrigin+root+'?kilo=1','http://127.0.0.1:3000'+root+'?kilo=1'];
+
+export const kiloDefault='kilo-auto/free';
+export const freeKilo=value=>value===kiloDefault || (typeof value==='string' && value.length<=120 &&
+  /^[a-z0-9._-]+\/[a-z0-9._-]+:free$/.test(value));
+
+export function kiloClientDocument() {
+  return {client_id:clientId,client_name:'Studio55',redirect_uris:redirectUris,
+    grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'};
+}
+
+export function kiloDiscovery(origin) {
+  const redirectUri=origin+root+'?kilo=1';
+  return redirectUris.includes(redirectUri) ? {issuer,clientId,redirectUri,resource:gateway,scope} : null;
+}
+
+function form(path,values) {
+  return fetch(issuer+path,{method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),
+    body:new URLSearchParams({client_id:clientId,...values})});
+}
+
+async function token(response) {
+  if(!response.ok) return null;
+  const data=await response.json();
+  if(data.scope!==scope || !/^Bearer$/i.test(data.token_type??'') ||
+    typeof data.access_token!=='string' || !data.access_token ||
+    typeof data.refresh_token!=='string' || !data.refresh_token ||
+    !Number.isSafeInteger(data.expires_in) || data.expires_in<=0)return null;
+  return {source:'oauth',access:data.access_token,refresh:data.refresh_token,until:Date.now()+1000*data.expires_in};
+}
+
+function upstream(path,options={}) {
+  return fetch(gateway+'/api/v1'+path,{...options,redirect:'error',signal:AbortSignal.timeout(17000)});
+}
+
+export async function kiloModels() {
+  const result=[{id:kiloDefault,name:'Router automatico Kilo Free'}];
+  const response=await upstream('/models').catch(()=>null);
+  if(response?.ok) {
+    const {data}=await response.json();
+    if(Array.isArray(data))for(const item of data) {
+      if(item.id===kiloDefault || !freeKilo(item.id) ||
+        !['prompt','completion'].every(field=>/^0(?:\.0+)?$/.test(String(item.pricing?.[field]))))continue;
+      result.push({id:item.id,name:typeof item.name==='string'?item.name.slice(0,120):item.id});
+    }
+  }
+  return result.slice(0,120);
+}
+
+export async function kiloConnection(request,section,profiles,body,json,bad) {
+  if(section==='kilo' && request.method==='DELETE') {
+    return await profiles.exclusive('kilo',async()=>{
+      const existing=await profiles.get('kilo');
+      if(!existing)return json({});
+      const response=await form('/revoke',{token:existing.refresh,token_type_hint:'refresh_token'}).catch(()=>null);
+      if(!response?.ok)return bad('Kilo non ha confermato la revoca. Riprova o revoca l’accesso dal tuo account Kilo.',502);
+      await profiles.remove('kilo');
+      return json({});
+    });
+  }
+  if(section!=='kilo-oauth' || request.method!=='POST')return bad('Collegamento non disponibile.',404);
+  const {code,verifier,redirectUri,responseIssuer}=await body(4200);
+  if(responseIssuer!==issuer || !redirectUris.includes(redirectUri) ||
+    typeof code!=='string' || !/^[A-Za-z0-9._~-]{8,2000}$/.test(code) ||
+    typeof verifier!=='string' || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier))return bad('Autorizzazione Kilo non valida.');
+  return await profiles.exclusive('kilo',async()=>{
+    const response=await form('/token',{grant_type:'authorization_code',code,code_verifier:verifier,redirect_uri:redirectUri}).catch(()=>null);
+    const credentials=response && await token(response);
+    if(!credentials)return bad('Kilo non ha confermato il collegamento. Avvialo di nuovo.',422);
+    await profiles.save('kilo',credentials);
+    return json({source:'oauth'});
+  });
+}
+
+export async function rewriteKilo({model=kiloDefault,prompt,format,allowKilo},profiles,json,bad) {
+  const structured=format==='marketing-plan';
+  if(!freeKilo(model))return bad('Scegli un modello Kilo gratuito.');
+  if(allowKilo!==true)return bad('Conferma l’invio del brief a Kilo Free.');
+  if(typeof prompt!=='string'||!prompt.trim()||prompt.length>(structured?12000:4500))return bad('Controlla il brief.');
+  let credentials=await profiles.get('kilo');
+  if(!credentials)return bad('Collega Kilo in Impostazioni AI.',422);
+  if(credentials.until<=Date.now()+30000) {
+    const refresh=await profiles.exclusive('kilo',async()=>{
+      const latest=await profiles.get('kilo');
+      if(!latest || latest.until>Date.now()+30000)return {credentials:latest};
+      // Kilo rotates on receipt. Mark the old token unusable before making the one permitted attempt.
+      await profiles.save('kilo',{...latest,refreshAttempt:true});
+      if(latest.refreshAttempt)return {credentials:null};
+      const response=await form('/token',{grant_type:'refresh_token',refresh_token:latest.refresh}).catch(()=>null);
+      if(response?.status===429) {
+        await profiles.save('kilo',latest);
+        return {later:true};
+      }
+      const updated=response && await token(response);
+      if(!updated)return {credentials:null};
+      await profiles.save('kilo',updated);
+      return {credentials:updated};
+    });
+    if(refresh.later)return bad('Kilo ha chiesto di attendere prima di riprovare.',429);
+    credentials=refresh.credentials;
+    if(!credentials)return bad('Ricollega il tuo account Kilo in Impostazioni AI.',422);
+  }
+  const response=await upstream('/chat/completions',{method:'POST',
+    headers:{authorization:'Bearer '+credentials.access,'content-type':'application/json'},
+    body:JSON.stringify({model,messages:[{role:'user',content:prompt}],max_tokens:structured?2200:500,stream:false})}).catch(()=>null);
+  if(response?.status===429)return bad('Quota gratuita Kilo esaurita. Riprova più tardi.',429);
+  if([401,403].includes(response?.status))return bad('Kilo ha rifiutato il collegamento. Controlla l’autorizzazione.',422);
+  if(!response?.ok)return bad('Modello Kilo gratuito temporaneamente non disponibile.',503);
+  const copy=(await response.json())?.choices?.[0]?.message?.content;
+  return typeof copy==='string' && copy.trim() ? json({copy:copy.trim().slice(0,structured?15000:3200)})
+    : bad('Il modello non ha restituito un testo.',502);
+}

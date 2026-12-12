@@ -57,3 +57,10 @@ Tabella privata `studio-ai-connections` nel database Appwrite esistente e segret
 
 
 Il collaudo HTTPS Appwrite ha verificato l’accesso negato senza sessione, il catalogo reale OpenRouter con 11 opzioni gratuite nell’istante del test, la persistenza delle preferenze e del token sintetico, l’isolamento tra due account e il payload cifrato senza permessi pubblici. I due account e le righe QA sono stati eliminati. Il consenso su un account OpenRouter reale e la generazione con quella chiave richiedono il primo accesso del titolare. Il PC Windows era offline al controllo.
+
+
+## 12 dicembre 2026 · Kilo OAuth e prova VoltAgent
+
+Aggiunto Kilo Free riusando account, tabella e cifratura delle impostazioni AI esistenti. Il client pubblico Appwrite abilita OAuth PKCE, revoca e rinnovo serializzato. Assistente e Proposte usano solo i modelli gratuiti dopo una conferma per il singolo brief. Il test Node copre emittente, credenziali cifrate, revoca, rifiuto dei modelli a pagamento e concorrenti durante il rinnovo. Il test browser usa callback simulati per Kilo e OpenRouter.
+
+Il pilot locale VoltAgent ha rilevato una discrepanza verificabile tra il prompt e la validazione del numero di azioni. Nessuna dipendenza VoltAgent è stata aggiunta a Studio55. La roadmap registra i collegamenti OAuth supportati e i prerequisiti per Gemini. L’autorizzazione effettiva del profilo Kilo o OpenRouter resta un’azione dell’utente.

@@ -1,31 +1,37 @@
 export function aiBrowser({get,api,bind,notice,account,isOffline,onChange}) {
   const form=get('ai-preferences');
   const status=get('ai-settings-status');
-  const namespace='studio55-openrouter-pkce';
+  const namespace='studio55-provider-pkce';
+  const legacyNamespace='studio55-openrouter-pkce';
   const initializing=new URL(location.href);
-  const callback=initializing.searchParams.get('ai_state');
+  const provider=initializing.searchParams.get('kilo')==='1'?'kilo':'openrouter';
+  const callback=initializing.searchParams.get(provider==='kilo'?'state':'ai_state');
+  const responseIssuer=initializing.searchParams.get('iss');
   const code=initializing.searchParams.get('code');
   const denied=initializing.searchParams.get('error');
   if(callback)history.replaceState(null,'',initializing.pathname);
-  const defaults={textProvider:'template',onlineModel:'openrouter/free',ollama:'',lmstudio:'',
+  const defaults={textProvider:'template',onlineModel:'openrouter/free',kiloModel:'kilo-auto/free',ollama:'',lmstudio:'',
     imageProvider:'horde',hordeModel:'',localai:''};
   let saved={available:false,preferences:defaults,connections:{}};
   let seq=0, hydrated=false, loading=null;
   const snapshot=()=>saved;
-  const validModels=()=>Array.from(form.elements.onlineModel.options);
+  const validModels=name=>Array.from(form.elements[name].options);
   const option=(value,label)=>Object.assign(document.createElement('option'),{value,textContent:label});
   const updateInputs=()=>{
-    for(const id of ['openrouter','horde']) {
+    for(const id of ['openrouter','horde','kilo']) {
       const connected=saved.connections[id];
-      get(id+'-status').textContent=connected==='oauth'?'Account collegato':connected?'Chiave salvata':'Da collegare';
+      get(id+'-status').textContent=connected==='expired'?'Da ricollegare':connected==='oauth'?'Account collegato':connected?'Chiave salvata':'Da collegare';
       get(id+'-status').classList.toggle('connected',Boolean(connected));
       get('remove-'+id).hidden=!connected;
-      get(id+'-form').querySelector('button').disabled=!saved.available;
+      if(id!=='kilo')get(id+'-form').querySelector('button').disabled=!saved.available;
     }
     get('connect-openrouter').disabled=!saved.available;
+    get('connect-kilo').disabled=!saved.available||!saved.kiloOAuth;
     form.querySelector('button:not([type])').disabled=!saved.available;
-    const model=saved.preferences.onlineModel;
-    if(!validModels().some(item=>item.value===model)) form.elements.onlineModel.add(option(model,model));
+    for(const name of ['onlineModel','kiloModel']) {
+      const model=saved.preferences[name]??defaults[name];
+      if(!validModels(name).some(item=>item.value===model))form.elements[name].add(option(model,model));
+    }
     for(const [name,value] of Object.entries(saved.preferences)) form.elements[name].value=value;
     status.textContent=saved.available?'Le preferenze e i collegamenti sono personali.':
       isOffline()?'Connettiti per modificare i collegamenti.':'Salvataggio AI non disponibile in questo ambiente.';
@@ -52,12 +58,15 @@ export function aiBrowser({get,api,bind,notice,account,isOffline,onChange}) {
     await load();
     if(isOffline()||!account())return;
     const id=account().id;
-    const models=await api('ai/modelli');
+    const lists=await Promise.all([api('ai/modelli'),saved.kiloOAuth?api('ai/modelli-kilo'):[]]);
     if(account()?.id!==id)return;
-    const current=form.elements.onlineModel.value || saved.preferences.onlineModel;
-    form.elements.onlineModel.replaceChildren(...models.map(item=>option(item.id,item.name)));
-    if(!validModels().some(item=>item.value===current))form.elements.onlineModel.add(option(current,current));
-    form.elements.onlineModel.value=current;
+    for(const [index,name] of ['onlineModel','kiloModel'].entries()) {
+      if(!lists[index].length)continue;
+      const current=form.elements[name].value || saved.preferences[name] || defaults[name];
+      form.elements[name].replaceChildren(...lists[index].map(item=>option(item.id,item.name)));
+      if(!validModels(name).some(item=>item.value===current))form.elements[name].add(option(current,current));
+      form.elements[name].value=current;
+    }
   }
   function saveLocation() {
     if(!saved.available||isOffline())throw Error('Connettiti per salvare le impostazioni AI.');
@@ -81,40 +90,57 @@ export function aiBrowser({get,api,bind,notice,account,isOffline,onChange}) {
       saved.connections={...saved.connections,[provider]:source};
       updateInputs();notice('Collegamento salvato.');
     });
-    bind(get('remove-'+provider),'click',async()=>{
+  }
+  for(const name of ['openrouter','horde','kilo']) {
+    bind(get('remove-'+name),'click',async()=>{
       const id=saveLocation();
-      await api('ai/'+provider,'DELETE');
+      await api('ai/'+name,'DELETE');
       if(account()?.id!==id)return;
-      saved.connections={...saved.connections,[provider]:null};
+      saved.connections={...saved.connections,[name]:null};
       updateInputs();notice('Collegamento rimosso da Studio55.');
     });
   }
   const hex=bytes=>Array.from(new Uint8Array(bytes),item=>item.toString(16).padStart(2,'0')).join('');
-  bind(get('connect-openrouter'),'click',async()=>{
+  for(const name of ['openrouter','kilo'])bind(get('connect-'+name),'click',async()=>{
     const user=saveLocation();
     const verifier=hex(crypto.getRandomValues(new Uint8Array(32)));
     const state=hex(crypto.getRandomValues(new Uint8Array(24)));
     const challenge=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)))))
       .replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-    sessionStorage.setItem(namespace,JSON.stringify({state,verifier,user,expires:Date.now()+600000}));
-    const target=new URL('https://openrouter.ai/auth');
     const returnTo=new URL('/laboratorio/',location.origin);
-    returnTo.searchParams.set('ai_state',state);
-    target.search=new URLSearchParams({callback_url:returnTo.href,code_challenge:challenge,code_challenge_method:'S256',key_label:'Studio55'});
+    let params,target;
+    if(name==='kilo'){
+      const config=saved.kiloOAuth;
+      if(!config)throw Error('Apri Studio55 online per collegare Kilo.');
+      returnTo.searchParams.set('kilo','1');
+      if(returnTo.href!==config.redirectUri && location.origin!=='http://127.0.0.1:3000')throw Error('Indirizzo di ritorno Kilo non configurato.');
+      target=new URL(config.issuer+'/authorize');
+      params={client_id:config.clientId,redirect_uri:returnTo.href,response_type:'code',scope:config.scope,resource:config.resource,state};
+    }else{
+      returnTo.searchParams.set('ai_state',state);
+      target=new URL('https://openrouter.ai/auth');
+      params={callback_url:returnTo.href,key_label:'Studio55'};
+    }
+    sessionStorage.setItem(namespace,JSON.stringify({name,state,verifier,user,returnTo:returnTo.href,expires:Date.now()+600000}));
+    target.search=new URLSearchParams({...params,code_challenge:challenge,code_challenge_method:'S256'});
     location.assign(target.href);
   });
   async function finishOAuth() {
     if(!callback)return false;
-    const raw=sessionStorage.getItem(namespace);
+    const raw=sessionStorage.getItem(namespace) || (provider==='openrouter'?sessionStorage.getItem(legacyNamespace):null);
     sessionStorage.removeItem(namespace);
+    sessionStorage.removeItem(legacyNamespace);
     const attempt=raw?JSON.parse(raw):null;
-    if(!attempt || attempt.state!==callback || attempt.user!==account()?.id || attempt.expires<Date.now())
-      throw Error('Collegamento OpenRouter scaduto. Avvialo di nuovo.');
-    if(denied||!code)throw Error('Il collegamento a OpenRouter è stato interrotto.');
-    const {source}=await api('ai/openrouter-oauth','POST',{code,verifier:attempt.verifier});
+    const label=provider==='kilo'?'Kilo':'OpenRouter';
+    if(!attempt || (attempt.name??'openrouter')!==provider || attempt.state!==callback ||
+      attempt.user!==account()?.id || attempt.expires<Date.now())
+      throw Error('Collegamento '+label+' scaduto. Avvialo di nuovo.');
+    if(denied||!code)throw Error('Il collegamento a '+label+' è stato interrotto.');
+    const {source}=await api('ai/'+provider+'-oauth','POST',{code,verifier:attempt.verifier,
+      ...(provider==='kilo'?{redirectUri:attempt.returnTo,responseIssuer}:{})});
     await load();
-    saved.connections={...saved.connections,openrouter:source};
-    updateInputs();notice('Account OpenRouter collegato.');
+    saved.connections={...saved.connections,[provider]:source};
+    updateInputs();notice('Account '+label+' collegato.');
     return true;
   }
   bind(get('detect-local'),'click',async()=>{
