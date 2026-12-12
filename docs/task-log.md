@@ -83,3 +83,5 @@ La conferma di pubblicazione mostra il payload effettivo, inclusi grafica, prezz
 ## 12 dicembre 2026 · Provenienza, promemoria e risultati delle campagne
 
 I link di condivisione passano al modulo un canale da una lista chiusa. Le richieste nate da un link riportano il canale. I link generici conservano la provenienza diretta. La dashboard filtra per campagna, stato, canale e scadenza, mostra richieste e conferme ed esporta un CSV aggregato senza dati di contatto. Titolari e amministratori possono salvare una nota interna, una data per ricontattare e lo stato usando la versione Appwrite. I dati dei clienti rimangono nel CRM.
+
+Rilascio applicativo `927e995` attivo su Appwrite Free. Il collaudo HTTPS ha verificato la provenienza WhatsApp, le note visibili solo nel CRM, il promemoria e il rifiuto di una versione obsoleta. Rimossi i dati sintetici. Passano 36 test Node e il collaudo browser da telefono, con copia del link e CSV. Il PC Windows risultava offline.
