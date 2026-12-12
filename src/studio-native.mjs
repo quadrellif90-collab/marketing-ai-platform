@@ -91,12 +91,16 @@ self.addEventListener('fetch', e=>{const url=new URL(e.request.url);if(e.request
 function campaignInput(data) {
   const input={};
   for (const [name,max] of Object.entries({offer:120,brand:80,benefit:560,audience:120,period:120,conditions:800,
-    goal:16,price:16,list:16,floor:16,cost:16,margin:16,channel:16,editorialDate:10})) input[name]=clean(data.input?.[name],max);
+    goal:16,price:16,list:16,floor:16,cost:16,margin:16,channel:16,editorialDate:10,startsDate:10,endsDate:10})) input[name]=clean(data.input?.[name],max);
   input.comparable=data.input?.comparable===true;
   if (input.channel && !['instagram','facebook','whatsapp','email','google','web'].includes(input.channel)) throw new NativeError(400,'Canale non valido.');
-  if (input.editorialDate && (!/^\d{4}-\d{2}-\d{2}$/.test(input.editorialDate) ||
-      !Number.isFinite(Date.parse(input.editorialDate)) ||
-      new Date(input.editorialDate).toISOString().slice(0,10)!==input.editorialDate)) throw new NativeError(400,'Data editoriale non valida.');
+  for(const name of ['editorialDate','startsDate','endsDate']) {
+    const value=input[name];
+    if(value && (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !Number.isFinite(Date.parse(value)) ||
+      new Date(value).toISOString().slice(0,10)!==value))throw new NativeError(400,'Controlla le date della campagna.');
+  }
+  if(input.startsDate && input.endsDate && input.startsDate>input.endsDate)
+    throw new NativeError(400,'La fine della pubblicazione precede l’inizio.');
   let variants;
   try { variants=offerEngine().build(input).variants; }
   catch (error) { throw new NativeError(400,error.message); }
@@ -107,7 +111,14 @@ function campaignInput(data) {
   if (typeof image!=='string' || (image && (image.length>350000 || !/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(image)))) {
     throw new NativeError(400,'La grafica allegata deve essere un JPEG compresso.');
   }
-  return {input,mode:selection.id,title,copy,image,booking:data.booking===true};
+  const schedule=Object.hasOwn(data.input??{},'startsDate') || Object.hasOwn(data.input??{},'endsDate');
+  const dates=schedule?{
+    startsAt:input.startsDate?new Date(input.startsDate).toISOString():null,
+    endsAt:input.endsDate?new Date(Date.parse(input.endsDate)+86400000).toISOString():null
+  }:{};
+  // Legacy calls may preserve a pre-existing window.
+  if(!schedule){delete input.startsDate;delete input.endsDate;}
+  return {input,mode:selection.id,title,copy,image,booking:data.booking===true,...dates};
 }
 
 export async function nativeStudio(request,bindings,runtimeKey,jwt) {
@@ -355,7 +366,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       }
       if (request.method==='PATCH') {
         const {status}=await body(2000);
-        if (!['new','confirmed','closed'].includes(status)) return bad('Stato non valido.');
+        if (!['new','replied','confirmed','closed'].includes(status)) return bad('Stato non valido.');
         const stored=JSON.parse(existing.payload);
         return json(unpack(await update('studio-requests',itemId,{payload:JSON.stringify({...stored,status})})));
       }
@@ -442,7 +453,7 @@ async function booking(item,studio,data,add) {
   if (!data.consent || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Inserisci nome, email e consenso.');
   const id=createHash('sha256').update(item.id+':'+email+':'+new Date().toISOString().slice(0,10)).digest('hex').slice(0,36);
   try {
-    await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,name,email,note:clean(data.note,800),date:new Date().toISOString(),status:'new',consent:true})});
+    await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,campaignId:item.id,name,email,note:clean(data.note,800),date:new Date().toISOString(),status:'new',consent:true})});
   } catch (error) {
     if (error.status!==409) throw error;
   }

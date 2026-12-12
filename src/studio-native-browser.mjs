@@ -80,7 +80,12 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     get('sector').textContent=studio?.sector || 'Studio operativo';
     get('workspace-name').textContent=studio?.name || 'Laboratorio campagne';
   }
+  let quick=false, scheduleEdited=false;
+  function editBrief() {
+    brief.hidden=false;get('edit-quick-brief').hidden=true;
+  }
   function reset() {
+    quick=false;scheduleEdited=false;editBrief();get('quick-brief-label').hidden=true;
     active=null;result=null;currentDraftId=crypto.randomUUID();revisions=new Map();
     photoVersion++;
     picture?.close();picture=null;savedPicture?.bitmap.close();savedPicture=null;
@@ -88,9 +93,15 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     brief.reset();get('photo').value='';get('headline').value='';get('copy').value='';
     get('booking').checked=false;get('output').hidden=true;get('blank').hidden=false;
     get('offer-rate-search').value='';get('offer-rate').value='';
-    get('metrics').textContent='';get('visit-campaign').hidden=true;
+    get('metrics').textContent='';get('visit-campaign').hidden=true;get('copy-campaign-link').hidden=true;
   }
-  const input=()=>({...Object.fromEntries(new FormData(brief)),brand:studio.name,comparable:brief.elements.comparable.checked});
+  const input=()=>{
+    const fields={...Object.fromEntries(new FormData(brief)),brand:studio.name,comparable:brief.elements.comparable.checked};
+    if(studio.opened && !scheduleEdited && !Object.hasOwn(studio.opened.input,'startsDate')){
+      delete fields.startsDate;delete fields.endsDate;
+    }
+    return fields;
+  };
   const edited=()=>({headline:get('headline').value.trim(),body:get('copy').value.trim()});
   function renderCanvas(canvas=get('art'),variant=active,format=get('format').value) {
     if (!variant) return;
@@ -131,6 +142,10 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     }
     const selected=result.variants.find(variant=>variant.id===studio.selectedMode)??result.variants[0];
     select(selected.id);
+    if(quick){
+      brief.hidden=true;get('edit-quick-brief').hidden=false;
+      get('preview-title').focus();
+    }
     get('preview-title').scrollIntoView({block:'nearest'});
   }
   function canvasJPEG(format=get('format').value,variant={...active,...edited()}) {
@@ -156,7 +171,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   }
   function setLink(item) {
     const link=get('visit-campaign');
-    link.hidden=item?.status!=='published';
+    link.hidden=item?.status!=='published';get('copy-campaign-link').hidden=link.hidden;
     if (item?.status==='published') link.href=root+'campagna/'+item.id;
   }
   async function save(status) {
@@ -273,7 +288,12 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     el('p','Prepara campagne, prova modi diversi di presentare l’offerta e tieni a portata di mano le prossime attività.',hero);
     const shortcuts=el('div',undefined,hero);shortcuts.className='actions';
     button(shortcuts,'Apri l’assistente AI',async()=>{showPanel('assistant');await ai.load().catch(()=>{});return assistant.load();});
-    button(shortcuts,'Prepara una campagna',()=>{showPanel('builder');brief.elements.offer.focus();});
+    button(shortcuts,'Nuova campagna',()=>{
+      if(active && !confirm('Iniziare una nuova campagna? Salva prima eventuali modifiche che vuoi conservare.'))return;
+      studio.opened=null;reset();quick=true;get('quick-brief-label').hidden=false;
+      get('offer-catalog').open=Boolean(catalog.length);
+      showPanel('builder');brief.querySelector('select').focus();
+    });
     const cards=el('div',undefined,panel);cards.className='overview-cards';
     const agenda=el('article',undefined,cards);agenda.className='card';
     el('h3','Prossime attività',agenda);
@@ -357,6 +377,17 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     const batch=await api(path('/richieste'+(more&&requests.length?'?after='+requests.at(-1).id:'')));
     requests=more?[...requests,...batch]:batch;
     get('more-requests').hidden=batch.length<50;
+    const groups=new Map();
+    for(const entry of requests) {
+      const key=entry.campaignId||entry.campaign;
+      const group=groups.get(key)??{title:entry.campaign,total:0,confirmed:0};
+      group.total++;if(entry.status==='confirmed')group.confirmed++;
+      groups.set(key,group);
+    }
+    const confirmed=requests.filter(item=>item.status==='confirmed').length;
+    get('request-summary').textContent=requests.length+' richieste caricate · '+confirmed+' confermate';
+    const summary=get('request-campaign-summary');summary.replaceChildren();
+    for(const group of groups.values())el('p',group.title+' · '+group.total+' richieste, '+group.confirmed+' confermate',summary);
     target.replaceChildren();
     if(!requests.length)el('p','Nessuna richiesta ricevuta.',target);
     for(const item of requests) {
@@ -365,11 +396,16 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       el('h3',item.campaign+' · '+item.name,info);el('small',iso(item.date),info);el('p',item.note,info);
       el('small',item.email,info);
       const actions=el('div',undefined,entry);actions.className='actions';
-      const states=[['new','Nuova'],['confirmed','Confermata'],['closed','Chiusa']];
+      const states=[['new','Nuova'],['replied','Risposto'],['confirmed','Confermata'],['closed','Chiusa']];
       const choice=el('select',undefined,actions);choice.setAttribute('aria-label','Stato della richiesta');
       for (const [value,name] of states) el('option',name,choice).value=value;
       choice.value=item.status??'new';
-      bind(choice,'change',async()=>{await api(path('/richieste/'+item.id),'PATCH',{status:choice.value});notice('Stato aggiornato.');});
+      bind(choice,'change',async()=>{
+        const status=choice.value;
+        try {await api(path('/richieste/'+item.id),'PATCH',{status});}
+        catch(error){choice.value=item.status??'new';throw error;}
+        await inbox();notice('Stato aggiornato.');
+      });
       button(actions,'Elimina',async()=>{
         if(!confirm('Eliminare questa richiesta e i dati di contatto?'))return;
         await api(path('/richieste/'+item.id),'DELETE');await inbox();
@@ -623,6 +659,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     if (value==='') throw Error('Seleziona una voce del listino.');
     const rate=catalog[Number(value)];
     if (!brief.elements.offer.value.trim()) brief.elements.offer.value=rate.name;
+    if (quick && !brief.elements.price.value) brief.elements.price.value=asInput(rate.price);
     brief.elements.list.value=asInput(rate.price);
     brief.elements.comparable.checked=false;
   });
@@ -674,7 +711,13 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     if(panel==='prefs')await ai.loadModels();
     if(panel==='today')renderToday();else if(panel==='assistant'){await ai.load().catch(()=>{});await assistant.load();}else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
-  bind(brief,'submit',()=>{revisions=new Map();generate();});
+  for(const name of ['startsDate','endsDate'])brief.elements[name].addEventListener('change',()=>{scheduleEdited=true;});
+  bind(get('edit-quick-brief'),'click',()=>{editBrief();brief.elements.offer.focus();});
+  bind(brief,'submit',()=>{
+    const fields=input();
+    if(fields.startsDate&&fields.endsDate&&fields.startsDate>fields.endsDate)throw Error('La fine della pubblicazione precede l’inizio.');
+    revisions=new Map();generate();
+  });
   get('format').addEventListener('change',()=>active&&renderCanvas(get('art'),{...active,...edited()}));
   get('headline').addEventListener('input',()=>active&&renderCanvas(get('art'),{...active,...edited()}));
   bind(get('photo'),'change',async()=>{
@@ -683,6 +726,12 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     await photoFrom(photo);if(active)renderCanvas(get('art'),{...active,...edited()});
   });
   bind(get('download'),'click',()=>download('studio55-'+active.id+'.jpg',canvasJPEG()));
+  const publicLink=()=>get('visit-campaign').hidden?'':new URL(get('visit-campaign').getAttribute('href'),
+    /^127\.0\.0\.1$/.test(location.hostname)?'https://studio55.fra.appwrite.run':location.origin).href;
+  const whatsapp=()=>[edited().headline,edited().body,publicLink()].filter(Boolean).join('\n\n');
+  bind(get('download-story'),'click',()=>download('studio55-storia.jpg',canvasJPEG('story')));
+  bind(get('copy-whatsapp'),'click',async()=>{await navigator.clipboard.writeText(whatsapp());notice('Messaggio WhatsApp copiato.');});
+  bind(get('copy-campaign-link'),'click',async()=>{await navigator.clipboard.writeText(publicLink());notice('Link pubblico copiato.');});
   bind(get('copy-text'),'click',async()=>{await navigator.clipboard.writeText(get('copy').value);notice('Testo copiato.');});
   bind(get('download-all'),'click',()=>{
     revisions.set(active.id,edited());
@@ -692,7 +741,9 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       const image=canvasJPEG(get('format').value,item);
       return `<section><h2>${safe(item.name)}</h2><h3>${safe(item.headline)}</h3><img src="${image}" alt="" width="420"><p>${safe(item.body).replaceAll('\n','<br>')}</p><a download="studio55-${item.id}.jpg" href="${image}">Scarica JPG</a></section>`;
     }).join('');
-    file('kit-campagna-studio55.html',`<!doctype html><html lang="it"><meta charset="utf-8"><title>Kit Studio55</title><h1>${safe(studio.name)} · Kit campagna</h1>${sections}</html>`,'text/html');
+    const story=canvasJPEG('story');
+    const kit=`<section><h2>Storia e WhatsApp</h2><a download="studio55-storia.jpg" href="${story}">Scarica storia JPG</a><p>${safe(whatsapp()).replaceAll('\n','<br>')}</p></section>`;
+    file('kit-campagna-studio55.html',`<!doctype html><html lang="it"><meta charset="utf-8"><title>Kit Studio55</title><h1>${safe(studio.name)} · Kit campagna</h1>${sections}${kit}</html>`,'text/html');
   });
   bind(get('save'),'click',()=>save('draft'));
   bind(get('publish'),'click',()=>save('published'));

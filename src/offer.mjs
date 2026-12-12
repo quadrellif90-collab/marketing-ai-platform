@@ -48,12 +48,12 @@ export function offerEngine() {
       variants:modes.map((mode,index)=>{
         const headline=index===0 ? offer+' da '+brand : index===1 && saving!==null ?
           'Risparmia '+euro(saving)+' su '+offer : index===1 ? (price===null ? 'Scopri '+offer : offer+' a '+euro(price)) :
-          offer+(input.goal==='sell' ? ' · Chiedi informazioni' : input.goal==='return' ? ' · Torna a trovarci' : ' · Richiedi disponibilità');
+          price!==null && saving!==null ? offer+' a '+euro(price) : offer+(input.goal==='sell' ? ' · Chiedi informazioni' : input.goal==='return' ? ' · Torna a trovarci' : ' · Richiedi disponibilità');
         const opening=benefit || offer+' da '+brand+'.';
         const text=[index===1 && spend ? spend : opening,index===1 && spend && benefit ? benefit : '',
-          index===1 && total,eligibility,cta].filter(Boolean).join(' ');
+          (index===1 || index===2 && saving!==null) && total,eligibility,cta].filter(Boolean).join(' ');
         const name=index===1 && saving===null ? (price===null ? 'Scopri l’offerta' : 'Prezzo in evidenza') :
-          index===2 && input.goal==='sell' ? 'Invito all’acquisto' : index===2 && input.goal==='return' ? 'Invito a tornare' : mode.name;
+          index===2 && saving!==null ? 'Prezzo del pacchetto' : index===2 && input.goal==='sell' ? 'Invito all’acquisto' : index===2 && input.goal==='return' ? 'Invito a tornare' : mode.name;
         return {...mode,name,headline,body:[text,audience && 'Proposta pensata per '+audience+'.'].filter(Boolean).join('\n\n'),short:text,cta};
       })
     };
