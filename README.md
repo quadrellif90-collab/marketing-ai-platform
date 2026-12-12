@@ -13,13 +13,21 @@ Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bell
 
 Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la password precedente. Su telefono la barra in basso apre Oggi, Assistente e Campagne. In **Altro** trovi calendario, listino, archivio e impostazioni. Puoi creare campagne con varianti di testo e grafiche JPG, pubblicare pagine con richieste di prenotazione e lavorare sulle bozze offline.
 
+### Campagne, identità e richieste
+
+Apri **Oggi → Nuova campagna**. Scegli un obiettivo, usa una voce del listino e verifica prezzo, condizioni e date. Il flusso passa all’anteprima con varianti esperienza, risparmio verificato e prezzo del pacchetto quando l’offerta è comparabile. Scarica post e storia o copia il messaggio WhatsApp. Dopo la pubblicazione puoi copiare il link. Le finestre di visibilità usano date inclusive in UTC.
+
+Titolari e amministratori possono salvare tono, pubblico, colori, logo, foto autorizzata e decisioni nelle **Impostazioni → Identità aziendale**. In **Richieste** possono distinguere Nuova, Risposto, Confermata e Chiusa, e vedere i conteggi delle richieste caricate per campagna.
+
+In **Impostazioni → Uso offline** vedi il numero delle bozze in coda. Se la stessa campagna è cambiata online, confronta i due testi e salva la tua versione come nuova bozza, oppure scegli la versione online. La coda è cifrata sul dispositivo. Dopo la sincronizzazione la campagna è disponibile agli altri dispositivi autorizzati.
+
 ### Assistente AI
 
 Apri **Assistente AI** nel workspace. Da un incarico produce strategia, azioni, metriche, testo e direzione fotografica. Ogni piano completato online entra nella memoria aziendale. Seleziona un piano salvato per riprenderlo, oppure salva una revisione per registrare il testo e le decisioni aggiornati. Puoi trasferire testo e foto al laboratorio prima di pubblicare.
 
 Scegli **Genera piano e immagine** oppure **Genera solo l’immagine**. La foto viene mostrata e scaricata dentro Studio55. Nel **Motore per le immagini** puoi scegliere AI Horde online, Stable Diffusion locale o LocalAI.
 
-- [AI Horde](https://aihorde.net/register) usa una coda comunitaria gratuita. Salva il token personale gratuito in **Impostazioni AI** e scegli il modello fotografico. La demo anonima richiede una scelta esplicita, perché AI Horde condivide le generazioni anonime. La coda può richiedere diversi minuti. La scheda conserva il riferimento del lavoro in corso anche dopo un aggiornamento della pagina.
+- [AI Horde](https://aihorde.net/register) usa una coda comunitaria gratuita. Salva il token personale gratuito in **Impostazioni AI** e scegli il modello fotografico. La demo anonima richiede una scelta esplicita, perché AI Horde condivide le generazioni anonime. La coda può richiedere diversi minuti. Il riferimento della coda si conserva anche dopo la chiusura del browser. Accedi con lo stesso account e riapri l’Assistente. Puoi poi portare la foto nel laboratorio e salvarla nella campagna.
 - [Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) usa un modello già installato sul PC. Avvialo su `127.0.0.1:7860` con `--api --cors-allow-origins https://studio55.fra.appwrite.run,http://127.0.0.1:3000`.
 - [LocalAI](https://localai.io/) usa un modello immagini locale con API compatibile OpenAI su `127.0.0.1:8080`. Abilita CORS per l’origine Studio55 e indica il nome del modello.
 
@@ -29,7 +37,7 @@ In **Motori e collegamenti AI**, **Collega Kilo** usa il consenso OAuth ufficial
 
 Per i motori locali, apri **Modelli installati su questo dispositivo** e usa **Cerca modelli locali**. Studio55 da telefono raggiunge i motori sul telefono. I motori installati sul PC funzionano dal browser del PC. Se vuoi usare ChatGPT con il tuo account, copia il brief dal laboratorio e riportane la risposta. Studio55 mantiene questo flusso separato dalle API dei provider.
 
-Per ripetere il collaudo della nuova UI, avvia `npm run dev` e poi `npm run test:native-ui`. Il test usa un workspace e risposte provider simulati.
+Per provare il collegamento AI e il modello selezionato, usa **Prova motore testo**. La prova online invia un prompt sintetico e usa la quota gratuita del provider. Per ripetere il collaudo della UI, avvia `npm run dev` e poi `npm run test:native-ui`. Il test usa un workspace e risposte provider simulati. Per la valutazione opzionale dei piani installa `@voltagent/evals@2.0.5` in una cartella separata dal repository e indica il suo percorso assoluto in `STUDIO55_EVAL_DIRECTORY` prima di eseguire `node scripts/evaluate-plans.mjs`.
 
 Su Windows x64, lo script [install-studio55-ai-windows.ps1](scripts/install-studio55-ai-windows.ps1) prepara Stable Diffusion CPU con un modello locale, [OpenDesign](https://open-design.ai/) e Ollama. Verifica gli SHA256 prima di installare. Esegui lo script da PowerShell nella cartella del repository. L’opzione `-DownloadOnly` salva prima i pacchetti verificati. `-PullTextModel` scarica anche il modello locale Qwen3 4B per Ollama. Dopo l’installazione, apri `Avvia-Studio55-Immagini.cmd` dalla cartella `Studio55AI` in `%LOCALAPPDATA%`. Nell’Assistente scegli **Stable Diffusion locale**. OpenDesign è un’app separata per lavorare sulle creatività.
 

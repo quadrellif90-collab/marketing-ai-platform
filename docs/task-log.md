@@ -64,3 +64,12 @@ Il collaudo HTTPS Appwrite ha verificato l’accesso negato senza sessione, il c
 Aggiunto Kilo Free riusando account, tabella e cifratura delle impostazioni AI esistenti. Il client pubblico Appwrite abilita OAuth PKCE, revoca e rinnovo serializzato. Assistente e Proposte usano solo i modelli gratuiti dopo una conferma per il singolo brief. Il test Node copre emittente, credenziali cifrate, revoca, rifiuto dei modelli a pagamento e concorrenti durante il rinnovo. Il test browser usa callback simulati per Kilo e OpenRouter.
 
 Il pilot locale VoltAgent ha rilevato una discrepanza verificabile tra il prompt e la validazione del numero di azioni. Nessuna dipendenza VoltAgent è stata aggiunta a Studio55. La roadmap registra i collegamenti OAuth supportati e i prerequisiti per Gemini. L’autorizzazione effettiva del profilo Kilo o OpenRouter resta un’azione dell’utente.
+
+
+## 12 dicembre 2026 · Dal brief alla campagna e continuità del lavoro
+
+Il percorso Oggi → Nuova campagna riusa listino e calcoli verificabili. L’anteprima offre post, storia, testo WhatsApp, kit e link pubblico. Le richieste hanno uno stato Risposto e conteggi per campagna sul gruppo caricato. L’identità aziendale salva tono, pubblico, colori, decisioni approvate, logo e foto. L’Assistente offre scelte rapide e diagnostica il modello con un prompt sintetico. Nuovi piani generati richiedono tre azioni complete, con compatibilità per i piani storici.
+
+La coda AI Horde è riprendibile dopo la chiusura, con riferimento per account e azienda e copia JPEG compressa quando disponibile. Le generazioni effettive e la loro quota dipendono dal provider. Le bozze offline restano cifrate. La sincronizzazione consente di conservare entrambe le versioni con una nuova bozza e protegge le modifiche concorrenti con il controllo di versione nella transazione.
+
+Il runner opzionale VoltAgent in `scripts/evaluate-plans.mjs` valuta tre piani sintetici senza API, account o rete. Mantieni i pacchetti di valutazione fuori dalla funzione Appwrite.

@@ -216,3 +216,6 @@
 .studio-app legend {padding:0 .35rem;font-weight:650}
 .studio-app [data-ai-mode][aria-pressed=true] {background:var(--blue);color:#fff}
 .studio-app #request-campaign-summary {color:var(--muted);font-size:.9rem}
+.studio-app #builder:has(> form[hidden]) {grid-template-columns:minmax(0,1fr)}
+.studio-app #sync-conflicts .record {align-items:start}
+.studio-app #sync-conflicts .record p {white-space:pre-wrap;overflow-wrap:anywhere}

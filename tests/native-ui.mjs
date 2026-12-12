@@ -21,7 +21,12 @@ let settings={available:true,kiloOAuth,preferences:{textProvider:'template',onli
   ollama:'',lmstudio:'',imageProvider:'horde',hordeModel:'',localai:''},connections:{}};
 let oauthChecked=false,kiloChecked=false;
 const user={id:'qa-user',name:'QA',email:'qa@example.invalid'};
-const company={id,name:'Spiaggia 55 Bellaria',sector:'Turismo',role:'owner',catalog:[],archive:{}};
+const company={id,name:'Spiaggia 55 Bellaria',sector:'Turismo',role:'owner',updatedAt:'v1',
+  catalog:[{name:'Giornata in spiaggia',price:32000}],archive:{}};
+const campaigns=new Map();
+let queuePhoto=null;
+const booking={id:'request-1',campaignId:'test-campaign',campaign:'Giornata in spiaggia',
+  name:'Cliente test',email:'qa@example.invalid',status:'new',date:'2026-12-01'};
 await context.route('**/laboratorio/api/**',async route=>{
   const request=route.request();
   const path=new URL(request.url()).pathname.split('/api/')[1];
@@ -31,7 +36,27 @@ await context.route('**/laboratorio/api/**',async route=>{
   if(path==='me')json=user;
   else if(path==='aziende')json=[company];
   else if(path==='aziende/'+id)json=company;
-  else if(path==='aziende/'+id+'/assistente' || path==='aziende/'+id+'/campagne')json=[];
+  else if(path==='aziende/'+id+'/assistente')json=[];
+  else if(path==='aziende/'+id+'/immagine-ai')json=queuePhoto;
+  else if(path==='aziende/'+id+'/identita') {
+    assert.equal(body.version,company.updatedAt);
+    const {version,...brand}=body;
+    json={brand,updatedAt:'v2'};
+    Object.assign(company,json);
+  } else if(path==='aziende/'+id+'/campagne')json=[...campaigns.values()];
+  else if(path.startsWith('aziende/'+id+'/campagne/')){
+    const campaign=path.split('/').at(-1);
+    const stored=campaigns.get(campaign);
+    if(method==='GET')json=stored;
+    else {
+      if((stored?.updatedAt??null)!==body.version)return route.fulfill({status:409,json:{error:'La campagna è cambiata.'}});
+      json={...body,id:campaign,updatedAt:crypto.randomUUID()};
+      campaigns.set(campaign,json);
+    }
+  } else if(path==='aziende/'+id+'/richieste')json=[booking];
+  else if(path==='aziende/'+id+'/richieste/'+booking.id && method==='PATCH'){
+    booking.status=body.status;json=booking;
+  }
   else if(path==='ai' && method==='GET')json=settings;
   else if(path==='ai' && method==='PUT')json=settings.preferences=body;
   else if(path==='ai/modelli')json=[{id:'openrouter/free',name:'Router automatico gratuito'},{id:'test/model:free',name:'Modello gratuito di prova'}];
@@ -136,8 +161,63 @@ try {
     await noOverflow();
   }
   await page.screenshot({path:join(artifacts,'05-desktop-impostazioni.png'),scale:'css'});
+  await page.setViewportSize({width:390,height:844});
+  await page.getByText('Identità aziendale',{exact:true}).click();
+  await page.getByLabel('Tono',{exact:true}).fill('Familiare e concreto');
+  await page.getByRole('button',{name:'Salva identità'}).click();
+  await page.getByText('Identità aziendale salvata.').waitFor();
+  assert.equal(company.brand.tone,'Familiare e concreto');
+  await page.getByText('Uso offline',{exact:true}).click();
+  await page.locator('#vault-passphrase').fill('passphrase sintetica per test');
+  await page.getByRole('button',{name:'Attiva o sblocca la copia'}).click();
+  await page.getByText('Copia offline cifrata pronta.').waitFor();
+  await gotoPanel('Oggi');
+  await page.getByRole('button',{name:'Nuova campagna',exact:true}).click();
+  await page.locator('#offer-rate').selectOption('0');
+  await page.getByRole('button',{name:'Usa nel brief'}).click();
+  assert.equal(await page.locator('#brief [name=offer]').inputValue(),'Giornata in spiaggia');
+  await page.locator('#brief [name=price]').fill('279');
+  await page.locator('#brief [name=comparable]').check();
+  await page.getByRole('button',{name:'Genera tre proposte'}).click();
+  await page.getByRole('button',{name:'Prezzo del pacchetto'}).waitFor();
+  await page.getByRole('button',{name:'Risparmio visibile'}).click();
+  assert.match(await page.locator('#headline').inputValue(),/Risparmia 41/);
+  const kit=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Scarica tutte le varianti'}).click();
+  assert.equal((await kit).suggestedFilename(),'kit-campagna-studio55.html');
+  await page.getByRole('button',{name:'Salva bozza'}).click();
+  await page.getByText('Bozza salvata.',{exact:true}).waitFor();
+  const first=[...campaigns.values()][0];
+  await context.setOffline(true);
+  await page.locator('#copy').fill('Modifica locale');
+  await page.getByRole('button',{name:'Salva bozza'}).click();
+  await page.getByText('Bozza salvata nella coda offline.').waitFor();
+  campaigns.set(first.id,{...first,copy:'Modifica online',updatedAt:'newer-version'});
+  await context.setOffline(false);
+  await page.getByText(/Due versioni conservate/).waitFor();
+  await gotoPanel('Impostazioni');
+  if(!await page.locator('#sync-status').isVisible())await page.getByText('Uso offline',{exact:true}).click();
+  await page.getByRole('button',{name:'Salva la mia come nuova bozza'}).click();
+  await page.getByText('Conservate entrambe le versioni.').waitFor();
+  assert.deepEqual([...campaigns.values()].map(item=>item.copy),['Modifica online','Modifica locale']);
+  await gotoPanel('Richieste');
+  await page.getByLabel('Stato della richiesta').selectOption('replied');
+  await page.getByText('Stato aggiornato.').waitFor();
+  assert.equal(booking.status,'replied');
+  queuePhoto={id:'00000000-0000-4000-8000-000000000001',task:null,image:await page.evaluate(()=>{
+    const canvas=document.createElement('canvas');
+    canvas.width=10;canvas.height=10;
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  })};
+  await page.reload();
+  await page.locator('#today .intro-card').waitFor();
+  await gotoPanel('Assistente');
+  await page.getByText('Immagine pronta per la revisione.').waitFor();
+  await page.getByRole('button',{name:'Porta la foto nella campagna'}).click();
+  await page.getByText(/Foto pronta. Compila/).waitFor();
+  await noOverflow();
   assert.deepEqual(errors,[]);
-  console.log('Studio55 UI: mobile navigation, settings, OpenRouter and Kilo PKCE callbacks, saved preferences, private field and desktop breakpoints passed. '+artifacts);
+  console.log('Studio55 UI: mobile navigation, settings, OpenRouter and Kilo PKCE callbacks, saved preferences, private field, campaign kit, brand, photo resume, booking, offline conflicts and desktop breakpoints passed. '+artifacts);
 } finally {
   await browser.close();
 }

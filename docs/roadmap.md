@@ -76,3 +76,8 @@ La nuova navigazione mobile espone Oggi, Assistente e Campagne. Impostazioni AI 
 - **OpenCode Console, Z.ai e DeepSeek** documentano API key per l’inferenza. Nessun OAuth pubblico per queste API è stato identificato nelle guide consultate. [OpenCode](https://opencode.ai/docs/console/models/) · [Z.ai](https://docs.z.ai/api-reference/introduction) · [DeepSeek](https://api-docs.deepseek.com/)
 
 Il pilot locale di `@voltagent/evals@2.0.5` ha valutato due piani sintetici senza API, credenziali o VoltOps. Il controllo esige almeno tre azioni e rileva che il validatore attuale accetta un piano con una sola azione. Punteggio 0,5 su 1 atteso. In modalità sviluppo il pacchetto tenta di aggiornare il registro da models.dev. Con `NODE_ENV=production` e fetch bloccato, il pilot ha concluso con zero chiamate. Prima di introdurre il framework a runtime, verificare un caso che richiede stato persistente o approvazione tra più sessioni. La funzione Appwrite attuale ha un timeout di 30 secondi e le immagini possono rimanere in coda per minuti. [VoltAgent Workflows](https://voltagent.dev/docs/workflows/overview/) · [VoltAgent Evals](https://github.com/VoltAgent/voltagent/tree/main/packages/evals)
+
+
+## 12 dicembre 2026 · Flusso rapido, kit e ripresa del lavoro
+
+Le sette migliorie del brainstorming usano i dati e l’infrastruttura già presenti. Il collaudo guidato copre un listino sintetico, varianti, export, identità aziendale, ripresa foto, richieste e conflitti offline. Il tempo obiettivo di cinque minuti va confermato con una campagna reale preparata dal titolare su telefono. I conteggi per campagna si riferiscono alle richieste caricate. La valutazione VoltAgent è disponibile come test locale facoltativo.

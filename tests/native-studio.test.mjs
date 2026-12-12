@@ -66,6 +66,7 @@ test('marketing plan validates output and reuses relevant task memory',()=>{
   const company={name:'Albergo Prova',sector:'Ospitalità'};
   const plan=engine.read(engine.draft(brief,company));
   assert.equal(plan.actions.length,3);
+  assert.throws(()=>engine.read({...plan,actions:plan.actions.slice(0,1)},{minimumActions:3}),/incompleto/);
   assert.match(engine.prompt(brief,company,[{brief,plan,note:'Usare il calendario estivo'}]),/calendario estivo/);
   assert.throws(()=>engine.read({...plan,actions:[{when:'Oggi'}]}),/incompleto/);
 });
