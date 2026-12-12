@@ -71,3 +71,6 @@ I link campagna possono riportare il parametro canale con valori ammessi da book
 I ruoli Appwrite approver/operator sono limitati lato server prima delle sezioni interne. Le politiche aziendali sono nel workspace esistente. Mantieni le revisioni associate al fingerprint di contenuto, le richieste fuori da AI e copie offline e i modelli esportati privi di dati cliente. I confronti usano due varianti verificabili senza assegnazione casuale.
 
 La checklist di lancio al momento dell’invio unisce i controlli aziendali ai controlli del modello. Mantieni disponibile il salvataggio incompleto in bozza. Il payload submitReview salva contenuto e stato con una scrittura. Il secondo approvatore, se richiesto, deve avere un ID diverso da quello di chi ha inviato la versione.
+
+
+Il backup portabile del Laboratorio usa `workspace-backup.mjs` e Web Crypto sul dispositivo. Mantieni anteprima della destinazione, ID ripetibili per il ripristino, salvataggio in bozza e versioni Appwrite per listino e archivio. Il perimetro è listino, campagne con JPEG e voci editoriali. Le procedure amministrative per recuperare l’intero progetto sono separate.

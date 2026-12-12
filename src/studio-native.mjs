@@ -13,6 +13,7 @@ import { marketingBrowser } from './marketing-browser.mjs';
 import { aiBrowser, generateLocalAI } from './native-ai-browser.mjs';
 import { kiloClientDocument, rewriteKilo } from './native-kilo.mjs';
 import { aiProfiles, aiSettings, rewriteOnline } from './native-ai.mjs';
+import { workspaceBackup } from './workspace-backup.mjs';
 import { imageProviders } from './image-providers.mjs';
 
 const root='/laboratorio/';
@@ -21,7 +22,7 @@ const business=businessWorkspace();
 const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
 const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
-const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()});`;
+const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},(${workspaceBackup.toString()})());`;
 const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://aihorde.net http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860 http://127.0.0.1:8080; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const fingerprint=item=>createHash('sha256').update(JSON.stringify([
@@ -184,7 +185,6 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     const system=(path,options={})=>client(path,{...options,admin:true});
     const get=async (table,id)=>system(row(table,id),{missing:true});
     const add=(table,id,data)=>system(row(table),{method:'POST',data:{rowId:id,data,permissions:[]}});
-    const update=(table,id,data)=>system(row(table,id),{method:'PATCH',data:{data}});
     async function updateVersioned(table,id,data,version,message) {
       const transaction=await system('/tablesdb/transactions',{method:'POST',data:{ttl:60}});
       const tx='/tablesdb/transactions/'+encodeURIComponent(transaction.$id);
@@ -490,7 +490,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         const legacy=(studio.catalog??[]).find(previous=>previous.id===item.id && previous.name===name);
         return legacy ? {...legacy,name,price:item.price} : {name,price:item.price};
       });
-      return json(unpack(await update('studio-workspaces',id,{payload:JSON.stringify({...JSON.parse(workspace.payload),catalog})})));
+      return json(unpack(await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...JSON.parse(workspace.payload),catalog})},
+        data.version,'Il listino è cambiato. Ricaricalo prima di salvare.')));
     }
 
     if (part==='archivio' && request.method==='PUT') {
@@ -506,7 +507,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const recordId=data.id ?? randomUUID();
       if (!safeID(recordId)) return bad('Identificativo non valido.');
       const original=rows.find(item=>item.id===recordId);
-      if ((data.delete || data.done!==undefined) && !original) return bad('Voce non trovata.',404);
+      if ((data.delete || (data.done!==undefined&&!title)) && !original) return bad('Voce non trovata.',404);
       if (!original && (!title||rows.length>=editorial[entryType])) return bad('Inserisci un titolo o rimuovi una voce.');
       if (data.delete && !['owner','admin'].includes(access)) return bad('Eliminazione riservata al titolare o all’amministratore.',403);
       let entries;
@@ -518,7 +519,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         if (entryType==='tasks' && typeof data.done==='boolean') updated.completed=data.done;
         entries=original ? rows.map(item=>item.id===recordId?updated:item) : [updated,...rows];
       }
-      return json(unpack(await update('studio-workspaces',id,{payload:JSON.stringify({...current,archive:{...stored,[entryType]:entries}})})));
+      return json(unpack(await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...current,archive:{...stored,[entryType]:entries}})},
+        data.version,'L’archivio è cambiato. Ricaricalo prima di salvare.')));
     }
     if(part==='responsabili' && request.method==='GET'){
       if(!business.operators.includes(access))return bad('Permessi insufficienti.',403);

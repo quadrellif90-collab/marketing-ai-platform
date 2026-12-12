@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtemp, mkdir } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -28,6 +28,7 @@ const company={id,name:'Spiaggia 55 Bellaria',sector:'Turismo',role:'owner',upda
   catalog:[{name:'Giornata in spiaggia',price:32000}],archive:{}};
 const second={...company,id:'studio-retail',name:'Negozio pilota',sector:'Commercio',catalog:[],role:'editor'};
 const reviews=new Map();
+const recovered=new Map();
 const campaigns=new Map();
 let queuePhoto=null;
 const booking={id:'request-1',campaignId:'test-campaign',campaign:'Giornata in spiaggia',
@@ -42,6 +43,28 @@ await context.route('**/laboratorio/api/**',async route=>{
   if(path==='me')json=user;
   else if(path==='aziende')json=[company,second];
   else if(path==='aziende/'+second.id)json=second;
+  else if(path==='aziende/'+second.id+'/campagne')json=[...recovered.values()];
+  else if(path.startsWith('aziende/'+second.id+'/campagne/')){
+    const draftId=path.split('/').at(-1);
+    assert.equal(method,'PUT');
+    assert.equal(body.status,'draft');
+    assert.equal(body.version,null);
+    assert.equal(body.input.startsDate,'');
+    assert.equal(body.input.endsDate,'');
+    assert.equal(body.input.brand,second.name);
+    assert.equal(recovered.has(draftId),false);
+    json={...body,id:draftId,updatedAt:crypto.randomUUID()};
+    recovered.set(draftId,json);
+  } else if(path==='aziende/'+second.id+'/listino'||path==='aziende/'+second.id+'/archivio'){
+    assert.equal(body.version,second.updatedAt);
+    if(path.endsWith('/listino'))second.catalog=body.catalog;
+    else {
+      assert.equal(body.done,true);
+      second.archive={tasks:[{id:body.id,title:body.title,body:body.text,completed:body.done}]};
+    }
+    second.updatedAt=crypto.randomUUID();
+    json=second;
+  }
   else if(path.endsWith('/panoramica')){
     const target=path.includes(second.id)?second:company;
     json={role:target.role,review:1,drafts:2,expiring:0,unassigned:1,partial:false};
@@ -373,8 +396,55 @@ try {
   await page.getByText('Pagina pubblicata.',{exact:true}).waitFor();
   assert.ok([...campaigns.values()].some(item=>item.input.offer==='Offerta stagione QA'&&item.status==='published'));
   await noOverflow();
+  company.archive={tasks:[{id:'done-qa',title:'Controllo eseguito',body:'Prova',completed:true}]};
+  await gotoPanel('Impostazioni');
+  await page.getByText('Backup e ripristino',{exact:true}).click();
+  const passphrase='passphrase backup di test';
+  await page.getByLabel('Passphrase per il nuovo backup',{exact:true}).fill(passphrase);
+  await page.getByLabel('Ripeti passphrase',{exact:true}).fill(passphrase);
+  const downloading=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Scarica backup cifrato',exact:true}).click();
+  const saved=await downloading;
+  assert.match(saved.suggestedFilename(),/\.studio55$/);
+  const backupFile={name:saved.suggestedFilename(),mimeType:'application/octet-stream',
+    buffer:await readFile(await saved.path())};
+  assert.doesNotMatch(backupFile.buffer.toString(),/Offerta stagione QA|Cliente test/);
+  await page.locator('#workspaces').selectOption(second.id);
+  await page.getByRole('heading',{name:second.name,exact:true}).waitFor();
+  await gotoPanel('Impostazioni');
+  assert.equal(await page.locator('#backup-menu').isVisible(),false);
+  second.role='admin';
+  await page.reload();
+  await page.locator('#workspaces').selectOption(second.id);
+  await page.getByRole('heading',{name:second.name,exact:true}).waitFor();
+  await gotoPanel('Impostazioni');
+  if(!await page.locator('#backup-open').isVisible())await page.getByText('Backup e ripristino',{exact:true}).click();
+  async function openBackup(secret){
+    await page.getByLabel('File di backup',{exact:true}).setInputFiles(backupFile);
+    await page.getByLabel('Passphrase del file',{exact:true}).fill(secret);
+    await page.getByRole('button',{name:'Verifica e mostra anteprima',exact:true}).click();
+  }
+  await openBackup('passphrase sbagliata');
+  await page.locator('#backup-status').getByText(/Passphrase errata/).waitFor();
+  await openBackup(passphrase);
+  await page.locator('#backup-summary').getByText(/Destinazione: Negozio pilota/).waitFor();
+  assert.equal(recovered.size,0);
+  await page.getByRole('button',{name:'Annulla ripristino',exact:true}).click();
+  assert.equal(recovered.size,0);
+  await openBackup(passphrase);
+  await page.locator('#backup-summary').getByText(/Destinazione: Negozio pilota/).waitFor();
+  await page.screenshot({path:join(artifacts,'09-mobile-backup.png'),fullPage:true,scale:'css'});
+  await page.getByRole('button',{name:'Ripristina nell’azienda selezionata',exact:true}).click();
+  await page.locator('#backup-status').getByText(/Ripristino completato/).waitFor();
+  assert.ok(recovered.size>0);
+  assert.equal(second.catalog[0].price,32000);
+  assert.equal(second.archive.tasks[0].completed,true);
+  await openBackup(passphrase);
+  await page.getByRole('button',{name:'Ripristina nell’azienda selezionata',exact:true}).click();
+  await page.locator('#backup-status').getByText(/0 nuove bozze/).waitFor();
+  await noOverflow();
   assert.deepEqual(errors,[]);
-  console.log('Studio55 UI: mobile navigation, settings, OpenRouter and Kilo PKCE callbacks, saved preferences, private field, campaign kit, brand, photo resume, booking, offline conflicts and desktop breakpoints passed. '+artifacts);
+  console.log('Studio55 UI: encrypted backup and repeated restore, mobile navigation, settings, OpenRouter and Kilo PKCE callbacks, saved preferences, private field, campaign kit, brand, photo resume, booking, offline conflicts and desktop breakpoints passed. '+artifacts);
 } finally {
   await browser.close();
 }

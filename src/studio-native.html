@@ -339,9 +339,31 @@
             <div id="team-members" class="flow"></div>
             <form id="invite" class="pair"><label>Email<input type="email" name="email" required></label><label>Ruolo<select name="role"><option value="editor">Editor</option><option value="viewer">Lettore</option><option value="admin">Amministratore</option><option value="approver">Approvatore</option><option value="operator">Operatore richieste</option></select></label><button>Invia invito</button></form>
           </details>
-          <details><summary>Archivio e importazione</summary>
+          <details id="backup-menu"><summary>Backup e ripristino</summary>
+            <p>Porta con te listino, campagne con grafiche, attività, contenuti e prompt. Il file si apre con la tua passphrase.</p>
+            <form id="backup-create" class="flow">
+              <label>Passphrase per il nuovo backup<input name="passphrase" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+              <label>Ripeti passphrase<input name="confirmation" type="password" autocomplete="new-password" minlength="12" maxlength="256" required></label>
+              <button>Scarica backup cifrato</button>
+            </form>
+            <form id="backup-open" class="flow">
+              <label>File di backup<input name="archive" type="file" accept=".studio55" required></label>
+              <label>Passphrase del file<input name="passphrase" type="password" autocomplete="off" minlength="12" maxlength="256" required></label>
+              <button class="quiet">Verifica e mostra anteprima</button>
+            </form>
+            <div id="backup-preview" class="flow" hidden>
+              <p id="backup-summary"></p>
+              <p class="hint">Le campagne entrano come bozze. Le copie già ripristinate vengono saltate.</p>
+              <div class="actions">
+                <button id="backup-restore">Ripristina nell’azienda selezionata</button>
+                <button id="backup-cancel" class="quiet">Annulla ripristino</button>
+              </div>
+            </div>
+            <p id="backup-status" role="status" aria-live="polite"></p>
+          </details>
+          <details><summary>Archivi JSON precedenti</summary>
             <label>Archivio JSON Studio55<input id="import-file" type="file" accept="application/json,.json"></label><button id="import" class="quiet">Importa nell’azienda aperta</button>
-            <button id="backup" class="quiet">Esporta listino e campagne</button>
+            <button id="backup" class="quiet">Esporta JSON in chiaro</button>
           </details>
         </section>
         </div>

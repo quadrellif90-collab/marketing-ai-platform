@@ -97,3 +97,10 @@ Appwrite Free esegue `41b1182`. Verificati in HTTPS due aziende e tre utenti di 
 Invio in approvazione atomico dall’anteprima, con nota, versione e cronologia. Le checklist di settore e campagna sono applicate prima della revisione e della pubblicazione, con controlli server e supporto per un secondo approvatore. Approvazioni paginabili e filtrabili, scorciatoie da Oggi per le priorità e azioni dal pannello revisioni. Le bozze possono restare incomplete e un problema della copia offline viene segnalato separatamente da un salvataggio riuscito online.
 
 Il codice `49964ea` è online su Appwrite Free. Verificati in HTTPS due aziende e tre account sintetici, blocco con checklist incompleta, invio atomico, rifiuto dell’autoapprovazione, filtro delle revisioni, firma della versione e passaggio fino a una richiesta attribuita. Le risorse QA sono state rimosse. Passano 37 test Node e il collaudo browser, inclusa la transizione mobile dall’approvazione alla pubblicazione. Il PC Windows era offline.
+
+
+## 12 dicembre 2026 · Backup portabile dal Laboratorio
+
+Aggiunti export cifrato, verifica locale e anteprima di origine e destinazione. Il ripristino aggiunge listino, campagne in bozza con grafiche e voci editoriali. L’ID stabile consente di ripetere una copia interrotta. Il controllo versione di Appwrite protegge listino e archivio da salvataggi concorrenti. Il recupero dei JSON precedenti resta accessibile.
+
+Il ripristino amministrativo completo e la prova con un backup reale del titolare restano separati. Il collaudo usa esclusivamente dati sintetici.

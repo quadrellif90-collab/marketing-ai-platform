@@ -11,7 +11,7 @@
 | Offline | Bozze in copia cifrata e sincronizzazione con conservazione delle versioni in conflitto. Le richieste restano nel CRM online. |
 | Condivisione | Kit, copia testo, link e condivisione nativa. Le integrazioni di pubblicazione diretta Meta e LinkedIn appartengono alla versione storica e richiedono un’eventuale riattivazione dedicata. |
 | Infrastruttura | Appwrite è il primario. GitHub conserva i sorgenti. Cloudflare preserva i vecchi link e il recupero. Supabase è sospeso. |
-| Collaudi | Rilasci verificati su Appwrite e Chromium. Restano il pilot con collaboratori reali, il consenso con gli account provider effettivi e il ripristino completo da copia separata. |
+| Collaudi | Rilasci verificati su Appwrite e Chromium. Restano il pilot con collaboratori reali, il consenso con gli account provider effettivi e il ripristino amministrativo completo da copia separata. Il backup portabile Appwrite copre listino, campagne con grafiche e archivio editoriale. |
 
 ## Cronologia della migrazione
 

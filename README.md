@@ -25,6 +25,10 @@ Nella campagna pubblicata, **Condividi per canale** genera link distinti per Ins
 
 In **Impostazioni → Uso offline** vedi il numero delle bozze in coda. Se la stessa campagna è cambiata online, confronta i due testi e salva la tua versione come nuova bozza, oppure scegli la versione online. La coda è cifrata sul dispositivo. Dopo la sincronizzazione la campagna è disponibile agli altri dispositivi autorizzati.
 
+### Backup e ripristino
+
+In **Impostazioni → Backup e ripristino**, titolari e amministratori possono scaricare un file cifrato con listino, campagne, grafiche e archivio editoriale. Conserva la passphrase separatamente. Per ripristinarlo, apri l’azienda di destinazione, verifica il file e controlla i conteggi prima di confermare. Le campagne recuperate restano in bozza. Puoi riaprire lo stesso file per riprendere un trasferimento interrotto.
+
 ### Più aziende, team e approvazioni
 
 In **Altro → Portafoglio aziende** puoi passare tra aziende e vedere le bozze, le approvazioni, le scadenze e le richieste da assegnare visibili al tuo ruolo. In **Impostazioni → Membri e inviti**, il titolare gestisce accessi e ruoli. L’approvatore accede a portafoglio e revisioni. L’operatore gestisce portafoglio e richieste, con responsabile, stato, promemoria e motivo della chiusura.

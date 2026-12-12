@@ -16,7 +16,7 @@ Il server MCP nativo è `POST https://studio55.fra.appwrite.run/mcp`. Usa un JWT
 
 Kilo usa il client OAuth pubblico documentato in [Kilo Gateway](https://kilo.ai/docs/gateway/oauth). I token restano cifrati nella stessa tabella dei collegamenti. La funzione usa una riga di blocco per account durante collegamento, rotazione e revoca. Registra il tentativo prima della rotazione e salva il nuovo valore prima di usarlo. Un esito incerto richiede un nuovo consenso. In caso di timeout dell’infrastruttura che lasci un blocco orfano, attendi oltre il timeout massimo della funzione e rimuovi esclusivamente la riga il cui ID è l’hash SHA-256 troncato a 36 caratteri di `studio55-ai:<account-id>:lock-kilo`. Controlla prima timestamp e account. Se il consenso è stato revocato nel portale Kilo, un nuovo collegamento sostituisce le credenziali locali.
 
-Rilascia con `node scripts/deploy-appwrite.mjs` oppure pubblica un archivio gzip di `appwrite.mjs`, `src/` e un `package.json` ESM sulla funzione esistente. Per un rollback seleziona il deployment precedente in Appwrite, poi verifica `/health`, autenticazione e pagine pubbliche. L’export per azienda in **Impostazioni** salva listino, campagne e archivio editoriale. L’import da UI recupera listino e bozze. Conserva l’export in una posizione privata separata.
+Rilascia con `node scripts/deploy-appwrite.mjs` oppure pubblica un archivio gzip di `appwrite.mjs`, `src/` e un `package.json` ESM sulla funzione esistente. Per un rollback seleziona il deployment precedente in Appwrite, poi verifica `/health`, autenticazione e pagine pubbliche. Il backup portabile in **Impostazioni** salva listino, campagne e archivio editoriale. Leggi la procedura qui sotto.
 
 
 ### Sviluppo e rilascio sul PC
@@ -69,6 +69,16 @@ Per il rollback seleziona la versione Worker precedente dalle distribuzioni Clou
 `tests/database.sql` verifica isolamento, escalation, consensi, transizioni, quote e feed di replica usando una transazione con rollback. `tests/replication-access.sql` verifica il rifiuto delle chiamate prive della credenziale di replica e la separazione dai permessi diretti sulle tabelle. `tests/live.mjs` verifica il flusso HTTPS. Imposta anche `E2E_VERIFY_CLOUDFLARE_AI=1` per provare una generazione reale con Workers AI. `tests/live.mjs` e `tests/e2e.mjs` supportano `E2E_URL`, `E2E_EMAIL`, `E2E_PASSWORD` e `E2E_WORKSPACE` prefissato `qa-`. Il collaudo live crea dati e pubblica brevemente una campagna sintetica. Usa un account dedicato e rimuovi i dati del workspace al termine.
 
 ## Backup
+
+### Archivio portabile Appwrite
+
+Titolari e amministratori aprono **Impostazioni → Backup e ripristino** con una sessione online. Il browser scarica un file `.studio55` cifrato con AES-256-GCM. La derivazione usa PBKDF2-SHA-256 con 600.000 iterazioni e sale casuale. La passphrase resta nel browser durante l’operazione e va custodita a parte. Il limite è di 500 campagne e 24 MB di dati prima della cifratura. Se il limite viene superato, l’export si interrompe con un messaggio.
+
+Prima di confermare il ripristino, verifica azienda di origine, destinazione e conteggi. Il listino aggiunge le coppie nome/prezzo mancanti. Le campagne recuperate hanno un nuovo ID, sono bozze e ripartono senza date di pubblicazione o approvazioni. Le attività conservano lo stato di completamento. Le voci originali ancora presenti nella stessa azienda e le copie già ripristinate vengono saltate. Se alcune scritture riescono prima di un’interruzione, riprendi con lo stesso file e la stessa destinazione.
+
+L’archivio portabile copre listino, campagne con JPEG, attività, contenuti e prompt. Il ripristino amministrativo dell’intero progetto comprende anche richieste e consensi CRM, membri, impostazioni aziendali, memoria AI, Storage e credenziali. Il test di quel ripristino resta un’attività distinta. Il JSON del vecchio Studio si apre in **Archivi JSON precedenti**.
+
+### Dump e replica storici
 
 Esegui `bash scripts/backup.sh studio55.dump.age` con `pg_dump` 17, `age`, `SUPABASE_DB_URL` e `BACKUP_AGE_RECIPIENT` impostati. Lo script salva gli schemi `public`, `private`, `auth` e `storage` in un archivio cifrato senza file dump in chiaro. Usa una connessione con verifica TLS del server (`verify-full`) e il certificato del database. Conserva la chiave privata age separatamente. La copia del database include i metadati Storage. Se l’app adotta bucket, esporta e conserva separatamente i file. Il ripristino su Supabase gestito richiede una procedura verificata per gli schemi gestiti Auth e Storage.
 

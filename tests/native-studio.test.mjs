@@ -1,3 +1,4 @@
+import { workspaceBackup } from '../src/workspace-backup.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { offerEngine } from '../src/offer.mjs';
@@ -378,4 +379,32 @@ test('workspace separates operator and approver, invalidates a changed approval 
   assert.equal(form.status,201);
   assert.equal(created[0].variant,'savings');
   assert.equal(created[0].source,'whatsapp');
+});
+
+test('portable backup seals only content, rejects tampering and scopes repeatable copy ids',async()=>{
+  const backup=workspaceBackup();
+  const data=backup.build({id:'azienda-1',name:'Azienda QA',members:['private'],
+    catalog:[{id:'rate-1',name:'Giornata QA',price:12000}],
+    archive:{tasks:[{id:'task-1',title:'Controllo QA',body:'Prova',completed:true}]}
+  },[{id:'camp-1',title:'Test autentico',input:{offer:'Prova'},status:'published',image:'/9j/2Q==',
+    review:{history:['riservato']},launch:{checks:['conditions'],confirmed:['conditions']}}]);
+  assert.equal(data.campaigns[0].status,undefined);
+  assert.equal(data.campaigns[0].review,undefined);
+  assert.equal(data.campaigns[0].launch.confirmed,undefined);
+  assert.equal(data.members,undefined);
+  assert.equal(data.archive.tasks[0].completed,true);
+  const passphrase='passphrase backup di test';
+  const file=content=>new Blob([content]);
+  const encrypted=await backup.encrypt(data,passphrase);
+  assert.doesNotMatch(encrypted,/Azienda QA|Test autentico/);
+  assert.deepEqual(await backup.decrypt(file(encrypted),passphrase),JSON.parse(JSON.stringify(data)));
+  await assert.rejects(backup.decrypt(file(encrypted),'passphrase sbagliata'),/Passphrase errata/);
+  const envelope=JSON.parse(encrypted);
+  envelope.cipher=(envelope.cipher[0]==='A'?'B':'A')+envelope.cipher.slice(1);
+  await assert.rejects(backup.decrypt(file(JSON.stringify(envelope)),passphrase),/file alterato/);
+  await assert.rejects(backup.decrypt(file('{"catalog":[]}'),passphrase),/non è un backup/);
+  const id=await backup.restoredId('azienda-2',data.workspaceId,'campaign','camp-1');
+  assert.match(id,/^copy-[a-f0-9]{30}$/);
+  assert.equal(await backup.restoredId('azienda-2',data.workspaceId,'campaign','camp-1'),id);
+  assert.notEqual(await backup.restoredId('azienda-3',data.workspaceId,'campaign','camp-1'),id);
 });
