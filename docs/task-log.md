@@ -103,4 +103,6 @@ Il codice `49964ea` è online su Appwrite Free. Verificati in HTTPS due aziende 
 
 Aggiunti export cifrato, verifica locale e anteprima di origine e destinazione. Il ripristino aggiunge listino, campagne in bozza con grafiche e voci editoriali. L’ID stabile consente di ripetere una copia interrotta. Il controllo versione di Appwrite protegge listino e archivio da salvataggi concorrenti. Il recupero dei JSON precedenti resta accessibile.
 
-Il ripristino amministrativo completo e la prova con un backup reale del titolare restano separati. Il collaudo usa esclusivamente dati sintetici.
+La revisione `7c1e5e1` è online su Appwrite Free, deployment `6b1d6fc8b329b84800da`. Passano 38 test Node e il collaudo Chromium. In HTTPS, un browser a 390 px ha scaricato e ripristinato il file tra due aziende sintetiche. Verificati prezzo, attività completata, testo, JPEG, assenza di duplicati, bozza privata e pagina pubblica di Spiaggia 55 raggiungibile. Le risorse QA sono state rimosse. Il PC Windows risultava offline.
+
+Restano da verificare il ripristino amministrativo completo e la procedura con un backup reale del titolare.
