@@ -11,7 +11,7 @@ Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bell
 - [Esercizio, collaudo e ripristino](docs/operations.md)
 - [Roadmap e stato](docs/roadmap.md)
 
-Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la password precedente. Dalla vista Oggi puoi aprire campagne, calendario e listino. Puoi creare campagne con varianti di testo e grafiche JPG, pubblicare pagine con richieste di prenotazione e lavorare sulle bozze offline. Ollama e LM Studio elaborano il testo dal dispositivo. OpenRouter Free usa una chiave personale e il solo router gratuito. Con ChatGPT o un altro servizio online puoi copiare il brief e riportare la risposta in Studio55.
+Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la password precedente. Su telefono la barra in basso apre Oggi, Assistente e Campagne. In **Altro** trovi calendario, listino, archivio e impostazioni. Puoi creare campagne con varianti di testo e grafiche JPG, pubblicare pagine con richieste di prenotazione e lavorare sulle bozze offline.
 
 ### Assistente AI
 
@@ -19,11 +19,15 @@ Apri **Assistente AI** nel workspace. Da un incarico produce strategia, azioni, 
 
 Scegli **Genera piano e immagine** oppure **Genera solo l’immagine**. La foto viene mostrata e scaricata dentro Studio55. Nel **Motore per le immagini** puoi scegliere AI Horde online, Stable Diffusion locale o LocalAI.
 
-- [AI Horde](https://aihorde.net/register) usa una coda comunitaria gratuita. Inserisci il token personale gratuito e scegli il modello fotografico. La demo anonima richiede una scelta esplicita, perché AI Horde condivide le generazioni anonime. La coda può richiedere diversi minuti. La scheda conserva il riferimento del lavoro in corso anche dopo un aggiornamento della pagina.
+- [AI Horde](https://aihorde.net/register) usa una coda comunitaria gratuita. Salva il token personale gratuito in **Impostazioni AI** e scegli il modello fotografico. La demo anonima richiede una scelta esplicita, perché AI Horde condivide le generazioni anonime. La coda può richiedere diversi minuti. La scheda conserva il riferimento del lavoro in corso anche dopo un aggiornamento della pagina.
 - [Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) usa un modello già installato sul PC. Avvialo su `127.0.0.1:7860` con `--api --cors-allow-origins https://studio55.fra.appwrite.run,http://127.0.0.1:3000`.
 - [LocalAI](https://localai.io/) usa un modello immagini locale con API compatibile OpenAI su `127.0.0.1:8080`. Abilita CORS per l’origine Studio55 e indica il nome del modello.
 
-Per il testo del piano puoi usare la bozza guidata, Ollama, LM Studio o OpenRouter Free con una chiave personale. Il modello scelto per il testo può essere diverso da quello per l’immagine.
+Per il testo puoi usare la bozza guidata, OpenRouter Free, Ollama o LM Studio. In **Altro → Impostazioni → Motori e collegamenti AI**, collega OpenRouter con OAuth oppure salva una chiave personale. Imposta il motore e scegli il router automatico o un modello gratuito dal catalogo. Il salvataggio è personale e vale anche da un altro dispositivo con lo stesso account Studio55. **Scollega** rimuove la chiave da Studio55. Per revocarla anche dal provider, usa la pagina delle chiavi OpenRouter.
+
+Per i motori locali, apri **Modelli installati su questo dispositivo** e usa **Cerca modelli locali**. Studio55 da telefono raggiunge i motori sul telefono. I motori installati sul PC funzionano dal browser del PC. Se vuoi usare ChatGPT con il tuo account, copia il brief dal laboratorio e riportane la risposta. Studio55 mantiene questo flusso separato dalle API dei provider.
+
+Per ripetere il collaudo della nuova UI, avvia `npm run dev` e poi `npm run test:native-ui`. Il test usa un workspace e risposte provider simulati.
 
 Su Windows x64, lo script [install-studio55-ai-windows.ps1](scripts/install-studio55-ai-windows.ps1) prepara Stable Diffusion CPU con un modello locale, [OpenDesign](https://open-design.ai/) e Ollama. Verifica gli SHA256 prima di installare. Esegui lo script da PowerShell nella cartella del repository. L’opzione `-DownloadOnly` salva prima i pacchetti verificati. `-PullTextModel` scarica anche il modello locale Qwen3 4B per Ollama. Dopo l’installazione, apri `Avvia-Studio55-Immagini.cmd` dalla cartella `Studio55AI` in `%LOCALAPPDATA%`. Nell’Assistente scegli **Stable Diffusion locale**. OpenDesign è un’app separata per lavorare sulle creatività.
 

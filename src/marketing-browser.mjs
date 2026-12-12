@@ -1,7 +1,6 @@
-export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,file,planner,imageProviders}) {
+export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,file,planner,imageProviders,ai,generateLocalAI}) {
   const form=get('assistant-brief');
   const provider=get('assistant-provider');
-  const key=get('assistant-key');
   const model=get('assistant-model');
   const imagePrompt=get('assistant-image-prompt');
   const actionList=get('assistant-actions');
@@ -12,6 +11,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   let activeWorkspace, current, pending, image, photoBlob, photoRun, records=[], selected;
   const canEdit=()=>['owner','admin','editor'].includes(workspace()?.role);
   function actions() {
+    get('assistant-photo-generate').hidden=!canEdit();
     get('assistant-revise').hidden=!current||!canEdit()||isOffline();
     get('assistant-remove').hidden=isOffline()||!['owner','admin'].includes(workspace()?.role)||
       !records.some(item=>item.id===current?.id);
@@ -66,12 +66,12 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const company=workspace();
     if(!company)return;
     const id=company.id;
-    form.querySelector('button').hidden=!canEdit();
+    get('assistant-generate-actions').hidden=!canEdit();
+    get('assistant-readonly').hidden=canEdit();
     if(activeWorkspace!==id) {
       photoRun?.abort();
       activeWorkspace=id;records=[];selected=null;current=null;pending=null;clearImage();form.reset();
-      toggleProvider();
-      toggleImageProvider();
+      applyPreferences(ai().preferences);
       get('assistant-result').hidden=true;get('assistant-save').hidden=true;
       renderHistory();
     }
@@ -110,43 +110,46 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     notice('Piano salvato nella memoria dell’azienda.');
   }
 
-  function toggleProvider() {
-    get('assistant-key-field').hidden=provider.value!=='remote';
+  function toggleProvider(){
     get('assistant-model-field').hidden=!['ollama','lmstudio'].includes(provider.value);
+    get('assistant-text-connection').textContent=provider.value!=='remote'?'':ai().connections.openrouter
+      ? 'Modello gratuito · '+ai().preferences.onlineModel:'Collega OpenRouter in Impostazioni AI.';
   }
-  provider.addEventListener('change',toggleProvider);
+  provider.addEventListener('change',()=>{
+    model.value=ai().preferences[provider.value]||'';
+    toggleProvider();
+  });
   function toggleImageProvider() {
     get('assistant-horde-settings').hidden=imageProvider.value!=='horde';
     get('assistant-local-image-field').hidden=imageProvider.value!=='localai';
+    get('assistant-image-connection').textContent=imageProvider.value!=='horde'?'':ai().connections.horde
+      ? 'Token AI Horde salvato.':'Salva il token in Impostazioni AI o seleziona la demo per questo incarico.';
   }
   imageProvider.addEventListener('change',toggleImageProvider);
+  function applyPreferences(preferences) {
+    provider.value=preferences.textProvider;
+    model.value=preferences[provider.value]||'';
+    imageProvider.value=preferences.imageProvider;
+    get('assistant-horde-model').value=preferences.hordeModel;
+    get('assistant-local-image-model').value=preferences.localai;
+    toggleProvider();
+    toggleImageProvider();
+  }
   function photoConfig() {
     const online=imageProvider.value==='horde';
     if(online&&isOffline())throw Error('AI Horde richiede una connessione.');
-    try {return imageProviders.config({provider:imageProvider.value,key:get('assistant-horde-key').value.trim(),
-      model:get(online?'assistant-horde-model':'assistant-local-image-model').value.trim(),
-      demo:get('assistant-image-demo').checked});}
+    const demo=get('assistant-image-demo').checked;
+    const imageModel=get(online?'assistant-horde-model':'assistant-local-image-model').value.trim();
+    if(online && ai().connections.horde && !demo)return {saved:true,model:imageModel};
+    try {return imageProviders.config({provider:imageProvider.value,model:imageModel,demo});}
     catch(error) {get('assistant-photo-settings').open=true;throw error;}
   }
-  const localModel=(kind,name,prompt)=>{
-    const ollama=kind==='ollama';
-    return fetch(ollama?'http://127.0.0.1:11434/api/generate':'http://127.0.0.1:1234/v1/chat/completions',{
-      method:'POST',headers:{'content-type':'application/json'},redirect:'error',signal:AbortSignal.timeout(120000),
-      body:JSON.stringify(ollama?{model:name,prompt,format:'json',stream:false,options:{num_predict:2200}}:{
-        model:name,messages:[{role:'user',content:prompt}],max_tokens:2200,stream:false
-      })
-    }).then(async response=>{
-      if(!response.ok)throw Error('Il motore locale non ha generato il piano.');
-      const body=await response.json();
-      return ollama?body.response:body.choices?.[0]?.message?.content;
-    },()=>{throw Error('Avvia il motore locale e consenti all’indirizzo Studio55 di accedervi.');});
-  };
 
   bind(form,'submit',async event=>{
     if(pending)throw Error('Salva o esporta prima il piano in lavorazione.');
     const company=workspace();
     if(!canEdit())throw Error('Permessi insufficienti.');
-    const withPhoto=event.submitter?.value!=='plan';
+    const withPhoto=event.submitter?.value==='both';
     if(withPhoto&&(photoRun||queuedPhoto(company.id)))throw Error('C’è già un’immagine in lavorazione per questa azienda.');
     const settings=withPhoto?photoConfig():null;
     const raw=Object.fromEntries(new FormData(form));
@@ -156,15 +159,14 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const previous=selected?[selected,...records.filter(item=>item.id!==selected.id)]:records;
     const context=planner.prompt(data,company,previous);
     let response;
-    const secret=key.value.trim();key.value='';
     if(kind==='remote'){
       if(isOffline())throw Error('OpenRouter richiede una connessione.');
-      if(!/^sk-or-[A-Za-z0-9_-]{20,150}$/.test(secret))throw Error('Inserisci la tua chiave OpenRouter.');
-      response=(await api('aziende/'+company.id+'/riscrivi','POST',{key:secret,prompt:context,format:'marketing-plan'})).copy;
+      if(!ai().connections.openrouter)throw Error('Collega OpenRouter in Impostazioni AI.');
+      response=(await api('aziende/'+company.id+'/riscrivi','POST',{
+        model:ai().preferences.onlineModel,prompt:context,format:'marketing-plan'})).copy;
     }else if(kind==='template')response=planner.draft(data,company,previous[0]);
     else{
-      if(!/^[a-zA-Z0-9._:/-]{1,100}$/.test(selectedModel))throw Error('Indica un modello locale installato.');
-      response=await localModel(kind,selectedModel,context);
+      response=await generateLocalAI(kind,selectedModel,context,true);
     }
     if(workspace()?.id!==company.id)return;
     const plan=planner.read(response);
@@ -235,7 +237,10 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     imageStatus.textContent='Creazione dell’immagine in corso…';
     const sameView=()=>workspace()?.id===company&&(current?.id??null)===task;
     try {
-      const result=queued?{job:queued.id}:await imageProviders.start(prompt,settings,controller.signal);
+      let result;
+      if(queued)result={job:queued.id};
+      else if(settings.saved)result=await api('aziende/'+company+'/immagine-ai','POST',{prompt,model:settings.model});
+      else result=await imageProviders.start(prompt,settings,controller.signal);
       let blob=result.image;
       if(result.job){
         rememberPhoto(company,{id:result.job,task});
@@ -279,12 +284,14 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     }
   }
   bind(get('assistant-photo-generate'),'click',async()=>{
+    if(!canEdit())throw Error('Permessi insufficienti.');
     const queued=queuedPhoto(workspace().id);
     const prompt=imagePrompt.value.trim();
     if(!queued&&!prompt)throw Error('Inserisci la descrizione dell’immagine.');
     await runPhoto(prompt,queued?null:photoConfig(),queued);
   });
   bind(get('assistant-image-only'),'click',async()=>{
+    if(!canEdit())throw Error('Permessi insufficienti.');
     const pending=queuedPhoto(workspace().id);
     const prompt=get('assistant-visual').value.trim();
     if(!prompt&&!pending)throw Error('Inserisci una descrizione visiva.');
@@ -298,5 +305,5 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     if(!current)return;
     await applyCampaign({...current.plan,copy:get('assistant-copy').value},current.brief,photoBlob);
   });
-  return {load};
+  return {load,applyPreferences};
 }

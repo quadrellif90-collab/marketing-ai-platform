@@ -82,10 +82,15 @@ test('native remote AI always sends the request to the free router',async t=>{
   });
   const reply=await appwrite({req:{url:origin+'/laboratorio/api/aziende/team/riscrivi',method:'POST',
     headers:{origin,cookie:'__Host-studio55=user-session','x-appwrite-key':'runtime-secret'},
-    bodyBinary:Buffer.from(JSON.stringify({key,prompt:'Brief sintetico',model:'provider/paid'}))},res},config);
+    bodyBinary:Buffer.from(JSON.stringify({key,prompt:'Brief sintetico',model:'openrouter/free'}))},res},config);
   assert.equal(reply.status,200);
   assert.deepEqual(JSON.parse(reply.data),{copy:'Una nuova proposta'});
   assert.equal(outbound.mock.callCount(),4);
+  const denied=await appwrite({req:{url:origin+'/laboratorio/api/aziende/team/riscrivi',method:'POST',
+    headers:{origin,cookie:'__Host-studio55=user-session','x-appwrite-key':'runtime-secret'},
+    bodyBinary:Buffer.from(JSON.stringify({key,prompt:'Brief sintetico',model:'provider/paid'}))},res},config);
+  assert.equal(denied.status,400);
+  assert.equal(outbound.mock.callCount(),7);
 });
 
 test('Appwrite journal accepts only the replica credential and stores private envelopes',async t=>{

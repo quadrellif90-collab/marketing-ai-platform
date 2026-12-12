@@ -2,8 +2,8 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#122b48">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#142e2b">
   <meta name="description" content="Studio55, il tuo laboratorio per offerte, campagne e prenotazioni.">
   <title>Studio55 · Marketing AI Platform</title>
   <link rel="manifest" href="/laboratorio/manifest.webmanifest">
@@ -11,14 +11,15 @@
   <link rel="apple-touch-icon" href="/icon-192.png">
   <script src="/laboratorio/studio.js" defer></script>
 </head>
-<body>
+<body class="studio-app">
+  <a class="skip-link" href="#main">Vai al contenuto</a>
   <header class="masthead">
     <a class="brand" href="/laboratorio/"><span aria-hidden="true">55</span><strong>Studio55<small>Marketing AI Platform</small></strong></a>
     <div><button id="leave" class="quiet" hidden>Esci</button></div>
   </header>
-  <main>
+  <main id="main" tabindex="-1">
     <section id="welcome" class="welcome">
-      <div class="intro"><p class="eyebrow">Laboratorio campagne</p><h1>Le tue offerte,<br>pronte da raccontare.</h1><p>Prepara l’offerta, confronta le proposte e porta con te testo e grafica.</p></div>
+      <div class="intro"><p class="eyebrow">Laboratorio campagne</p><h1>Le tue offerte,<br>pronte da raccontare.</h1><p>Crea campagne, prepara immagini e organizza il lavoro della tua azienda in un unico posto.</p></div>
       <form id="auth" class="card">
         <h2>Accedi a Studio55</h2>
         <label>Email<input name="email" type="email" autocomplete="username" required></label>
@@ -41,17 +42,21 @@
       </div>
       <form id="workspace-form" class="card compact" hidden><label>Nome dell’azienda<input name="name" required maxlength="80" placeholder="Es. Spiaggia 55 Bellaria"></label><label>Settore<input name="sector" maxlength="100" placeholder="Es. Turismo"></label><button>Crea azienda</button><button type="button" id="cancel-workspace" class="quiet">Annulla</button></form>
       <section id="workspace-panels" hidden>
-        <button id="studio-menu" class="quiet" type="button" aria-controls="studio-navigation" aria-expanded="false">Menu Studio</button>
         <nav id="studio-navigation" class="tabs" aria-label="Sezioni dello Studio">
-          <button data-panel="today" aria-current="page">Oggi</button>
-          <button data-panel="assistant">Assistente AI</button>
-          <button data-panel="builder">Proposte e grafiche</button>
-          <button data-panel="history">Campagne</button>
-          <button data-panel="calendar">Calendario</button>
-          <button data-panel="catalog">Listino e offerte</button>
-          <button data-panel="inbox">Richieste</button>
-          <button data-panel="library">Archivio editoriale</button>
-          <button data-panel="prefs">Impostazioni</button>
+          <div class="nav-primary">
+            <button data-panel="today" aria-current="page"><span aria-hidden="true">⌂</span>Oggi</button>
+            <button data-panel="assistant"><span aria-hidden="true">✦</span>Assistente<span class="desktop-label"> AI</span></button>
+            <button data-panel="history"><span aria-hidden="true">▤</span>Campagne</button>
+            <button id="studio-menu" type="button" aria-controls="studio-more" aria-expanded="false"><span aria-hidden="true">•••</span>Altro</button>
+          </div>
+          <div id="studio-more" class="nav-secondary">
+            <button data-panel="builder">Proposte e grafiche</button>
+            <button data-panel="calendar">Calendario</button>
+            <button data-panel="catalog">Listino e offerte</button>
+            <button data-panel="inbox">Richieste</button>
+            <button data-panel="library">Archivio editoriale</button>
+            <button data-panel="prefs">Impostazioni</button>
+          </div>
         </nav>
         <div class="workspace-content">
         <section id="today" aria-label="Oggi"></section>
@@ -63,25 +68,31 @@
               <label>Offerta o progetto<input name="offer" maxlength="120" required></label>
               <div class="pair"><label>Obiettivo<input name="goal" maxlength="180" required placeholder="Es. Ricevere richieste di prenotazione"></label><label>Pubblico<input name="audience" maxlength="180"></label></div>
               <label>Canale<select name="channel"><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="web">Sito web</option></select></label>
+              <details><summary>Vincoli e memoria del piano</summary>
               <label>Fatti verificati e vincoli<textarea name="constraints" rows="2" maxlength="650" placeholder="Periodo, condizioni, disponibilità e importi verificati"></textarea></label>
               <label>Decisioni da ricordare per il prossimo task<textarea name="note" rows="2" maxlength="600"></textarea></label>
-              <label>Motore<select id="assistant-provider"><option value="template">Bozza guidata</option><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option><option value="remote">OpenRouter Free</option></select></label>
-              <label id="assistant-model-field" hidden>Nome del modello locale<input id="assistant-model" maxlength="100"></label>
-              <label id="assistant-key-field" hidden>Chiave personale OpenRouter<input id="assistant-key" type="password" maxlength="160" autocomplete="off"></label>
-              <details id="assistant-photo-settings"><summary>Motore per le immagini</summary>
-                <label>Servizio immagini<select id="assistant-image-provider"><option value="horde">AI Horde online</option><option value="stable">Stable Diffusion locale</option><option value="localai">LocalAI</option></select></label>
+              </details>
+              <details id="assistant-photo-settings" class="ai-quick">
+                <summary>Motori e modelli di questo incarico</summary>
+                <div class="pair">
+                  <label>Motore testo<select id="assistant-provider"><option value="template">Bozza guidata</option><option value="remote">OpenRouter Free</option><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option></select></label>
+                  <label id="assistant-model-field" hidden>Nome del modello locale<input id="assistant-model" maxlength="100"></label>
+                </div>
+                <p id="assistant-text-connection" class="hint" role="status"></p>
+                <label>Motore immagini<select id="assistant-image-provider"><option value="horde">AI Horde online</option><option value="stable">Stable Diffusion locale</option><option value="localai">LocalAI</option></select></label>
                 <div id="assistant-horde-settings">
                   <label>Modello online<select id="assistant-horde-model"><option value="">Automatico</option><option>SDXL 1.0</option><option>AlbedoBase XL (SDXL)</option><option>Juggernaut XL</option></select></label>
-                  <label>Token gratuito AI Horde<input id="assistant-horde-key" type="password" maxlength="80" autocomplete="off"></label>
-                  <label class="inline"><input id="assistant-image-demo" type="checkbox"> Usa la demo anonima. AI Horde condivide le immagini generate in questa modalità.</label>
-                  <p class="hint">Invia solo una descrizione visiva senza dati riservati. <a href="https://aihorde.net/register" target="_blank" rel="noopener noreferrer">Ottieni un token gratuito</a></p>
+                  <label class="inline"><input id="assistant-image-demo" type="checkbox"> Usa la demo anonima. AI Horde può condividere le immagini generate in questa modalità.</label>
                 </div>
                 <label id="assistant-local-image-field" hidden>Modello LocalAI<input id="assistant-local-image-model" maxlength="100"></label>
+                <p id="assistant-image-connection" class="hint" role="status"></p>
               </details>
+              <button type="button" class="quiet ai-settings-link" data-ai-settings>Impostazioni AI</button>
               <label>Descrizione visiva facoltativa<textarea id="assistant-visual" rows="2" maxlength="1000" placeholder="Es. Foto editoriale di un ombrellone giallo in riva al mare, luce del mattino"></textarea></label>
-              <div class="actions">
-                <button type="submit" value="both">Genera piano e immagine</button>
-                <button type="submit" value="plan" class="quiet">Prepara il piano</button>
+              <p id="assistant-readonly" class="hint" hidden>Puoi consultare i piani salvati. Per generarne di nuovi serve il ruolo Editor.</p>
+              <div id="assistant-generate-actions" class="actions">
+                <button type="submit" value="plan">Prepara il piano</button>
+                <button type="submit" value="both" class="quiet">Genera piano e immagine</button>
                 <button id="assistant-image-only" type="button" class="quiet">Genera solo l’immagine</button>
               </div>
             </form>
@@ -141,11 +152,7 @@
               <details id="ai-panel"><summary>Rielabora con l’AI</summary>
                 <div class="pair"><label>Motore<select id="local-ai"><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option></select></label><label>Modello<input id="model" placeholder="Es. llama3.2" maxlength="100"></label></div>
                 <button id="enhance" type="button" class="quiet">Genera con il modello locale</button>
-                <details id="online-ai"><summary>Modello online gratuito</summary>
-                  <label>Chiave personale OpenRouter<input id="online-ai-key" type="password" maxlength="160" autocomplete="off"></label>
-                  <button id="enhance-online" type="button" class="quiet">Genera con OpenRouter Free</button>
-                  <p class="hint">Il brief viene inviato a OpenRouter. La chiave viene usata per la generazione corrente.</p>
-                </details>
+                <div class="actions"><button id="enhance-online" type="button" class="quiet">Genera con OpenRouter Free</button><button type="button" class="quiet" data-ai-settings>Impostazioni AI</button></div>
                 <div class="actions"><button id="copy-ai-brief" type="button" class="quiet">Copia brief per l’AI</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Apri ChatGPT</a></div>
                 <p class="hint">Per ChatGPT o un’altra AI online, incolla il brief con il tuo account e riporta il risultato in «Testo della campagna». Verifica prezzi e condizioni prima di pubblicare.</p>
               </details>
@@ -163,7 +170,49 @@
         <section id="inbox" class="card" hidden><h2>Richieste di prenotazione</h2><div id="requests"></div><button id="more-requests" class="quiet" hidden>Carica altre richieste</button></section>
         <section id="library" class="card flow" hidden aria-label="Archivio editoriale"></section>
         <section id="prefs" class="card flow" hidden>
-          <h2>Impostazioni azienda</h2>
+          <header class="section-title"><h2>Impostazioni</h2><p>Configura l’AI personale e gestisci l’azienda aperta.</p></header>
+          <section id="ai-settings" class="flow" aria-labelledby="ai-title">
+            <div class="section-title"><h3 id="ai-title" tabindex="-1">Motori e collegamenti AI</h3><p id="ai-settings-status" role="status"></p></div>
+            <div class="connection-grid">
+              <article class="connection-card flow">
+                <header><h4>OpenRouter</h4><p id="openrouter-status" role="status">Da collegare</p></header>
+                <p>Usa dal telefono i modelli di testo gratuiti di più fornitori.</p>
+                <div class="actions"><button id="connect-openrouter" type="button">Collega account</button><button id="remove-openrouter" type="button" class="quiet" hidden>Scollega</button></div>
+                <details><summary>Usa una chiave API</summary>
+                  <form id="openrouter-form" class="flow"><label>Chiave OpenRouter<input type="password" name="key" maxlength="160" autocomplete="off" spellcheck="false" required></label><button>Salva chiave</button></form>
+                </details>
+                <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noopener noreferrer">Gestisci chiavi su OpenRouter</a>
+              </article>
+              <article class="connection-card flow">
+                <header><h4>AI Horde</h4><p id="horde-status" role="status">Da collegare</p></header>
+                <p>Genera immagini online con il tuo token gratuito e la coda della community.</p>
+                <form id="horde-form" class="flow"><label>Token AI Horde<input type="password" name="key" maxlength="80" autocomplete="off" spellcheck="false" required></label><button>Salva token</button></form>
+                <div class="actions"><a href="https://aihorde.net/register" target="_blank" rel="noopener noreferrer">Ottieni un token</a><button id="remove-horde" type="button" class="quiet" hidden>Scollega</button></div>
+              </article>
+            </div>
+            <form id="ai-preferences" class="connection-card flow">
+              <h4>Modelli predefiniti</h4>
+              <div class="pair">
+                <label>Motore testo<select name="textProvider"><option value="template">Bozza guidata</option><option value="remote">OpenRouter Free</option><option value="ollama">Ollama locale</option><option value="lmstudio">LM Studio locale</option></select></label>
+                <label>Modello OpenRouter<select name="onlineModel"><option value="openrouter/free">Router automatico gratuito</option></select></label>
+              </div>
+              <div class="pair">
+                <label>Motore immagini<select name="imageProvider"><option value="horde">AI Horde online</option><option value="stable">Stable Diffusion locale</option><option value="localai">LocalAI</option></select></label>
+                <label>Modello AI Horde<select name="hordeModel"><option value="">Automatico</option><option>SDXL 1.0</option><option>AlbedoBase XL (SDXL)</option><option>Juggernaut XL</option></select></label>
+              </div>
+              <details><summary>Modelli installati su questo dispositivo</summary>
+                <p class="hint">Il browser cerca i motori su questo dispositivo. Dal telefono, per usare un motore sul PC serve un collegamento dedicato. Per iniziare dal telefono scegli OpenRouter o AI Horde.</p>
+                <label>Modello Ollama<input name="ollama" maxlength="100" list="ollama-models"><datalist id="ollama-models"></datalist></label>
+                <label>Modello LM Studio<input name="lmstudio" maxlength="100" list="lmstudio-models"><datalist id="lmstudio-models"></datalist></label>
+                <label>Modello immagini LocalAI<input name="localai" maxlength="100"></label>
+                <button id="detect-local" class="quiet" type="button">Cerca modelli locali</button>
+                <p id="detect-status" class="hint" role="status"></p>
+              </details>
+              <button>Salva preferenze AI</button>
+            </form>
+            <details><summary>Usa ChatGPT con il tuo account</summary><p class="hint">Nel laboratorio puoi copiare il brief, aprire ChatGPT e incollare la risposta nella campagna. Il collegamento OpenRouter è separato dall’accesso ChatGPT.</p><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Apri ChatGPT</a></details>
+          </section>
+          <h3>Gestione azienda</h3>
           <details><summary>Uso offline</summary>
             <p>La copia di lavoro è cifrata su questo dispositivo. Le modifiche in coda vengono inviate al rientro online con la sessione attiva.</p>
             <label>Passphrase offline<input id="vault-passphrase" type="password" minlength="12" placeholder="Almeno 12 caratteri"></label>

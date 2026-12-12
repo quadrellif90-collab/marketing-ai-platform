@@ -173,3 +173,45 @@ test('legacy workshop links preserve public windows and original copy without in
   assert.match(await page.text(),/Testo già pubblicato/);
   assert.equal((await request('campagna/expired')).status,404);
 });
+
+test('AI profile stores ciphertext, isolates accounts and uses a saved credential only on the free gateway',async t=>{
+  const {aiProfiles,aiSettings,rewriteOnline}=await import('../src/native-ai.mjs');
+  const records=new Map();
+  const system=async(path,{method='GET',data}={})=>{
+    if(method==='PUT')records.set(path,data.data);
+    if(method==='DELETE')records.delete(path);
+    return records.get(path)??null;
+  };
+  const secret=Buffer.alloc(32,55).toString('base64url');
+  const alice=aiProfiles(system,'alice',secret);
+  const bob=aiProfiles(system,'bob',secret);
+  const credential='sk-or-'+('x'.repeat(43));
+  const upstream=t.mock.method(globalThis,'fetch',(url,options)=>{
+    if(url.endsWith('/auth/keys')){
+      const data=JSON.parse(options.body);
+      assert.equal(data.code_challenge_method,'S256');
+      assert.equal(data.code_verifier,'v'.repeat(43));
+      return Response.json({key:credential});
+    }
+    assert.equal(options.headers.authorization,'Bearer '+credential);
+    assert.equal(JSON.parse(options.body).model,'example/model:free');
+    return Response.json({choices:[{message:{content:'Una nuova proposta'}}]});
+  });
+  const reply=(value,status=200)=>({value,status});
+  const bad=(message,status=400)=>({message,status});
+  const call=(method,section,content,profile=alice)=>aiSettings({method},section,profile,async()=>content,reply,bad);
+  assert.equal((await call('POST','openrouter-oauth',{code:'valid-code',verifier:'v'.repeat(43)})).status,200);
+  assert.equal(JSON.stringify([...records]).includes(credential),false);
+  assert.equal((await call('GET')).value.connections.openrouter,'oauth');
+  assert.equal((await call('GET',undefined,undefined,bob)).value.connections.openrouter,null);
+  assert.equal(JSON.stringify(await call('GET')).includes(credential),false);
+  const model='example/model:free';
+  await call('PUT',undefined,{onlineModel:model,textProvider:'remote'});
+  assert.equal((await call('GET')).value.preferences.onlineModel,model);
+  assert.equal((await rewriteOnline({model,prompt:'Una campagna'},alice,reply,bad)).value.copy,'Una nuova proposta');
+  assert.equal((await rewriteOnline({model:'example/paid',prompt:'Una campagna'},alice,reply,bad)).status,400);
+  assert.equal(upstream.mock.callCount(),2);
+  await call('DELETE','openrouter');
+  assert.equal((await call('GET')).value.connections.openrouter,null);
+  assert.equal((await call('PUT','horde',{key:'0000000000'})).status,400);
+});

@@ -1,4 +1,4 @@
-export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBrowser,planner,imageProviders) {
+export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBrowser,planner,imageProviders,aiBrowser,generateLocalAI) {
   const root='/laboratorio/';
   const get=id=>document.getElementById(id);
   async function send(path,method='GET',data) {
@@ -41,7 +41,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   let account, studio, active, result, picture, savedPicture, currentDraftId, vault, offline=false, registering=false;
   const offlineSnapshot=()=>offline || !navigator.onLine;
   let catalog=[], campaigns=[], requests=[], revisions=new Map(), skip=0;
-  let noticeVersion=0, photoVersion=0;
+  let noticeVersion=0, photoVersion=0, workspaceVersion=0;
   const path=part=>'aziende/'+studio.id+part;
   const asInput=cents=>String(cents/100);
   const channels={instagram:'Instagram',facebook:'Facebook',whatsapp:'WhatsApp',email:'Email',google:'Google',web:'Sito web'};
@@ -57,7 +57,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       e.preventDefault();
       if (node.dataset.running==='1') return;
       node.dataset.running='1';
-      const button=node.matches('button') ? node : node.querySelector('button[type="submit"],button:not([type])');
+      const button=node.matches('button') ? node : e.submitter || node.querySelector('button[type="submit"],button:not([type])');
       if (button) button.disabled=true;
       try { await task(e); } catch(error) { notice(error.message||'Operazione non riuscita.',true); }
       finally { if(button)button.disabled=false;delete node.dataset.running; }
@@ -68,6 +68,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   }
   function showPanel(id) {
     get('studio-menu').setAttribute('aria-expanded','false');
+    get('studio-menu').classList.toggle('current',Boolean(document.querySelector('#studio-more [data-panel="'+id+'"]')));
     for(const node of document.querySelectorAll('.tabs [data-panel]')) {
       const current=node.dataset.panel===id;
       if(current)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');
@@ -270,8 +271,9 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     const hero=el('div',undefined,panel);hero.className='intro-card';
     el('h2','Il tuo studio marketing',hero);
     el('p','Prepara campagne, prova modi diversi di presentare l’offerta e tieni a portata di mano le prossime attività.',hero);
-    button(hero,'Apri l’assistente AI',()=>{showPanel('assistant');return assistant.load();});
-    button(hero,'Prepara una campagna',()=>{showPanel('builder');brief.elements.offer.focus();});
+    const shortcuts=el('div',undefined,hero);shortcuts.className='actions';
+    button(shortcuts,'Apri l’assistente AI',async()=>{showPanel('assistant');await ai.load().catch(()=>{});return assistant.load();});
+    button(shortcuts,'Prepara una campagna',()=>{showPanel('builder');brief.elements.offer.focus();});
     const cards=el('div',undefined,panel);cards.className='overview-cards';
     const agenda=el('article',undefined,cards);agenda.className='card';
     el('h3','Prossime attività',agenda);
@@ -468,12 +470,16 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     } finally {skip=0;}
   }
   async function loadWorkspace(id) {
+    const version=++workspaceVersion;
     if (!id) {get('workspace-panels').hidden=true;return;}
-    studio=await api('aziende/'+id);
+    const company=await api('aziende/'+id);
+    if(version!==workspaceVersion)return;
+    studio=company;
     get('sector').textContent=studio.sector || 'Studio operativo';
     get('workspace-name').textContent=studio.name;
     catalog=studio.catalog;campaigns=[];requests=[];
     if(vault)await snapshot();
+    if(version!==workspaceVersion)return;
     get('workspace-panels').hidden=false;get('members-menu').hidden=studio.role!=='owner';get('catalog-form').hidden=studio.role==='viewer';
     reset();offerRates();renderToday();showPanel('today');
   }
@@ -575,6 +581,13 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     account=await api('me');offline=false;
     if(invite.teamId&&invite.secret&&invite.userId===account.id){await api('accetta-invito','POST',invite);invite.secret=null;}
     await setup();
+    try {
+      if(await ai.finishOAuth())await openAISettings();
+      else ai.load().catch(()=>{});
+    } catch(error) {
+      if(studio)await openAISettings().catch(()=>{});
+      notice(error.message,true);
+    }
   }
   bind(get('recover-password'),'click',async()=>{
     const email=get('auth').elements.email.value;
@@ -592,7 +605,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   });
   bind(get('leave'),'click',async()=>{
     if(!offline)await api('auth/logout','POST',{});
-    studio=null;vault=null;account=null;offline=false;reset();visible(false);
+    workspaceVersion++;studio=null;vault=null;account=null;offline=false;ai.reset();reset();visible(false);
   });
   bind(get('new-workspace'),'click',()=>{get('workspace-form').hidden=false;get('workspace-form').elements.name.focus();});
   bind(get('cancel-workspace'),'click',()=>{get('workspace-form').hidden=true;});
@@ -614,6 +627,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     brief.elements.comparable.checked=false;
   });
   const assistant=marketingBrowser({get,el,bind,notice,api,workspace:()=>studio,isOffline:offlineSnapshot,file,planner,imageProviders,
+    ai:()=>ai.snapshot(),generateLocalAI,
     async applyCampaign(plan,data,photo){
       studio.opened=null;reset();
       brief.elements.offer.value=data.offer;
@@ -625,9 +639,35 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       renderCanvas(get('art'),{...active,...edited()});
     }
   });
+  const ai=aiBrowser({get,api,bind,notice,account:()=>account,isOffline:offlineSnapshot,onChange(state){
+    assistant.applyPreferences(state.preferences);
+    const local=['ollama','lmstudio'].includes(state.preferences.textProvider)?state.preferences.textProvider:'ollama';
+    get('local-ai').value=local;
+    get('model').value=state.preferences[local];
+    get('enhance-online').textContent=state.connections.openrouter?'Genera con OpenRouter Free':'Collega OpenRouter';
+  }});
+  ai.reset();
+  async function openAISettings() {
+    showPanel('prefs');
+    get('ai-title').focus();
+    await ai.loadModels();
+  }
+  for(const node of document.querySelectorAll('[data-ai-settings]')) bind(node,'click',openAISettings);
+  window.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && get('studio-menu').getAttribute('aria-expanded')==='true'){
+      get('studio-menu').setAttribute('aria-expanded','false');
+      get('studio-menu').focus();
+    }
+  });
   for (const node of document.querySelectorAll('.tabs [data-panel]')) bind(node,'click',async()=>{
     const panel=node.dataset.panel;showPanel(panel);
-    if(panel==='today')renderToday();else if(panel==='assistant')await assistant.load();else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
+    if(node.closest('#studio-more') && !node.getClientRects().length){
+      const section=get(panel);
+      section.tabIndex=-1;
+      section.focus();
+    }
+    if(panel==='prefs')await ai.loadModels();
+    if(panel==='today')renderToday();else if(panel==='assistant'){await ai.load().catch(()=>{});await assistant.load();}else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   bind(brief,'submit',()=>{revisions=new Map();generate();});
   get('format').addEventListener('change',()=>active&&renderCanvas(get('art'),{...active,...edited()}));
@@ -711,31 +751,18 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   }
   bind(get('enhance-online'),'click',async()=>{
     if(offlineSnapshot())throw Error('Per il modello online serve una connessione.');
-    const field=get('online-ai-key');
-    const key=field.value.trim();
-    field.value='';
-    if(!/^sk-or-[A-Za-z0-9_-]{20,150}$/.test(key))throw Error('Inserisci una chiave personale OpenRouter valida.');
+    await ai.load();
+    const profile=ai.snapshot();
+    if(!profile.connections.openrouter)return openAISettings();
     const current=active;
-    const rewritten=await api(path('/riscrivi'),'POST',{key,prompt:aiPrompt()});
+    const rewritten=await api(path('/riscrivi'),'POST',{prompt:aiPrompt(),model:profile.preferences.onlineModel});
     if(active===current) applyAI(rewritten.copy);
   });
+  get('local-ai').addEventListener('change',()=>{get('model').value=ai.localModel(get('local-ai').value);});
   bind(get('enhance'),'click',async()=>{
-    const model=get('model').value.trim();
-    if(!model||!/^[a-zA-Z0-9._:/-]{1,100}$/.test(model))throw Error('Indica un modello installato sul dispositivo.');
-    const prompt=aiPrompt();
     const current=active;
-    const ollama=get('local-ai').value==='ollama';
-    let response;
-    try {
-      response=await fetch(ollama?'http://127.0.0.1:11434/api/generate':'http://127.0.0.1:1234/v1/chat/completions',{
-        method:'POST',headers:{'content-type':'application/json'},redirect:'error',signal:AbortSignal.timeout(60000),
-        body:JSON.stringify(ollama?{model,prompt,stream:false,options:{num_predict:500}}:
-          {model,messages:[{role:'user',content:prompt}],max_tokens:500,stream:false})
-      });
-    } catch {throw Error('Avvia il motore locale e consenti all’indirizzo Studio55 di accedervi.');}
-    if(!response.ok)throw Error('Il motore locale non ha generato il testo.');
-    const decoded=await response.json();
-    if(active===current) applyAI(ollama?decoded.response:decoded.choices?.[0]?.message?.content);
+    const copy=await generateLocalAI(get('local-ai').value,get('model').value.trim(),aiPrompt());
+    if(active===current)applyAI(copy);
   });
   if ('serviceWorker' in navigator)navigator.serviceWorker.register(root+'sw.js').catch(()=>{});
   if(navigator.onLine&&!recovering)finishLogin().catch(error=>{if(error.status!==401)notice(error.message,true);});

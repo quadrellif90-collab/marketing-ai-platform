@@ -47,3 +47,10 @@ Messaging ha il topic privato `studio55-avvisi` e il provider nativo `studio55-a
 Attivata la proprietà web `studio55-web-analytics` per `https://studio55.fra.appwrite.run`, con identificazione utenti disattivata. Le metriche Appwrite riportano una occorrenza dell’evento sintetico `studio55_setup_check` e zero utenti identificati. La PWA non incorpora il tracciamento delle visite. La dashboard pubblica risponde con HTTP 200 e l’organizzazione è sul piano Free.
 
 La funzione `studio55` serve la PWA esistente. Appwrite Sites ha zero istanze. Il progetto usa la piattaforma Web/PWA e un solo database TablesDB. I controlli sintetici di Appwrite Monitors richiedono un piano superiore. Nessun nuovo collegamento Reviews o commento automatico è stato attivato su GitHub, che conserva i sorgenti. Il 100% dell’onboarding indica che tutte le voci della checklist sono state risolte, comprese quelle facoltative segnate come saltate.
+
+
+## 12 dicembre 2026 · Revisione dello Studio per telefono e collegamenti AI
+
+Ridisegnati accesso, dashboard, navigazione mobile, Assistente, pagine pubbliche e impostazioni. Il pannello salva le preferenze personali, la chiave OpenRouter ottenuta da OAuth PKCE o inserita manualmente e il token AI Horde. Il server applica una lista di modelli OpenRouter gratuiti, inoltra le immagini con il token salvato e non restituisce credenziali al browser. Aggiunta ricerca dei modelli Ollama e LM Studio sul dispositivo corrente.
+
+Tabella privata `studio-ai-connections` nel database Appwrite esistente e segreto della funzione `STUDIO55_AI_VAULT_KEY` impostato. Il piano Free ha rifiutato la cifratura nativa delle colonne. Studio55 cifra il payload con AES-256-GCM prima della scrittura. I test Node verificano isolamento dei profili, cifratura, scambio PKCE e rifiuto dei modelli a pagamento. Il test Chromium riproduce le interazioni su viewport mobile e desktop con risposte provider simulate.

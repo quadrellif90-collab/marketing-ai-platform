@@ -61,3 +61,8 @@ Lo sviluppo locale usa `npm run dev` e può puntare ad Appwrite. Il rilascio par
 L’Assistente AI produce piani strutturati e memorizza ogni task o revisione completati online. Offre un flusso senza chiavi, Ollama, LM Studio e OpenRouter Free per i piani. Il motore fotografico locale usa il prompt generato e passa il JPEG alla campagna. Il collaudo con un modello fotografico installato sul PC e la sincronizzazione offline della memoria dell’assistente sono attività aperte.
 
 L’Assistente genera immagini dentro Studio55 con AI Horde online, Stable Diffusion o LocalAI. Gli editor possono scegliere un motore indipendente dal modello usato per il testo. La coda AI Horde è riprendibile nella stessa scheda.
+
+
+## 12 dicembre 2026 · Studio mobile e Impostazioni AI native
+
+La nuova navigazione mobile espone Oggi, Assistente e Campagne. Impostazioni AI gestisce OpenRouter con OAuth PKCE o chiave, preferenze per i modelli gratuiti, token AI Horde e ricerca dei motori locali. Le credenziali personali sono cifrate nella tabella privata Appwrite. ChatGPT resta disponibile tramite brief e account personale. Restano da verificare il consenso con un account OpenRouter reale e il flusso nel browser nativo del telefono del titolare.

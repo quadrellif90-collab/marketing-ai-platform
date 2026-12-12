@@ -7,13 +7,15 @@ import { offlineStudio } from './offline.mjs';
 import { nativeBrowser } from './studio-native-browser.mjs';
 import { marketingPlan } from './marketing-plan.mjs';
 import { marketingBrowser } from './marketing-browser.mjs';
+import { aiBrowser, generateLocalAI } from './native-ai-browser.mjs';
+import { aiProfiles, aiSettings, rewriteOnline } from './native-ai.mjs';
 import { imageProviders } from './image-providers.mjs';
 
 const root='/laboratorio/';
 const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
 const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
-const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})());`;
+const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()});`;
 const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://aihorde.net http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860 http://127.0.0.1:8080; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const draftStatus = ['draft','published','archived'];
@@ -72,7 +74,7 @@ function assets(path, revision) {
   if (path===root+'studio.css') return new Response(css,{headers:{...sharedHeaders,'content-type':'text/css; charset=utf-8'}});
   if (path===root+'manifest.webmanifest') return json({
     name:'Studio55',short_name:'Studio55',description:'Marketing AI Platform',id:root,start_url:root,scope:root,
-    display:'standalone',background_color:'#f6f3eb',theme_color:'#122b48',
+    display:'standalone',background_color:'#f4f3eb',theme_color:'#142e2b',
     icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png'},{src:'/icon-512.png',sizes:'512x512',type:'image/png'}]
   });
   if (path===root+'sw.js') return new Response(`
@@ -80,7 +82,7 @@ const key = ${JSON.stringify('studio55-native-'+revision)};
 const files = ${JSON.stringify([root,root+'studio.js',root+'studio.css',root+'manifest.webmanifest'])};
 self.addEventListener('install', e=>e.waitUntil((async()=>{const cache=await caches.open(key);await cache.addAll(files);await self.skipWaiting();})()));
 self.addEventListener('activate', e=>e.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('studio55-native-')&&name!==key)await caches.delete(name);await self.clients.claim();})()));
-self.addEventListener('fetch', e=>{const url=new URL(e.request.url);if(e.request.method==='GET'&&url.origin===self.location.origin&&files.includes(url.pathname))e.respondWith((async()=>{try{return await fetch(e.request);}catch{return (await caches.open(key)).match(url.pathname);}})());});
+self.addEventListener('fetch', e=>{const url=new URL(e.request.url);if(e.request.method==='GET'&&url.origin===self.location.origin&&!url.search&&files.includes(url.pathname))e.respondWith((async()=>{try{return await fetch(e.request);}catch{return (await caches.open(key)).match(url.pathname);}})());});
 `,{headers:{...sharedHeaders,'content-type':'application/javascript; charset=utf-8'}});
 }
 
@@ -210,6 +212,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       });
       return json({});
     }
+    const ai=aiProfiles(system,account.$id,bindings.STUDIO55_AI_VAULT_KEY);
+    if (group==='ai' && !part) return await aiSettings(request,id,ai,body,json,bad);
     if (group==='me' && request.method==='GET') return json({id:account.$id,name:account.name,email:account.email});
     if (group!=='aziende' || (id && !safeID(id)) || (itemId && !safeID(itemId))) return bad('Pagina non trovata.',404);
     if (!id && request.method==='GET') {
@@ -274,21 +278,18 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     }
     if (part==='riscrivi' && request.method==='POST') {
       if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
-      const {key,prompt,format}=await body(18000);
-      const structured=format==='marketing-plan';
-      if (typeof key!=='string' || !/^sk-or-[A-Za-z0-9_-]{20,150}$/.test(key) ||
-          typeof prompt!=='string' || !prompt.trim() || prompt.length>(structured?12000:4500)) return bad('Controlla chiave e brief.');
-      const response=await fetch('https://openrouter.ai/api/v1/chat/completions',{
-        method:'POST',redirect:'error',signal:AbortSignal.timeout(22000),
-        headers:{authorization:'Bearer '+key,'content-type':'application/json'},
-        body:JSON.stringify({model:'openrouter/free',messages:[{role:'user',content:prompt}],max_tokens:structured?2200:500,stream:false})
-      });
-      if ([401,403].includes(response.status)) return bad('OpenRouter ha rifiutato la chiave.',422);
-      if (response.status===429) return bad('Quota gratuita OpenRouter esaurita. Riprova più tardi.',429);
-      if (!response.ok) return bad('Modello gratuito temporaneamente non disponibile.',503);
-      const data=await response.json();
-      const copy=clean(data?.choices?.[0]?.message?.content,structured?15000:3200);
-      return copy ? json({copy}) : bad('Il modello non ha restituito un testo.',502);
+      return await rewriteOnline(await body(18000),ai,json,bad);
+    }
+    if (part==='immagine-ai' && request.method==='POST') {
+      if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
+      const {prompt,model}=await body(4500);
+      if (typeof prompt!=='string' || !prompt.trim() || prompt.length>1000) return bad('Controlla la descrizione visiva.');
+      const credential=await ai.get('horde');
+      if(!credential)return bad('Salva il token di AI Horde nelle impostazioni.',422);
+      const images=imageProviders();
+      const settings=images.config({provider:'horde',key:credential.key,model});
+      try { return json(await images.start(prompt.trim(),settings)); }
+      catch(error) { return bad(error.message,502); }
     }
     if (part==='listino' && request.method==='PUT') {
       if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
@@ -422,13 +423,13 @@ function publicCampaign(item) {
   const engine=offerEngine();
   const price=item.input.price ? engine.build(item.input).price : null;
   const media=root+'campagna/'+item.id+'/immagine.jpg';
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public"><main><p>${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${root}campagna/${item.id}/richiesta"><h2>Chiedi disponibilità</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Dettagli della richiesta<textarea name="note" maxlength="800"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><label class="inline"><input name="consent" type="checkbox" required> Autorizzo l’uso dei dati per rispondere a questa richiesta.</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"><main><p class="eyebrow">${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${root}campagna/${item.id}/richiesta"><h2>Chiedi disponibilità</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Dettagli della richiesta<textarea name="note" maxlength="800"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><label class="inline"><input name="consent" type="checkbox" required> Autorizzo l’uso dei dati per rispondere a questa richiesta.</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
 }
 
 function campaignIndex(name,items) {
   const title=name||'Campagne attive';
   const cards=items.map(item=>`<article id="campagna-${escape(item.id)}" class="card"><h2><a href="${root}campagna/${escape(item.id)}">${escape(item.title)}</a></h2>${item.image?`<img src="${root}campagna/${escape(item.id)}/immagine.jpg" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p></article>`).join('');
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Studio55</title><link rel="stylesheet" href="${root}studio.css"><body class="public"><main><h1>${escape(title)}</h1>${cards||'<p>Nessuna campagna attiva.</p>'}</main></body></html>`,{headers:htmlHeaders});
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Studio55</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"><main><h1>${escape(title)}</h1>${cards||'<p>Nessuna campagna attiva.</p>'}</main></body></html>`,{headers:htmlHeaders});
 }
 
 async function booking(item,studio,data,add) {
