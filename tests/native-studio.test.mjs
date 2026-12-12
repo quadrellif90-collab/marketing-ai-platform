@@ -272,3 +272,24 @@ test('Kilo public client, private OAuth rotation and free-model restrictions',as
   assert.equal((await api('DELETE','kilo')).status,200);
   assert.equal(await credentials.get('kilo'),null);
 });
+
+test('campaign link attribution stays on the form and accepts only known channels',async t=>{
+  const stored={studio:'co',payload:JSON.stringify({input:{brand:'Test',offer:'Ingresso'},title:'Ingresso',
+    status:'published',booking:true,copy:'Testo dell’offerta'}),$id:'campaign-id'};
+  const created=[];
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+    if(url.endsWith('/studio-campaigns/rows/campaign-id'))return Response.json(stored);
+    assert.ok(url.endsWith('/studio-requests/rows'));
+    created.push(JSON.parse(JSON.parse(options.body).data.payload));
+    return Response.json({});
+  });
+  const publicPage=await request('campagna/campaign-id?canale=whatsapp');
+  assert.match(await publicPage.text(),/action="[^"]+richiesta\?canale=whatsapp"/);
+  const hostile=await request('campagna/campaign-id?canale=%3Cimg%3E');
+  assert.doesNotMatch(await hostile.text(),/\?canale|<img>/);
+  const data={name:'Cliente prova',email:'test@example.invalid',consent:true,source:'instagram'};
+  assert.equal((await request('campagna/campaign-id/richiesta?canale=whatsapp',{method:'POST',data})).status,201);
+  assert.equal(created[0].source,'whatsapp');
+  assert.equal((await request('campagna/campaign-id/richiesta?canale=altro',{method:'POST',data})).status,201);
+  assert.equal(created[1].source,'direct');
+});

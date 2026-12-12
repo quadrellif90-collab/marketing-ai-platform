@@ -12,6 +12,9 @@ await mkdir(artifacts,{recursive:true});
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--disable-dev-shm-usage']});
 const errors=[];
 const context=await browser.newContext({...devices['iPhone 13'],serviceWorkers:'block'});
+await context.addInitScript(()=>{
+  Object.defineProperty(navigator,'clipboard',{value:{writeText:async value=>{window.qaClipboard=value;}}});
+});
 const page=await context.newPage();
 page.on('pageerror',error=>errors.push(error.message));
 const id='studio-qa';
@@ -26,7 +29,8 @@ const company={id,name:'Spiaggia 55 Bellaria',sector:'Turismo',role:'owner',upda
 const campaigns=new Map();
 let queuePhoto=null;
 const booking={id:'request-1',campaignId:'test-campaign',campaign:'Giornata in spiaggia',
-  name:'Cliente test',email:'qa@example.invalid',status:'new',date:'2026-12-01'};
+  name:'Cliente test',email:'qa@example.invalid',status:'new',date:'2026-12-01',source:'whatsapp',updatedAt:'booking-v1'};
+const instagramBooking={...booking,id:'request-2',source:'instagram',name:'Secondo cliente',status:'confirmed'};
 await context.route('**/laboratorio/api/**',async route=>{
   const request=route.request();
   const path=new URL(request.url()).pathname.split('/api/')[1];
@@ -53,9 +57,11 @@ await context.route('**/laboratorio/api/**',async route=>{
       json={...body,id:campaign,updatedAt:crypto.randomUUID()};
       campaigns.set(campaign,json);
     }
-  } else if(path==='aziende/'+id+'/richieste')json=[booking];
+  } else if(path==='aziende/'+id+'/richieste')json=[booking,instagramBooking];
   else if(path==='aziende/'+id+'/richieste/'+booking.id && method==='PATCH'){
-    booking.status=body.status;json=booking;
+    assert.equal(body.version,booking.updatedAt);
+    const {version,...fields}=body;
+    Object.assign(booking,fields,{updatedAt:crypto.randomUUID()});json=booking;
   }
   else if(path==='ai' && method==='GET')json=settings;
   else if(path==='ai' && method==='PUT')json=settings.preferences=body;
@@ -226,6 +232,11 @@ try {
   await page.getByText('Pagina pubblicata.',{exact:true}).waitFor();
   assert.equal(campaigns.get(first.id).status,'published');
   assert.equal(campaigns.get(first.id).image,expectedImage);
+  await page.getByText('Condividi per canale',{exact:true}).click();
+  await page.locator('#share-channel').selectOption('instagram');
+  await page.getByRole('button',{name:'Copia link del canale'}).click();
+  await page.getByText('Link del canale copiato.').waitFor();
+  assert.match(await page.evaluate(()=>window.qaClipboard),/canale=instagram$/);
   await gotoPanel('Campagne');
   await page.locator('#campaign-filter').selectOption('published');
   await page.getByRole('button',{name:'Cerca',exact:true}).click();
@@ -238,9 +249,26 @@ try {
   assert.equal(campaigns.get(first.id).status,'published');
   assert.equal(campaigns.size,3);
   await gotoPanel('Richieste');
-  await page.getByLabel('Stato della richiesta').selectOption('replied');
-  await page.getByText('Stato aggiornato.').waitFor();
+  await page.getByText('Filtra le richieste',{exact:true}).click();
+  await page.locator('#request-filter-source').selectOption('whatsapp');
+  await page.getByText('1 di 2 richieste caricate · 0 confermate').waitFor();
+  await page.getByText('Stato e promemoria',{exact:true}).click();
+  await page.locator('.request-record [name=status]').selectOption('replied');
+  await page.getByLabel('Ricontatta il').fill('2026-01-01');
+  await page.getByLabel('Nota interna').fill('Chiedere le date preferite');
+  await page.getByRole('button',{name:'Salva richiesta'}).click();
+  await page.getByText('Richiesta aggiornata.').waitFor();
   assert.equal(booking.status,'replied');
+  assert.equal(booking.internalNote,'Chiedere le date preferite');
+  await page.locator('#request-filter-due').check();
+  await page.getByText(/Da ricontattare ·/).waitFor();
+  await page.getByText('Risultati per canale e campagna',{exact:true}).click();
+  await page.locator('#request-channel-summary').getByText(/WhatsApp · 1 richiesta/).waitFor();
+  const csv=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Scarica riepilogo CSV'}).click();
+  assert.equal((await csv).suggestedFilename(),'studio55-risultati.csv');
+  await noOverflow();
+  await page.screenshot({path:join(artifacts,'07-mobile-richieste.png'),fullPage:true,scale:'css'});
   queuePhoto={id:'00000000-0000-4000-8000-000000000001',task:null,image:await page.evaluate(()=>{
     const canvas=document.createElement('canvas');
     canvas.width=10;canvas.height=10;

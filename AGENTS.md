@@ -65,3 +65,5 @@ In sviluppo, `STUDIO55_APPWRITE_PROXY=true` abilita l’accesso locale ai dati r
 Kilo usa OAuth 2.1 con PKCE e il documento client pubblico su `/laboratorio/oauth/kilo-client.json`. Mantieni l’ambito `kilo-gateway:inference` e i soli modelli `kilo-auto/free` o `:free`. Prima di ogni chiamata richiedi conferma per il brief e ometti la memoria dell’azienda. Serializza il rinnovo dei token rotanti nel database e non ritentare una rotazione con esito sconosciuto. La prova locale VoltAgent è documentata nella roadmap. L’esecuzione di Studio55 resta indipendente da VoltAgent e VoltOps.
 
 Il click su Anteprima e pubblica prepara una singola copia del payload. La conferma invia gli stessi testo, grafica e opzioni mostrati nel dialogo. La duplicazione non riusa ID, versione o date della campagna di partenza.
+
+I link campagna possono riportare il parametro canale con valori ammessi da booking-insights. Il modulo salva la provenienza dichiarata dal link. Mantieni note interne, email e date di contatto fuori da pagine pubbliche, prompt AI, copia offline e CSV aggregati.

@@ -21,6 +21,8 @@ Con **Anteprima e pubblica** controlli la grafica, il testo, il prezzo, la visib
 
 Titolari e amministratori possono salvare tono, pubblico, colori, logo, foto autorizzata e decisioni nelle **Impostazioni → Identità aziendale**. In **Richieste** possono distinguere Nuova, Risposto, Confermata e Chiusa, e vedere i conteggi delle richieste caricate per campagna.
 
+Nella campagna pubblicata, **Condividi per canale** genera link distinti per Instagram, Facebook, WhatsApp, email, Google e sito web. Se il cliente invia il modulo passando da quel link, trovi il canale in **Richieste**. Filtra le richieste caricate, annota il prossimo contatto e scarica il riepilogo CSV per canale. Il riepilogo conta richieste e conferme registrate, senza misurare le visite. Da **Oggi → Da ricontattare oggi** trovi le richieste aperte con promemoria scaduto o in scadenza oggi.
+
 In **Impostazioni → Uso offline** vedi il numero delle bozze in coda. Se la stessa campagna è cambiata online, confronta i due testi e salva la tua versione come nuova bozza, oppure scegli la versione online. La coda è cifrata sul dispositivo. Dopo la sincronizzazione la campagna è disponibile agli altri dispositivi autorizzati.
 
 ### Assistente AI

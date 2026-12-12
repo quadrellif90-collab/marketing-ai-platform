@@ -238,3 +238,12 @@
 .studio-app .review-facts dt {font-weight:700}
 .studio-app .review-facts dd {margin:0;color:var(--muted)}
 .studio-app #campaign-search-form {margin-block:1rem}
+
+.studio-app .request-record {align-items:start;gap:1rem}
+.studio-app .request-record > div {min-width:0;flex:1 1 16rem;overflow-wrap:anywhere}
+.studio-app .request-record form {padding-bottom:.6rem}
+.studio-app #request-filters {margin-bottom:1rem}
+.studio-app #request-results {padding-bottom:.6rem}
+.studio-app #request-campaign-summary:not(:empty) {margin-block:.65rem}
+.studio-app .request-record .request-meta {display:block;margin-block:.2rem .35rem}
+.studio-app #request-filter-box fieldset {margin-bottom:0}

@@ -171,7 +171,13 @@
                 <div class="actions"><button id="copy-ai-brief" type="button" class="quiet">Copia brief per l’AI</button><a href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Apri ChatGPT</a></div>
                 <p class="hint">Per ChatGPT o un’altra AI online, incolla il brief con il tuo account e riporta il risultato in «Testo della campagna». Verifica prezzi e condizioni prima di pubblicare.</p>
               </details>
-              <div class="publish-box"><label class="inline"><input id="booking" type="checkbox"> Raccogli richieste di prenotazione nella pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="publish" type="button" class="quiet">Anteprima e pubblica</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><button id="copy-campaign-link" type="button" class="quiet" hidden>Copia link pubblico</button> <a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a></div>
+              <div class="publish-box"><label class="inline"><input id="booking" type="checkbox"> Raccogli richieste di prenotazione nella pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="publish" type="button" class="quiet">Anteprima e pubblica</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><button id="copy-campaign-link" type="button" class="quiet" hidden>Copia link pubblico</button> <a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a> <button id="campaign-requests" type="button" class="quiet" hidden>Richieste della campagna</button>
+                <details id="campaign-sharing" hidden><summary>Condividi per canale</summary>
+                  <label>Canale del link<select id="share-channel"></select></label>
+                  <div class="actions"><button id="copy-channel-link" type="button" class="quiet">Copia link del canale</button><button id="share-channel-link" type="button">Condividi link</button></div>
+                  <p class="hint">Il link identifica il canale nelle richieste inviate dal modulo.</p>
+                </details>
+              </div>
             </div>
           </section>
         </section>
@@ -192,7 +198,26 @@
           <form id="catalog-form" class="pair"><label>Voce<input name="name" required maxlength="160"></label><label>Prezzo (€)<input name="price" required inputmode="decimal"></label><button>Aggiungi al listino</button></form>
           <label>Cerca nel listino<input id="catalog-filter" type="search"></label><div id="catalog-list"></div>
         </section>
-        <section id="inbox" class="card" hidden><h2>Richieste di prenotazione</h2><p id="request-summary" role="status"></p><div id="request-campaign-summary"></div><div id="requests"></div><button id="more-requests" class="quiet" hidden>Carica altre richieste</button></section>
+        <section id="inbox" class="card flow" hidden>
+          <h2>Richieste di prenotazione</h2>
+          <details id="request-filter-box"><summary>Filtra le richieste</summary>
+          <fieldset id="request-filters" aria-label="Filtri delle richieste caricate">
+            <div class="pair">
+              <label>Campagna<select id="request-filter-campaign"><option value="">Tutte le campagne</option></select></label>
+              <label>Provenienza<select id="request-filter-source"><option value="">Tutti i canali</option></select></label>
+              <label>Stato<select id="request-filter-state"><option value="">Tutti gli stati</option></select></label>
+              <label class="inline"><input id="request-filter-due" type="checkbox"> Da ricontattare entro oggi</label>
+            </div>
+          </fieldset>
+          </details>
+          <p id="request-summary" role="status"></p>
+          <details id="request-results"><summary>Risultati per canale e campagna</summary>
+            <p class="hint">I conteggi seguono i filtri e includono soltanto le richieste caricate.</p>
+            <div id="request-channel-summary"></div><div id="request-campaign-summary"></div>
+            <button type="button" id="download-request-summary" class="quiet">Scarica riepilogo CSV</button>
+          </details>
+          <div id="requests"></div><button id="more-requests" class="quiet" hidden>Carica altre richieste</button>
+        </section>
         <section id="library" class="card flow" hidden aria-label="Archivio editoriale"></section>
         <section id="prefs" class="card flow" hidden>
           <header class="section-title"><h2>Impostazioni</h2><p>Configura l’AI personale e gestisci l’azienda aperta.</p></header>

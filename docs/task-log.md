@@ -79,3 +79,7 @@ Appwrite ha attivato il codice `a1f8620` sul piano Free. Il collaudo HTTPS ha ve
 ## 12 dicembre 2026 · Anteprima pubblica e ricerca campagne
 
 La conferma di pubblicazione mostra il payload effettivo, inclusi grafica, prezzo, periodo e modulo. Il dialogo supporta tastiera e annullamento senza modifiche. Campagne offre ricerca per titolo, filtri per stato, duplicazione in bozza e rilettura delle campagne salvate. La ricerca online consulta fino a 500 risultati di origine paginati. La duplicazione conserva testo e grafica, riapre una nuova bozza e lascia vuote le date. Il test browser verifica annullamento, payload pubblicato, filtro e duplicazione.
+
+## 12 dicembre 2026 · Provenienza, promemoria e risultati delle campagne
+
+I link di condivisione passano al modulo un canale da una lista chiusa. Le richieste nate da un link riportano il canale. I link generici conservano la provenienza diretta. La dashboard filtra per campagna, stato, canale e scadenza, mostra richieste e conferme ed esporta un CSV aggregato senza dati di contatto. Titolari e amministratori possono salvare una nota interna, una data per ricontattare e lo stato usando la versione Appwrite. I dati dei clienti rimangono nel CRM.

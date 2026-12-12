@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import { boundedText } from './request-body.mjs';
+import { bookingInsights } from './booking-insights.mjs';
 import { offerEngine } from './offer.mjs';
 import { drawCreative } from './creative.mjs';
 import { offlineStudio } from './offline.mjs';
@@ -13,10 +14,11 @@ import { aiProfiles, aiSettings, rewriteOnline } from './native-ai.mjs';
 import { imageProviders } from './image-providers.mjs';
 
 const root='/laboratorio/';
+const insight=bookingInsights();
 const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
 const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
-const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()});`;
+const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})());`;
 const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://aihorde.net http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860 http://127.0.0.1:8080; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const draftStatus = ['draft','published','archived'];
@@ -190,9 +192,9 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       if (part==='/immagine.jpg' && request.method==='GET' && item.image) {
         return new Response(Buffer.from(item.image,'base64'),{headers:{...sharedHeaders,'content-type':'image/jpeg'}});
       }
-      if (!part && request.method==='GET') return publicCampaign(item);
+      if (!part && request.method==='GET') return publicCampaign(item,insight.source(url.searchParams.get('canale')));
       if (part==='/richiesta' && item.booking && request.method==='POST') {
-        return booking(item,data.studio,await body(6000),add);
+        return booking(item,data.studio,await body(6000),insight.source(url.searchParams.get('canale')),add);
       }
       return bad('Operazione non disponibile.',404);
     }
@@ -408,7 +410,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       if (request.method==='GET') {
         const offset=url.searchParams.get('after');
         if (offset && !safeID(offset)) return bad('Pagina non valida.');
-        const {rows}=await system(row('studio-requests')+query({studio:[id]},50,offset));
+        const {rows}=await system(row('studio-requests')+query({studio:[id]},50,offset,true));
         return json(rows.map(unpack));
       }
       if (!itemId) return bad('Richiesta non trovata.',404);
@@ -419,10 +421,25 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         return json({});
       }
       if (request.method==='PATCH') {
-        const {status}=await body(2000);
-        if (!['new','replied','confirmed','closed'].includes(status)) return bad('Stato non valido.');
+        const data=await body(8500);
         const stored=JSON.parse(existing.payload);
-        return json(unpack(await update('studio-requests',itemId,{payload:JSON.stringify({...stored,status})})));
+        if(data.version!==undefined&&data.version!==existing.$updatedAt)
+          return bad('La richiesta è stata aggiornata. Riaprila prima di salvare.',409);
+        if(Object.hasOwn(data,'status')){
+          if(typeof data.status!=='string'||!Object.hasOwn(insight.states,data.status))return bad('Stato non valido.');
+          stored.status=data.status;
+        }
+        if(Object.hasOwn(data,'followUp')){
+          if(data.followUp!==''&&!insight.date(data.followUp))return bad('Data promemoria non valida.');
+          stored.followUp=data.followUp;
+        }
+        if(Object.hasOwn(data,'internalNote')){
+          if(typeof data.internalNote!=='string'||data.internalNote.length>2000)return bad('Usa una nota interna fino a 2000 caratteri.');
+          stored.internalNote=data.internalNote.trim();
+        }
+        const updated=await updateVersioned('studio-requests',itemId,{payload:JSON.stringify(stored)},
+          existing.$updatedAt,'La richiesta è stata aggiornata. Riaprila prima di salvare.');
+        return json(unpack(updated));
       }
       return bad('Metodo non consentito.',405);
     }
@@ -487,11 +504,12 @@ async function role(client,id,user,forceOwner=false) {
   return found;
 }
 
-function publicCampaign(item) {
+function publicCampaign(item,source) {
   const engine=offerEngine();
   const price=item.input.price ? engine.build(item.input).price : null;
   const media=root+'campagna/'+item.id+'/immagine.jpg';
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"><main><p class="eyebrow">${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${root}campagna/${item.id}/richiesta"><h2>Chiedi disponibilità</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Dettagli della richiesta<textarea name="note" maxlength="800"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><label class="inline"><input name="consent" type="checkbox" required> Autorizzo l’uso dei dati per rispondere a questa richiesta.</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
+  const formAction=root+'campagna/'+item.id+'/richiesta'+(source==='direct'?'':'?canale='+source);
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"><main><p class="eyebrow">${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${formAction}"><h2>Chiedi disponibilità</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Dettagli della richiesta<textarea name="note" maxlength="800"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><label class="inline"><input name="consent" type="checkbox" required> Autorizzo l’uso dei dati per rispondere a questa richiesta.</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
 }
 
 function campaignIndex(name,items) {
@@ -500,14 +518,14 @@ function campaignIndex(name,items) {
   return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Studio55</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"><main><h1>${escape(title)}</h1>${cards||'<p>Nessuna campagna attiva.</p>'}</main></body></html>`,{headers:htmlHeaders});
 }
 
-async function booking(item,studio,data,add) {
+async function booking(item,studio,data,source,add) {
   const name=clean(data.name,100);
   const email=clean(data.email,254).toLowerCase();
   if (data.website) return json({message:'Richiesta ricevuta.'},201);
   if (!data.consent || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Inserisci nome, email e consenso.');
   const id=createHash('sha256').update(item.id+':'+email+':'+new Date().toISOString().slice(0,10)).digest('hex').slice(0,36);
   try {
-    await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,campaignId:item.id,name,email,note:clean(data.note,800),date:new Date().toISOString(),status:'new',consent:true})});
+    await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,campaignId:item.id,source,name,email,note:clean(data.note,800),date:new Date().toISOString(),status:'new',consent:true})});
   } catch (error) {
     if (error.status!==409) throw error;
   }

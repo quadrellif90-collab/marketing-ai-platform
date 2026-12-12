@@ -85,3 +85,7 @@ Le sette migliorie del brainstorming usano i dati e l’infrastruttura già pres
 ### Revisione della pubblicazione
 
 Anteprima pubblica prima della conferma, ricerca per titolo e stato e duplicazione in bozza. Le versioni storiche si riusano senza trascinare le date già impostate. Il test mobile copre conferma e annullamento.
+
+### Risultati delle campagne e follow-up
+
+Link per canale, attribuzione delle richieste, conteggi per fonte e campagna, note interne, promemoria, filtri ed export aggregato. I risultati si basano sui moduli ricevuti tramite Studio55 e sulle conferme registrate manualmente.
