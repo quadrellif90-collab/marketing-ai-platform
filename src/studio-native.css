@@ -42,10 +42,13 @@
   inset: .5rem auto auto .5rem;
   z-index: 20;
   background: var(--paper);
-  padding: .8rem 1rem;
-  transform: translateY(-160%);
+  clip-path: inset(50%);
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  padding: 0;
 }
-.studio-app .skip-link:focus { transform: none; }
+.studio-app .skip-link:focus { clip-path: none; inline-size: auto; block-size: auto; padding: .8rem 1rem; }
 .studio-app .masthead {
   background: var(--ink);
   padding-inline: max(1rem,env(safe-area-inset-left),calc((100vw - 1260px)/2));
@@ -138,6 +141,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.studio-app #ai-preferences { margin-top: 1rem; }
 .studio-app .connection-card header p { margin: .35rem 0 0; font-size: .85rem; color: var(--muted); }
 .studio-app .connection-card header p.connected { color: #20584c; font-weight: 750; }
 .studio-app .connection-card details label, .studio-app .ai-quick label { margin-block: .65rem; }

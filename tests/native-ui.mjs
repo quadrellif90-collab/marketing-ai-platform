@@ -73,6 +73,11 @@ try {
   await page.goto(origin+'/laboratorio/');
   await page.locator('#today .intro-card').waitFor();
   await noOverflow();
+  const skip=page.getByRole('link',{name:'Vai al contenuto'});
+  assert.equal(await skip.evaluate(el=>Math.round(el.getBoundingClientRect().width)),1);
+  await skip.focus();
+  assert.ok(await skip.evaluate(el=>el.getBoundingClientRect().width)>40);
+  await skip.blur();
   await page.screenshot({path:join(artifacts,'02-mobile-oggi.png'),scale:'css'});
   await gotoPanel('Impostazioni');
   await page.getByRole('button',{name:'Collega account'}).click();
