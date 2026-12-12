@@ -111,3 +111,6 @@ Restano da verificare il ripristino amministrativo completo e la procedura con u
 ## 12 dicembre 2026 · Recupero selettivo delle impostazioni
 
 Esteso il backup cifrato a logo, foto autorizzata, tono, settore, campi delle offerte, etichette delle richieste, regole di lancio e AI, modelli di campagna. L’anteprima permette di recuperare le impostazioni separatamente dai contenuti. Il server applica le sezioni selezionate con una transazione e mantiene le impostazioni già configurate. I file precedenti restano leggibili. Richieste, membri, memoria AI e credenziali restano nel perimetro del ripristino amministrativo.
+
+
+La revisione `bc49ca1` è online su Appwrite Free, deployment `6b1d7ca6ea75c650d225`. Passano 39 test Node e la suite Chromium. In HTTPS a 390 px, esportazione e ripristino tra aziende sintetiche hanno conservato JPEG, tono, regole AI, modelli e contenuti. Verificati recupero delle sole impostazioni, protezione da sovrascrittura e ripetizione del ripristino senza duplicati. La pagina pubblica reale di Spiaggia 55 risponde con HTTP 200. I dati QA sono stati rimossi. Il PC Windows era offline. Restano il collaudo con un file reale del titolare e il ripristino amministrativo.
