@@ -78,6 +78,12 @@ await context.route('**/laboratorio/api/**',async route=>{
   else if(path.endsWith('/panoramica')){
     const target=path.includes(second.id)?second:company;
     json={role:target.role,review:1,drafts:2,expiring:0,unassigned:1,partial:false};
+    const params=new URL(request.url()).searchParams;
+    if(params.get('oggi')==='1'&&target===company){
+      const id=params.get('profilo');
+      const draft=[...campaigns.values()].reverse().find(item=>item.status==='draft'&&(!id||item.profileId===id));
+      if(draft)json.resume={id:draft.id,title:draft.title,profileName:draft.profileName,hasImage:Boolean(draft.image)};
+    }
   } else if(path==='aziende/'+id+'/organizzazione'){
     assert.equal(body.version,company.updatedAt);
     json={business:body.business,updatedAt:crypto.randomUUID()};
@@ -226,6 +232,7 @@ try {
   await page.goto(origin+'/laboratorio/');
   await page.locator('#today .intro-card').waitFor();
   await noOverflow();
+  await page.locator('#today').getByRole('button',{name:/Richieste da assegnare/}).waitFor();
   const skip=page.getByRole('link',{name:'Vai al contenuto'});
   assert.equal(await skip.evaluate(el=>Math.round(el.getBoundingClientRect().width)),1);
   await skip.focus();
@@ -671,6 +678,15 @@ try {
   await gotoPanel('Listino e offerte');
   await page.locator('#catalog-list').getByText('Giornata in spiaggia',{exact:true}).waitFor();
   assert.equal(await page.locator('#catalog-list').getByText('Offerta Centro QA',{exact:true}).count(),0);
+  await gotoPanel('Oggi');
+  await page.locator('#today').getByText('Nessuna bozza recente.',{exact:true}).waitFor();
+  await page.locator('#campaign-profile').selectOption(center);
+  const resume=page.locator('#today').getByRole('button',{name:/Riprendi la bozza/});
+  await resume.waitFor();
+  await assert.doesNotReject(()=>resume.locator('img').waitFor());
+  await page.screenshot({path:join(artifacts,'11-mobile-oggi-con-bozza.png'),scale:'css'});
+  await resume.click();
+  await page.getByRole('heading',{name:'Proposte',exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   console.log('Studio55 UI: backup, mobile navigation, AI connections, campaign kit, offline conflicts, profile switching, public page settings and team assignments passed. '+artifacts);
 } finally {

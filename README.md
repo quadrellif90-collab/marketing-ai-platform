@@ -13,6 +13,8 @@ Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bell
 
 Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la password precedente. Su telefono la barra in basso apre Oggi, Assistente e Campagne. In **Altro** trovi calendario, listino, archivio e impostazioni. Puoi creare campagne con varianti di testo e grafiche JPG, pubblicare pagine con richieste di prenotazione e lavorare sulle bozze offline.
 
+Da **Oggi** puoi avviare una campagna o riaprire una bozza recente con la sua anteprima. Le scorciatoie aprono Assistente e Listino. La vista usa l’azienda e il profilo selezionati. Le richieste da assegnare aprono il CRM filtrato. In modalità offline puoi riprendere le bozze presenti nella copia del dispositivo.
+
 ### Campagne, identità e richieste
 
 In **Impostazioni → Fonti web e social**, titolari e amministratori possono analizzare una pagina HTTPS pubblica, aggiungere i collegamenti trovati e salvare spunti per testi, direzione fotografica e composizione. Con **Analizza le fonti selezionate** puoi verificare l’intera lista e aprire i risultati di ogni pagina. Il backup cifrato conserva fonti e ispirazione. Se una pagina richiede accesso o blocca l’anteprima, aggiungi il link e inserisci una nota verificata. L’Assistente e le nuove grafiche usano i valori approvati. I colori impostati nell’Identità aziendale hanno la precedenza.

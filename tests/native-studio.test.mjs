@@ -210,7 +210,7 @@ test('Appwrite profile assignments constrain private reads, writes and role chan
   const site={name:'Azienda',archive:{prompts:[{title:'Riservato'}]},catalog:[{name:'Listino comune',price:1200}],
     profiles:[{id:'harbour',name:'Porto',catalog:[{name:'Menu Porto',price:4500}]},{id:'centre',name:'Centro'}]};
   let roles=['editor'];
-  const records=[record('mine',{profileId:'harbour',title:'Porto'}),record('other',{profileId:'centre',title:'Centro'}),
+  const records=[record('mine',{profileId:'harbour',title:'Porto',status:'draft',image:'private-jpeg'}),record('other',{profileId:'centre',title:'Centro',status:'draft'}),
     record('base',{title:'Aziendale'})];
   t.mock.method(globalThis,'fetch',(raw,options)=>{
     const url=new URL(raw),path=url.pathname;
@@ -239,6 +239,9 @@ test('Appwrite profile assignments constrain private reads, writes and role chan
   assert.deepEqual(studio.catalog,[]);
   const list=await(await editor('campagne?pagina=1')).json();
   assert.deepEqual(list.items.map(item=>item.id),['mine']);
+  const today=await(await editor('panoramica?oggi=1&profilo=harbour')).json();
+  assert.deepEqual(today.resume,{id:'mine',title:'Porto',hasImage:true});
+  assert.equal((await editor('panoramica?oggi=1&profilo=centre')).status,404);
   assert.equal((await editor('campagne/other')).status,404);
   assert.equal((await editor('campagne/other','PUT',{profileId:'harbour'})).status,404);
   assert.equal((await editor('campagne/new','PUT',{profileId:'centre'})).status,404);

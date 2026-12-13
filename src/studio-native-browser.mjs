@@ -64,9 +64,10 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   let pendingRestore;
   let noticeVersion=0, photoVersion=0, workspaceVersion=0;
   const path=part=>'aziende/'+studio.id+part;
-  async function pageOf(company,section,after,size,scoped=false){
+  async function pageOf(company,section,after,size,scoped=false,profileId=''){
     const params=new URLSearchParams();
-    if(scoped)params.set('pagina','1');
+    if(scoped||profileId)params.set('pagina','1');
+    if(profileId)params.set('profilo',profileId);
     if(after)params.set('after',after);
     const data=await api('aziende/'+company+'/'+section+(params.size?'?'+params:''));
     return Array.isArray(data)?{items:data,next:data.length===size?data.at(-1).id:null}:data;
@@ -573,62 +574,104 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   const editorialLabel=value=>new Intl.DateTimeFormat('it-IT',{dateStyle:'long',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z'));
   function renderToday() {
     const panel=get('today');panel.replaceChildren();
+    const company=studio.id;
+    const profileId=activeProfile;
     const hero=el('div',undefined,panel);hero.className='intro-card';
-    el('h2','Il tuo studio marketing',hero);
-    el('p','Prepara campagne, prova modi diversi di presentare l’offerta e tieni a portata di mano le prossime attività.',hero);
-    const shortcuts=el('div',undefined,hero);shortcuts.className='actions';
-    button(shortcuts,'Apri l’assistente AI',async()=>{showPanel('assistant');await ai.load().catch(()=>{});return assistant.load();});
-    button(shortcuts,'Nuova campagna',()=>{
+    el('h2','Oggi',hero);
+    if(business.editors.includes(studio.role))button(hero,'Nuova campagna',()=>{
       if(active && !confirm('Iniziare una nuova campagna? Salva prima eventuali modifiche che vuoi conservare.'))return;
       studio.opened=null;reset();quick=true;get('quick-brief-label').hidden=false;
       get('offer-catalog').open=Boolean(catalog.length);
       showPanel('builder');brief.querySelector('select').focus();
-    });
+    }).className='today-create';
+    const shortcuts=el('div',undefined,panel);shortcuts.className='today-shortcuts';
+    button(shortcuts,'Assistente AI',async()=>{showPanel('assistant');await ai.load().catch(()=>{});return assistant.load();})
+      .setAttribute('aria-label','Apri l’assistente AI');
+    button(shortcuts,'Listino',()=>{showPanel('catalog');renderCatalog();}).setAttribute('aria-label','Apri il listino');
+
+    const queue=el('section',undefined,panel);queue.className='today-queue';
+    el('h3','Da fare',queue);
+    const rows=el('div',undefined,queue);
+    const empty=el('p',offlineSnapshot()?'Nessuna bozza disponibile sul dispositivo.':'Caricamento delle priorità…',rows);
+    const canManageRequests=business.operators.includes(studio.role);
+    const canReview=business.editors.includes(studio.role);
+    function showDraft(draft) {
+      const card=button(rows,'',async()=>{
+        if(active&&!confirm('Aprire la bozza? Salva prima le modifiche della campagna aperta.'))return;
+        await openSaved(draft);
+      });
+      card.className='today-row';
+      rows.prepend(card);
+      const thumbnail=el('span','✎',card);thumbnail.className='today-thumb';thumbnail.setAttribute('aria-hidden','true');
+      const caption=el('span',undefined,card);
+      el('strong',draft.title,caption);
+      el('small',['Riprendi la bozza',draft.profileName].filter(Boolean).join(' · '),caption);
+      function showPhoto(image) {
+        if(!image||!card.isConnected)return;
+        const pic=el('img');pic.alt='';pic.src='data:image/jpeg;base64,'+image;
+        thumbnail.replaceChildren(pic);
+      }
+      const cached=vault?.current().native.workspace?.id===company?vault?.current().native.records?.[draft.id]:null;
+      if(offlineSnapshot())showPhoto(cached?.image);
+      else if(draft.hasImage)api('aziende/'+company+'/campagne/'+draft.id).then(item=>showPhoto(item.image)).catch(()=>{});
+    }
+    if(offlineSnapshot()){
+      const local=Object.values(vault?.current().native.records??{});
+      const draft=local.filter(item=>item.status==='draft'&&(!profileId||item.profileId===profileId))
+        .sort((a,b)=>String(b.updatedAt??'').localeCompare(String(a.updatedAt??'')))[0];
+      if(draft){showDraft(draft);empty.remove();}
+    }else{
+      const params=new URLSearchParams({oggi:'1'});
+      if(profileId)params.set('profilo',profileId);
+      api('aziende/'+company+'/panoramica?'+params).then(data=>{
+        if(studio?.id!==company||!queue.isConnected)return;
+        if(data.resume)showDraft(data.resume);
+        empty.textContent='Nessuna bozza recente.';
+        empty.hidden=Boolean(data.resume);
+        if(canManageRequests){
+          const row=button(rows,'',async()=>{
+            clearRequestFilters();get('request-filter-unassigned').checked=true;
+            showPanel('inbox');await inbox();
+          });
+          row.className='today-row';
+          const icon=el('span','▤',row);icon.className='today-thumb';icon.setAttribute('aria-hidden','true');
+          const label=el('span',undefined,row);el('strong','Richieste da assegnare',label);
+          if(data.partial)el('small','Tra le richieste più recenti',label);
+          el('span',String(data.unassigned??0),row).className='today-count';
+        }
+      }).catch(()=>{if(queue.isConnected)empty.textContent='Riepilogo temporaneamente indisponibile.';});
+    }
+
     const cards=el('div',undefined,panel);cards.className='overview-cards';
-    const agenda=el('article',undefined,cards);agenda.className='card';
-    el('h3','Prossime attività',agenda);
     const tasks=(studio.archive?.tasks??[]).filter(row=>!row.completed);
-    if(tasks.length){
-      const list=el('ul',undefined,agenda);
-      for(const row of tasks.slice().sort((a,b)=>(a.due_at||'9999').localeCompare(b.due_at||'9999')).slice(0,4)) el('li',row.title,list);
-    }else el('p','Nessuna attività aperta.',agenda);
-    if(!studio.scoped)button(agenda,'Apri la pianificazione',()=>{showPanel('library');renderArchive();});
-    const offers=el('article',undefined,cards);offers.className='card';
-    el('h3','Listino e offerte',offers);
-    el('p',catalog.length+' voci di listino per '+studio.name+'.',offers);
-    button(offers,'Apri il listino',()=>{showPanel('catalog');renderCatalog();});
+    if(!studio.scoped){
+      const agenda=el('article',undefined,cards);agenda.className='card';
+      if(tasks.length){
+        el('h3','Prossime attività',agenda);
+        const list=el('ul',undefined,agenda);
+        for(const row of tasks.slice().sort((a,b)=>(a.due_at||'9999').localeCompare(b.due_at||'9999')).slice(0,4)) el('li',row.title,list);
+      }
+      button(agenda,'Apri la pianificazione',()=>{showPanel('library');renderArchive();});
+    }
     if(business.managers.includes(studio.role)&&!offlineSnapshot()){
-      button(offers,'Configura profili e sedi',()=>{
+      button(cards,'Configura profili e sedi',()=>{
         showPanel('prefs');get('campaign-profile-settings').open=true;profileEdit.focus();
       });
     }
-    if(!offlineSnapshot()&&(business.operators.includes(studio.role)||business.editors.includes(studio.role))){
-      const company=studio.id;
-      const queue=el('article',undefined,cards);queue.className='card';
-      el('h3','Prossime azioni',queue);
-      const summary=el('p','Caricamento delle priorità…',queue);
-      const actions=el('div',undefined,queue);actions.className='flow';
-      if(business.editors.includes(studio.role)){
+    if(!offlineSnapshot()&&(canManageRequests||canReview)){
+      const actions=el('div',undefined,cards);actions.className='today-links';
+      if(canReview){
         for(const [state,label] of [['pending','Da approvare'],['approved','Campagne approvate']])
           button(actions,label,async()=>{
             get('approval-filter').value=state;showPanel('approvals');await teamUI.approvals();
           });
       }
-      if(business.operators.includes(studio.role)){
-        for(const [key,label] of [['due','Da ricontattare oggi'],['unassigned','Richieste da assegnare']])
-          button(actions,label,async()=>{
-            clearRequestFilters();get('request-filter-'+key).checked=true;
-            showPanel('inbox');await inbox();
-          });
+      if(canManageRequests){
+        button(actions,'Da ricontattare oggi',async()=>{
+          clearRequestFilters();get('request-filter-due').checked=true;
+          showPanel('inbox');await inbox();
+        });
       }
-      api('aziende/'+company+'/panoramica').then(data=>{
-        if(studio?.id!==company||!queue.isConnected)return;
-        summary.textContent=[
-          business.editors.includes(studio.role)?data.review+' in approvazione · '+(data.approved??0)+' approvate':'',
-          data.unassigned!==null?data.unassigned+' richieste da assegnare':'',
-          data.partial?'Riepilogo delle voci più recenti':''
-        ].filter(Boolean).join(' · ');
-      }).catch(()=>{if(queue.isConnected)summary.textContent='Riepilogo temporaneamente indisponibile.';});
     }
   }
   async function renderCalendar() {
@@ -726,7 +769,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       return;
     }
     const [{items:batch,next},members]=await Promise.all([
-      pageOf(company,'richieste',more?requestCursor:null,50,studio.scoped),
+      pageOf(company,'richieste',more?requestCursor:null,50,studio.scoped,activeProfile),
       more?assignees:api('aziende/'+company+'/responsabili').catch(()=>[])
     ]);
     if(studio?.id!==company||request!==requestVersion)return;
@@ -1021,6 +1064,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(!get('today').hidden)renderToday();
     if(!get('catalog').hidden)renderCatalog();
     if(!get('history').hidden)await history();
+    if(!get('inbox').hidden){clearRequestFilters();await inbox();}
   });
   bind(profileEdit,'change',loadProfileForm);
   let profileDraftID=crypto.randomUUID();

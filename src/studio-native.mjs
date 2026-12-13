@@ -377,17 +377,24 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     if(!part && request.method==='GET')return json(visibleWorkspace(info));
     if(scoped&&['archivio','impostazioni-backup'].includes(part))return bad('Sezione aziendale riservata.',403);
     if(part==='panoramica' && request.method==='GET'){
+      const today=url.searchParams.get('oggi')==='1';
+      const profileId=today?url.searchParams.get('profilo'):null;
+      if(profileId&&(!allowed(profileId)||!profiles.find(info,profileId)))return bad('Profilo non disponibile.',404);
+      const inProfile=item=>!profileId||item.profileId===profileId;
       const [campaigns,requests]=await Promise.all([
         access!=='operator'?visibleRows('studio-campaigns',50,null,true):{items:[]},
         business.operators.includes(access)?visibleRows('studio-requests',50,null,true):{items:[]}
       ]);
-      const visible=access==='approver'?campaigns.items.filter(item=>item.status==='draft'&&validReview(item)==='pending'):campaigns.items;
+      const visible=campaigns.items.filter(item=>inProfile(item)&&(access!=='approver'||item.status==='draft'&&validReview(item)==='pending'));
+      const draft=today&&!business.limited(access)?visible.filter(item=>item.status==='draft')
+        .sort((a,b)=>String(b.updatedAt??'').localeCompare(String(a.updatedAt??'')))[0]:null;
       return json({role:access,
+        ...(draft?{resume:{id:draft.id,title:draft.title,profileName:draft.profileName,hasImage:Boolean(draft.image)}}:{}),
         review:visible.filter(item=>item.status==='draft'&&validReview(item)==='pending').length,
         approved:visible.filter(item=>item.status==='draft'&&validReview(item)==='approved').length,
         drafts:access==='approver'?null:visible.filter(item=>item.status==='draft').length,
         expiring:visible.filter(item=>activePublished(item)&&item.endsAt&&Date.parse(item.endsAt)<=Date.now()+604800000).length,
-        unassigned:business.operators.includes(access)?requests.items.filter(item=>!item.assignee&&['new','replied'].includes(item.status)).length:null,
+        unassigned:business.operators.includes(access)?requests.items.filter(item=>inProfile(item)&&!item.assignee&&['new','replied'].includes(item.status)).length:null,
         partial:Boolean(campaigns.next||requests.next)});
     }
     if(part==='organizzazione' && request.method==='PUT'){
@@ -660,7 +667,11 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       if (request.method==='GET') {
         const offset=url.searchParams.get('after');
         if (offset && !safeID(offset)) return bad('Pagina non valida.');
-        const {items,next}=await visibleRows('studio-requests',50,offset,true);
+        const profileId=url.searchParams.get('profilo');
+        if(profileId&&(!allowed(profileId)||!profiles.find(info,profileId)))return bad('Profilo non disponibile.',404);
+        const page=await visibleRows('studio-requests',50,offset,true);
+        const {next}=page;
+        const items=profileId?page.items.filter(item=>item.profileId===profileId):page.items;
         return json(url.searchParams.get('pagina')==='1'?{items,next}:items);
       }
       if (!itemId) return bad('Richiesta non trovata.',404);

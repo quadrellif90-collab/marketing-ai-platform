@@ -51,6 +51,8 @@ Per il vecchio dominio usa `redirect-worker.mjs` con il solo binding di revision
 
 Nella dashboard Appwrite, Oggi è la prima vista dell’azienda. Il calendario usa la data editoriale, indipendente dalla visibilità della pagina pubblica. Il brief riusa le voci di listino e può essere salvato senza prezzo. Il confronto con il listino richiede un prezzo obiettivo e la conferma di comparabilità. Le campagne migrate possono essere aperte con testo, canale e data originali.
 
+Il riepilogo Oggi riusa la panoramica Appwrite e i permessi di azienda e sede. L’anteprima di una bozza viene richiesta tramite lo stesso endpoint autenticato della campagna. Offline si leggono le bozze della copia cifrata del dispositivo. Lo stile blu è per la dashboard interna. Conserva l’identità delle aziende e dei profili nelle creatività e nelle pagine pubbliche.
+
 Il flusso ordinario usa GitHub per il sorgente, `npm run dev` su loopback per lo sviluppo e `npm run deploy:appwrite` per il rilascio dal PC. Usa `.env.local` ignorato da Git e credenziali Appwrite separate. La produzione non usa le variabili `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` o `STUDIO_PRIMARY_ORIGIN` nella funzione.
 
 ## Memoria di lavoro
