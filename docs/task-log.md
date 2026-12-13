@@ -211,3 +211,7 @@ Su Appwrite Free è attivo `d521c53` (deployment `6b1ee499f385dfedda4c`). Passan
 ## 13 dicembre 2026 · Brief rapido dell’Assistente
 
 Offerta, obiettivo e canale sono i campi principali. Motore attivo, dettagli di settore e istruzioni si aprono quando servono. L’obiettivo selezionato passa alla bozza anche senza listino. L’obiettivo libero dei piani precedenti resta accessibile. Pubblicato su Appwrite Free `3adcb7b`, deployment `6b1ef7fd51a6be022008`. In HTTPS sono passati il percorso balneare da listino con richiesta CRM e un piano senza listino con obiettivo Vendite, salvato e trasferito al Laboratorio. Rimossi account e dati sintetici. La prova in produzione ha usato la Bozza guidata in Chromium su viewport iPhone.
+
+## 13 dicembre 2026 · Laboratorio campagne mobile
+
+La grafica precede i campi su mobile. Post e Storia cambiano l’anteprima mentre Formato da salvare determina il JPEG della campagna. Pagina pubblica apre il dialogo con lo snapshot della bozza. Offline il dialogo è in sola lettura. Su Appwrite Free è attivo `1b1e143` (deployment `6b1f18d3c4a8374000ac`). Passano 50 test Node e la suite Chromium. In HTTPS, su viewport iPhone, verificati anteprima Storia, pubblicazione del Post identico al JPEG del dialogo e arrivo della richiesta nel CRM. Rimossi account e record sintetici. Resta la prova con il titolare su iPhone reale.
