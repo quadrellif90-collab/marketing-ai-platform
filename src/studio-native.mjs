@@ -76,6 +76,16 @@ const unpack=value=>({...JSON.parse(value.payload),id:value.$id,updatedAt:value.
 const editorial = {tasks:120,content_assets:120,prompts:100};
 const activePublished=(item,now=Date.now())=>item?.status==='published' &&
   (!item.startsAt||Date.parse(item.startsAt)<=now) && (!item.endsAt||Date.parse(item.endsAt)>now);
+const profileRole=id=>'s-'+createHash('sha256').update(id).digest('hex').slice(0,32);
+const allowedProfiles=(roles,info)=>roles.includes('profile-scoped')
+  ? (info.profiles??[]).filter(profile=>roles.includes(profileRole(profile.id))).map(profile=>profile.id):null;
+function memberRoles(role,scope,info){
+  if(role==='owner'||!Object.hasOwn(business.roles,role))throw new NativeError(400,'Ruolo non valido.');
+  if(scope===null)return [role];
+  if(!Array.isArray(scope)||scope.length>8||new Set(scope).size!==scope.length||
+    scope.some(id=>!profiles.find(info,id))||role==='admin')throw new NativeError(400,'Seleziona profili validi per questo ruolo.');
+  return [role,'profile-scoped',...scope.map(profileRole)];
+}
 
 const sessionCookie=(value,seconds)=>`${cookie}=${encodeURIComponent(value)}; Max-Age=${seconds}; Path=/; Secure; HttpOnly; SameSite=Lax`;
 
@@ -326,7 +336,9 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const sector=clean(input.sector,100);
       if (!name || !safeID(input.id)) return bad('Inserisci il nome dell’azienda.');
       const current=await client('/teams/'+input.id,{missing:true});
-      if (current) await role(client,input.id,account.$id,true);
+      if (current) {
+        if((await teamMembership(client,input.id,account.$id)).role!=='owner')return bad('Azienda non accessibile.',403);
+      }
       else {
         const {total}=await client('/teams'+query({},1));
         if (total>=30) return bad('Limite di aziende raggiunto.',409);
@@ -339,25 +351,44 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
 
     const workspace=await get('studio-workspaces',id);
     if (!workspace) return bad('Azienda non trovata.',404);
-    const access=await role(client,id,account.$id);
+    const membership=await teamMembership(client,id,account.$id);
+    const access=membership.role;
     const info=unpack(workspace);
     const config=business.workspaceConfig(info);
     const manager=business.managers.includes(access);
-    if(!part && request.method==='GET')return json(business.limited(access)?
-      {id,name:info.name,sector:info.sector,role:access,catalog:[],business:{states:config.states}}:{...info,role:access});
+    const assigned=manager?null:allowedProfiles(membership.roles,info);
+    const allowed=profileId=>assigned===null||assigned.includes(profileId);
+    const scoped=assigned!==null;
+    function visibleWorkspace(value){
+      const {id,name,sector,updatedAt}=value;
+      const options=value.profiles?.filter(item=>allowed(item.id))??[];
+      const scope=scoped?{scoped:true,profiles:options}:{};
+      if(business.limited(access))return {id,name,sector,role:access,catalog:[],business:{states:config.states},
+        ...(scoped?{scoped:true,profiles:options.map(({id,name})=>({id,name}))}:{})};
+      if(!scoped)return {...value,role:access};
+      return {id,name,sector,updatedAt,role:access,...scope,brand:value.brand,inspiration:value.inspiration,
+        catalog:options.some(item=>!Array.isArray(item.catalog))?value.catalog:[],
+        business:{...value.business,recipes:[]}};
+    }
+    async function visibleRows(table,limit,after,latest){
+      const {rows}=await system(row(table)+query({studio:[id]},limit,after,latest));
+      return {items:rows.map(unpack).filter(item=>allowed(item.profileId)),next:rows.length===limit?rows.at(-1).$id:null};
+    }
+    if(!part && request.method==='GET')return json(visibleWorkspace(info));
+    if(scoped&&['archivio','impostazioni-backup'].includes(part))return bad('Sezione aziendale riservata.',403);
     if(part==='panoramica' && request.method==='GET'){
       const [campaigns,requests]=await Promise.all([
-        access!=='operator'?system(row('studio-campaigns')+query({studio:[id]},50,null,true)).then(value=>value.rows.map(unpack)):[],
-        business.operators.includes(access)?system(row('studio-requests')+query({studio:[id]},50,null,true)).then(value=>value.rows.map(unpack)):[]
+        access!=='operator'?visibleRows('studio-campaigns',50,null,true):{items:[]},
+        business.operators.includes(access)?visibleRows('studio-requests',50,null,true):{items:[]}
       ]);
-      const visible=access==='approver'?campaigns.filter(item=>item.status==='draft'&&validReview(item)==='pending'):campaigns;
+      const visible=access==='approver'?campaigns.items.filter(item=>item.status==='draft'&&validReview(item)==='pending'):campaigns.items;
       return json({role:access,
         review:visible.filter(item=>item.status==='draft'&&validReview(item)==='pending').length,
         approved:visible.filter(item=>item.status==='draft'&&validReview(item)==='approved').length,
         drafts:access==='approver'?null:visible.filter(item=>item.status==='draft').length,
         expiring:visible.filter(item=>activePublished(item)&&item.endsAt&&Date.parse(item.endsAt)<=Date.now()+604800000).length,
-        unassigned:business.operators.includes(access)?requests.filter(item=>!item.assignee&&['new','replied'].includes(item.status)).length:null,
-        partial:campaigns.length===50||requests.length===50});
+        unassigned:business.operators.includes(access)?requests.items.filter(item=>!item.assignee&&['new','replied'].includes(item.status)).length:null,
+        partial:Boolean(campaigns.next||requests.next)});
     }
     if(part==='organizzazione' && request.method==='PUT'){
       if(!manager)return bad('Impostazioni riservate al titolare o all’amministratore.',403);
@@ -376,18 +407,18 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         const after=paged?url.searchParams.get('after'):null;
         if(after&&!safeID(after))return bad('Pagina non valida.');
         const limit=paged?30:50;
-        const {rows}=await system(row('studio-campaigns')+query({studio:[id]},limit,after,true));
+        const {items:campaigns,next}=await visibleRows('studio-campaigns',limit,after,true);
         const state=paged?url.searchParams.get('stato'):null;
         if(state&&!['pending','approved','changes','stale'].includes(state))return bad('Stato revisione non valido.');
-        const items=rows.map(unpack).filter(item=>item.status==='draft'&&listState(item)&&(!state||listState(item)===state))
+        const items=campaigns.filter(item=>item.status==='draft'&&listState(item)&&(!state||listState(item)===state))
           .map(item=>({id:item.id,title:item.title,state:listState(item)}));
-        return json(paged?{items,next:rows.length===limit?rows.at(-1).$id:null}:items);
+        return json(paged?{items,next}:items);
       }
       if(itemId&&request.method==='GET'){
         const data=await get('studio-campaigns',itemId);
         if(!data||data.studio!==id)return bad('Campagna non trovata.',404);
         const item=unpack(data);
-        if(item.status!=='draft'||!listState(item))return bad('Revisione non disponibile.',404);
+        if(!allowed(item.profileId)||item.status!=='draft'||!listState(item))return bad('Revisione non disponibile.',404);
         return json(reviewRecord(item,config,account.$id));
       }
       if(!itemId||request.method!=='POST')return bad('Metodo non consentito.',405);
@@ -395,6 +426,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const rowData=await get('studio-campaigns',itemId);
       if(!rowData||rowData.studio!==id)return bad('Campagna non trovata.',404);
       const item=unpack(rowData);
+      if(!allowed(item.profileId))return bad('Campagna non trovata.',404);
       if(item.status!=='draft')return bad('La revisione riguarda le bozze.',409);
       if(data.version!==item.updatedAt)return bad('La campagna è cambiata. Riaprila prima di aggiornare la revisione.',409);
       const state=data.action==='submit'?'pending':data.action==='approve'?'approved':data.action==='changes'?'changes':'';
@@ -439,13 +471,13 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       if (request.method==='GET' && !itemId) {
         const after=url.searchParams.get('after');
         if(after && !safeID(after)) return bad('Pagina non valida.');
-        const {rows}=await system(row(table)+query({studio:[id]},20,after,true));
-        return json(rows.map(unpack));
+        const {items,next}=await visibleRows(table,20,after,true);
+        return json(url.searchParams.get('pagina')==='1'?{items,next}:items);
       }
       if (!itemId || !safeID(itemId)) return bad('Identificativo attività non valido.');
       if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
       const existing=await get(table,itemId);
-      if (existing && existing.studio!==id) return bad('Attività non trovata.',404);
+      if (existing && (existing.studio!==id||!allowed(unpack(existing).profileId))) return bad('Attività non trovata.',404);
       if (request.method==='DELETE' && ['owner','admin'].includes(access)) {
         if(existing) await system(row(table,itemId),{method:'DELETE'});
         return json({});
@@ -454,7 +486,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const data=await body(32000);
       const planner=marketingPlan();
       const profileId=data.profileId;
-      if(profileId&&!profiles.find(info,profileId))return bad('Profilo non disponibile.',404);
+      if(!allowed(profileId)||(profileId&&!profiles.find(info,profileId)))return bad('Profilo non disponibile.',404);
       let payload;
       try {
         payload=JSON.stringify({brief:planner.brief(data.brief),plan:planner.read(data.plan),note:clean(data.note,600),
@@ -473,6 +505,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     if (part==='riscrivi' && request.method==='POST') {
       if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
       const request=await body(18000);
+      if(!allowed(request.profileId))return bad('Profilo non disponibile.',404);
       const kind=request.provider==='kilo'?'kilo':'remote';
       if(!config.services.includes(kind))return bad('Motore AI disabilitato per questa azienda.',403);
       request.maxTokens=config.limit;
@@ -481,7 +514,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     if(part==='immagine-ai'){
       if(!business.editors.includes(access))return bad('Permessi insufficienti.',403);
       const profileId=url.searchParams.get('profilo');
-      if(profileId&&!profiles.find(info,profileId))return bad('Profilo non disponibile.',404);
+      if(!allowed(profileId)||(profileId&&!profiles.find(info,profileId)))return bad('Profilo non disponibile.',404);
       const slot='photo:'+id+(profileId?':'+profileId:'');
       if(request.method==='GET')return json(await ai.get(slot));
       if(request.method==='DELETE'){
@@ -567,6 +600,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       let listProfile;
       try {listProfile=profiles.catalogForWrite(studio,data.profileId);}
       catch(error){return bad(error.message,404);}
+      if(!allowed(data.profileId))return bad('Profilo non disponibile.',404);
+      if(scoped&&!listProfile)return bad('Il listino condiviso può essere modificato solo da chi accede all’intera azienda.',403);
       if(listProfile&&data.catalog.length>120)return bad('Il listino del profilo supporta fino a 120 voci.');
       if (data.version!==studio.updatedAt) return bad('Il listino è cambiato. Ricaricalo prima di salvare.',409);
       const catalog=data.catalog.map(item=>{
@@ -579,8 +614,9 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       });
       const current=JSON.parse(workspace.payload);
       const fields=listProfile?{profiles:current.profiles.map(item=>item.id===listProfile.id?{...item,catalog}:item)}:{catalog};
-      return json(unpack(await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...current,...fields})},
-        data.version,'Il listino è cambiato. Ricaricalo prima di salvare.')));
+      const saved=unpack(await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...current,...fields})},
+        data.version,'Il listino è cambiato. Ricaricalo prima di salvare.'));
+      return json(scoped?visibleWorkspace(saved):saved);
     }
 
     if (part==='archivio' && request.method==='PUT') {
@@ -615,19 +651,21 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       if(!business.operators.includes(access))return bad('Permessi insufficienti.',403);
       const {memberships}=await client('/teams/'+id+'/memberships'+query({},50));
       return json(memberships.filter(item=>item.confirm&&item.roles.some(role=>business.operators.includes(role)))
-        .map(item=>({id:item.userId,name:item.userName||item.userId})));
+        .map(item=>({id:item.userId,name:item.userName||item.userId,profileIds:allowedProfiles(item.roles,info)}))
+        .filter(item=>!scoped||!item.profileIds||item.profileIds.some(allowed))
+        .map(item=>scoped&&item.profileIds?{...item,profileIds:item.profileIds.filter(allowed)}:item));
     }
     if (part==='richieste') {
       if (!business.operators.includes(access)) return bad('Permessi insufficienti.',403);
       if (request.method==='GET') {
         const offset=url.searchParams.get('after');
         if (offset && !safeID(offset)) return bad('Pagina non valida.');
-        const {rows}=await system(row('studio-requests')+query({studio:[id]},50,offset,true));
-        return json(rows.map(unpack));
+        const {items,next}=await visibleRows('studio-requests',50,offset,true);
+        return json(url.searchParams.get('pagina')==='1'?{items,next}:items);
       }
       if (!itemId) return bad('Richiesta non trovata.',404);
       const existing=await get('studio-requests',itemId);
-      if (!existing || existing.studio!==id) return bad('Richiesta non trovata.',404);
+      if (!existing || existing.studio!==id || !allowed(unpack(existing).profileId)) return bad('Richiesta non trovata.',404);
       if (request.method==='DELETE') {
         if(!manager)return bad('Eliminazione riservata ai responsabili aziendali.',403);
         await system(row('studio-requests',itemId),{method:'DELETE'});
@@ -653,8 +691,9 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         if(Object.hasOwn(data,'assignee')){
           if(data.assignee!==''){
             if(!safeID(data.assignee))return bad('Responsabile non valido.');
-            const responsible=await role(client,id,data.assignee);
-            if(!business.operators.includes(responsible))return bad('Responsabile non autorizzato.',400);
+            const responsible=await teamMembership(client,id,data.assignee);
+            const scope=business.managers.includes(responsible.role)?null:allowedProfiles(responsible.roles,info);
+            if(!business.operators.includes(responsible.role)||(scope&&!scope.includes(stored.profileId)))return bad('Responsabile non autorizzato per questo profilo.',400);
           }
           stored.assignee=data.assignee;
         }
@@ -674,16 +713,19 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const team='/teams/'+id+'/memberships';
       if(request.method==='GET'&&!itemId){
         const {memberships}=await client(team+query({},50));
-        return json(memberships.map(item=>({id:item.$id,name:item.userName||item.userEmail||'Membro',roles:item.roles,confirm:item.confirm})));
+        return json(memberships.map(item=>({id:item.$id,name:item.userName||item.userEmail||'Membro',
+          roles:item.roles.filter(role=>Object.hasOwn(business.roles,role)),confirm:item.confirm,profileIds:allowedProfiles(item.roles,info)})));
       }
       if(itemId&&['PATCH','DELETE'].includes(request.method)){
         const member=await client(team+'/'+itemId,{missing:true});
         if(!member)return bad('Membro non trovato.',404);
         if(member.roles.includes('owner'))return bad('Il titolare non può essere modificato da questa schermata.',403);
         if(request.method==='DELETE'){await client(team+'/'+itemId,{method:'DELETE'});return json({});}
-        const {role}=await body(1000);
-        if(role==='owner'||!Object.hasOwn(business.roles,role))return bad('Ruolo non valido.');
-        await client(team+'/'+itemId,{method:'PATCH',data:{roles:[role]}});
+        const data=await body(2000);
+        const previous=allowedProfiles(member.roles,info);
+        const scope=Object.hasOwn(data,'profileIds')?data.profileIds:previous;
+        const roles=memberRoles(data.role,scope,info);
+        await client(team+'/'+itemId,{method:'PATCH',data:{roles}});
         return json({});
       }
       if(request.method!=='POST'||itemId)return bad('Metodo non consentito.',405);
@@ -691,7 +733,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const email=clean(data.email,254);
       const memberRole=clean(data.role,16);
       if (!['admin','editor','viewer','approver','operator'].includes(memberRole) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Controlla l’invito.');
-      await client('/teams/'+id+'/memberships',{method:'POST',data:{email,roles:[memberRole],url:url.origin+root}});
+      const roles=memberRoles(memberRole,data.profileIds??null,info);
+      await client('/teams/'+id+'/memberships',{method:'POST',data:{email,roles,url:url.origin+root}});
       return json({},201);
     }
 
@@ -699,21 +742,21 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     if (!itemId && request.method==='GET') {
       const offset=url.searchParams.get('after');
       if (offset && !safeID(offset)) return bad('Pagina non valida.');
-      const {rows}=await system(row('studio-campaigns')+query({studio:[id]},10,offset));
-      return json(rows.map(record=>{
-        const item=unpack(record);
+      const {items:campaigns,next}=await visibleRows('studio-campaigns',10,offset,false);
+      const items=campaigns.map(item=>{
         const {title,status,updatedAt,id:campaign,input,legacy}=item;
         return {id:campaign,title,status,updatedAt,profileId:item.profileId,profileName:item.profileName,reviewState:reviewState(item),channel:input?.channel??legacy?.channel??'',editorialDate:input?.editorialDate??legacy?.editorial_date??''};
-      }));
+      });
+      return json(url.searchParams.get('pagina')==='1'?{items,next}:items);
     }
     if (!itemId) return bad('Specifica la campagna.',400);
     const existing=await get('studio-campaigns',itemId);
-    if (existing && existing.studio!==id) return bad('Campagna non trovata.',404);
+    const current=existing ? unpack(existing) : null;
+    if (existing && (existing.studio!==id||!allowed(current.profileId))) return bad('Campagna non trovata.',404);
     if (request.method==='GET') return existing ? json(unpack(existing)) : bad('Campagna non trovata.',404);
     if (request.method!=='PUT') return bad('Metodo non consentito.',405);
     if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
     const input=await body();
-    const current=existing ? unpack(existing) : null;
     if ((current?.updatedAt??null)!==(input.version??null)) return bad('La campagna è cambiata. Riaprila prima di salvare.',409);
     if (input.status && !draftStatus.includes(input.status)) return bad('Stato non valido.');
     const status=input.status||'draft';
@@ -726,7 +769,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     if(current&&Object.hasOwn(input,'profileId')&&(input.profileId||null)!==(current.profileId||null))
       return bad('Il profilo della campagna non può essere cambiato. Duplica la bozza nel profilo desiderato.',409);
     const profile=profiles.find(info,profileId);
-    if(profileId&&!profile)return bad('Profilo non disponibile.',404);
+    if(!allowed(profileId)||(profileId&&!profile))return bad('Profilo non disponibile.',404);
     const profileName=current?.profileName??profile?.name;
     const profileAction=current?current.profileAction:profile?.action;
     if(profileName)input.input={...input.input,brand:profileName};
@@ -758,7 +801,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
   }
 }
 
-async function role(client,id,user,forceOwner=false) {
+async function teamMembership(client,id,user) {
   let membership;
   try {
     ({memberships:membership}=await client('/teams/'+id+'/memberships'+query({userId:[user]},2)));
@@ -768,8 +811,8 @@ async function role(client,id,user,forceOwner=false) {
   }
   const member=membership.find(item=>item.userId===user && item.confirm);
   const found=['owner','admin','editor','approver','operator','viewer'].find(value=>member?.roles.includes(value));
-  if (!found || (forceOwner && found!=='owner')) throw new NativeError(403,'Azienda non accessibile.');
-  return found;
+  if (!found) throw new NativeError(403,'Azienda non accessibile.');
+  return {role:found,roles:member.roles};
 }
 
 function publicCampaign(item,source,variant) {

@@ -64,6 +64,13 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   let pendingRestore;
   let noticeVersion=0, photoVersion=0, workspaceVersion=0;
   const path=part=>'aziende/'+studio.id+part;
+  async function pageOf(company,section,after,size,scoped=false){
+    const params=new URLSearchParams();
+    if(scoped)params.set('pagina','1');
+    if(after)params.set('after',after);
+    const data=await api('aziende/'+company+'/'+section+(params.size?'?'+params:''));
+    return Array.isArray(data)?{items:data,next:data.length===size?data.at(-1).id:null}:data;
+  }
   const asInput=cents=>String(cents/100);
   const channels=Object.fromEntries(Object.entries(insight.sources).filter(([id])=>id!=='direct'));
   for(const [key,label] of Object.entries(channels))el('option',label,get('share-channel')).value=key;
@@ -102,7 +109,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     get('studio-menu').classList.toggle('current',Boolean(document.querySelector('#studio-more [data-panel="'+id+'"]')));
     for(const node of document.querySelectorAll('.tabs [data-panel]')) {
       const key=node.dataset.panel;
-      node.hidden=Boolean(allowed&&!allowed.includes(key))||
+      node.hidden=Boolean(allowed&&!allowed.includes(key))||key==='library'&&studio?.scoped||
         key==='approvals'&&!business.editors.includes(role)&&role!=='approver';
       const current=key===id;
       if(current)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');
@@ -407,6 +414,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       let saved,queuedOffline=false;
       async function queueDraft() {
         if (status!=='draft'||payload.submitReview) throw Error('Questa operazione richiede la connessione.');
+        if(studio?.scoped)throw Error('Le bozze con accesso per sede richiedono la connessione.');
         if (!vault) throw Error('Attiva prima una copia offline cifrata.');
         await vault.change(state=>{
           state.native.queue=state.native.queue.filter(item=>item.id!==id);
@@ -502,7 +510,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(studio?.id===workspace)setLink(duplicate?null:data);
     if(duplicate&&studio?.id===workspace)notice('Copia pronta. Salvala per creare una nuova bozza.');
   }
-  let campaignTerm='',campaignStatus='',historyVersion=0;
+  let campaignTerm='',campaignStatus='',historyVersion=0,campaignCursor;
   const searchableTitle=value=>(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLocaleLowerCase('it-IT');
   function renderHistory() {
     const list=get('campaigns');list.replaceChildren();
@@ -553,11 +561,12 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     }
     else {
       const filtered=Boolean(campaignStatus||campaignTerm||activeProfile);
-      const batch=filtered?await allCampaigns(company):
-        await api('aziende/'+company+'/campagne'+(more&&campaigns.length?'?after='+campaigns.at(-1).id:''));
+      const {items:batch,next}=filtered?{items:await allCampaigns(company)}:
+        await pageOf(company,'campagne',more?campaignCursor:null,10,studio.scoped);
       if(studio?.id!==company || request!==historyVersion)return;
       campaigns=more ? [...campaigns,...batch] : batch;
-      get('more-campaigns').hidden=filtered||batch.length<10;
+      campaignCursor=next;
+      get('more-campaigns').hidden=!next;
     }
     renderHistory();
   }
@@ -583,7 +592,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       const list=el('ul',undefined,agenda);
       for(const row of tasks.slice().sort((a,b)=>(a.due_at||'9999').localeCompare(b.due_at||'9999')).slice(0,4)) el('li',row.title,list);
     }else el('p','Nessuna attività aperta.',agenda);
-    button(agenda,'Apri la pianificazione',()=>{showPanel('library');renderArchive();});
+    if(!studio.scoped)button(agenda,'Apri la pianificazione',()=>{showPanel('library');renderArchive();});
     const offers=el('article',undefined,cards);offers.className='card';
     el('h3','Listino e offerte',offers);
     el('p',catalog.length+' voci di listino per '+studio.name+'.',offers);
@@ -675,7 +684,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
         await assistant.load();
         if(studio?.id===company)assistant.startOffer(item);
       });
-      if (!offline && studio.role!=='viewer') button(actions,'Rimuovi',async()=>{
+      if (!offline && !get('catalog-form').hidden) button(actions,'Rimuovi',async()=>{
         if (!confirm('Rimuovere questa voce dal listino?'))return;
         await updateCatalog(catalog.filter((_,position)=>position!==index));
       });
@@ -692,7 +701,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     catalog=profiles.catalog(studio,activeProfile);offerRates();renderCatalog();
     if(vault)await snapshot();
   }
-  let requestVersion=0, requestGroups=[], pinnedRequestCampaign=null,assignees=[];
+  let requestVersion=0, requestGroups=[], pinnedRequestCampaign=null,assignees=[],requestCursor;
   const requestFilters=['request-filter-campaign','request-filter-source','request-filter-state','request-filter-due','request-filter-unassigned'];
   function clearRequestFilters(){
     pinnedRequestCampaign=null;
@@ -716,13 +725,14 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       get('requests').replaceChildren(el('p','Questa sezione richiede un ruolo autorizzato e una connessione.'));
       return;
     }
-    const [batch,members]=await Promise.all([
-      api('aziende/'+company+'/richieste'+(more&&requests.length?'?after='+requests.at(-1).id:'')),
+    const [{items:batch,next},members]=await Promise.all([
+      pageOf(company,'richieste',more?requestCursor:null,50,studio.scoped),
       more?assignees:api('aziende/'+company+'/responsabili').catch(()=>[])
     ]);
     if(studio?.id!==company||request!==requestVersion)return;
     assignees=members;requests=more?[...requests,...batch]:batch;
-    get('more-requests').hidden=batch.length<50;
+    requestCursor=next;
+    get('more-requests').hidden=!next;
     renderInbox(company);
   }
   function renderInbox(company) {
@@ -792,8 +802,9 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       date.type='date';date.name='followUp';date.value=item.followUp??'';
       const lead=el('select',undefined,el('label','Responsabile',form));lead.name='assignee';
       el('option','Da assegnare',lead).value='';
-      for(const member of assignees)el('option',member.name,lead).value=member.id;
-      if(item.assignee&&!assignees.some(member=>member.id===item.assignee))
+      const eligible=assignees.filter(member=>!member.profileIds||member.profileIds.includes(item.profileId));
+      for(const member of eligible)el('option',member.name,lead).value=member.id;
+      if(item.assignee&&!eligible.some(member=>member.id===item.assignee))
         el('option','Responsabile precedente',lead).value=item.assignee;
       lead.value=item.assignee??'';
       const reason=el('select',undefined,el('label','Motivo di mancata prenotazione',form));reason.name='reason';
@@ -880,7 +891,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     }
   }
   async function snapshot(item) {
-    if (!vault || !studio) return;
+    if (!vault || !studio || studio.scoped) return;
     const itemData=item && structuredClone(item);
     const studioData={id:studio.id,name:studio.name,sector:studio.sector,catalog:studio.catalog,archive:studio.archive,brand:studio.brand,business:studio.business,inspiration:studio.inspiration,profiles:studio.profiles,role:studio.role,updatedAt:studio.updatedAt};
     await vault.change(state=>{
@@ -978,7 +989,8 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     profileForm.elements.publicPage.checked=profile.publicPage===true;
   }
   function paintProfiles(editID='') {
-    profilePicker.replaceChildren(el('option','Profilo aziendale di base'));profilePicker.firstElementChild.value='';
+    profilePicker.replaceChildren();
+    if(!studio?.scoped)el('option','Profilo aziendale di base',profilePicker).value='';
     profileEdit.replaceChildren(el('option','Nuovo profilo'));profileEdit.firstElementChild.value='';
     for(const item of studio?.profiles??[]){
       el('option',item.name,profilePicker).value=item.id;
@@ -994,6 +1006,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     activeProfile=profiles.find(studio,id)?.id??'';
     profilePicker.value=activeProfile;
     catalog=profiles.catalog(studio,activeProfile);
+    get('catalog-form').hidden=studio.role==='viewer'||Boolean(studio.scoped&&!Array.isArray(profiles.find(studio,activeProfile)?.catalog));
     offerRates();
   }
   bind(profilePicker,'change',async()=>{
@@ -1040,17 +1053,20 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if (!id) {get('workspace-panels').hidden=true;return;}
     const company=await api('aziende/'+id);
     if(version!==workspaceVersion)return;
-    studio=company;activeProfile='';paintProfiles();sourceSettings.load();
+    studio=company;activeProfile=company.scoped?company.profiles[0]?.id??'':'';paintProfiles();sourceSettings.load();
     get('backup-menu').hidden=!business.managers.includes(studio.role);
     get('sector').textContent=studio.sector || 'Studio operativo';
     get('workspace-name').textContent=studio.name;
-    catalog=studio.catalog??[];campaigns=[];requests=[];requestGroups=[];pinnedRequestCampaign=null;
+    activateProfile(activeProfile);campaigns=[];requests=[];requestGroups=[];pinnedRequestCampaign=null;
     paintRequestStates();
     clearRequestFilters();get('approval-filter').value='';campaignTerm='';campaignStatus='';
     get('campaign-search-form').reset();
+    if(vault&&studio.scoped&&vault.current().native.workspace?.id===id)await vault.change(state=>{
+      state.native.workspace=null;state.native.records={};
+    });
     if(vault&&!business.limited(studio.role))await snapshot();
     if(version!==workspaceVersion)return;
-    get('workspace-panels').hidden=false;get('members-menu').hidden=studio.role!=='owner';get('catalog-form').hidden=studio.role==='viewer';
+    get('workspace-panels').hidden=false;get('members-menu').hidden=studio.role!=='owner';
     reset();offerRates();teamUI.paint();
     if(studio.role==='approver'){showPanel('approvals');await teamUI.approvals();return;}
     if(studio.role==='operator'){showPanel('inbox');await inbox();return;}
@@ -1068,12 +1084,12 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   }
   async function allCampaigns(workspace=studio.id,limit=500) {
     const all=[];
-    let next;
+    const scoped=studio?.id===workspace&&studio.scoped;
+    let next,pages=0;
     do {
-      const batch=await api('aziende/'+workspace+'/campagne'+(next?'?after='+next:''));
-      all.push(...batch);
-      next=batch.length===10 ? batch.at(-1).id : '';
-    } while(next && all.length<limit);
+      const page=await pageOf(workspace,'campagne',next,10,scoped);
+      all.push(...page.items);next=page.next;pages++;
+    } while(next && pages*10<limit);
     return all;
   }
   async function importArchive() {
@@ -1412,6 +1428,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   });
   bind(get('configure-vault'),'click',async()=>{
     if(!account||!studio||offline)throw Error('Accedi online per preparare la copia.');
+    if(studio.scoped)throw Error('L’accesso per sede richiede una connessione.');
     const password=get('vault-passphrase').value;
     if(password.length<12)throw Error('Usa almeno 12 caratteri.');
     vault=await storage.get(account.email,password,account.id);
@@ -1428,9 +1445,6 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   });
   bind(get('sync'),'click',synchronize);
   window.addEventListener('online',()=>{if(vault?.current().native?.queue.length)synchronize().catch(e=>notice(e.message,true));});
-  bind(get('invite'),'submit',async()=>{
-    await api(path('/membri'),'POST',Object.fromEntries(new FormData(get('invite'))));get('invite').reset();await teamUI.members();notice('Invito inviato.');
-  });
   function resetBackup() {
     pendingRestore=null;
     get('backup-preview').hidden=true;
@@ -1665,7 +1679,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     get('builder-kilo-consent').checked=false;
     const current=active;
     const rewritten=await api(path('/riscrivi'),'POST',{
-      provider:kilo?'kilo':'remote',allowKilo,prompt:aiPrompt(!kilo),model:profile.preferences[kilo?'kiloModel':'onlineModel']});
+      profileId:activeProfile||undefined,provider:kilo?'kilo':'remote',allowKilo,prompt:aiPrompt(!kilo),model:profile.preferences[kilo?'kiloModel':'onlineModel']});
     if(active===current) applyAI(rewritten.copy);
   });
   get('local-ai').addEventListener('change',()=>{get('model').value=ai.localModel(get('local-ai').value);});
@@ -1691,7 +1705,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
         if(offlineSnapshot())throw Error('Serve una connessione.');
         const kilo=kind==='kilo';
         // The test sends an isolated synthetic prompt, never campaign or company data.
-        await api(path('/riscrivi'),'POST',{provider:kind,allowKilo:kilo,
+        await api(path('/riscrivi'),'POST',{profileId:activeProfile||undefined,provider:kind,allowKilo:kilo,
           model:preferences[kilo?'kiloModel':'onlineModel'],prompt});
       }
       target.textContent='Collegamento e modello verificati.';

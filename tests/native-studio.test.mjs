@@ -205,6 +205,58 @@ test('public profile index is opt-in and only lists active campaigns from its ow
   assert.equal((await request('sede/team/harbour?pagina=2')).status,404);
 });
 
+test('Appwrite profile assignments constrain private reads, writes and role changes',async t=>{
+  const record=($id,payload)=>({$id,studio:'team',payload:JSON.stringify(payload)});
+  const site={name:'Azienda',archive:{prompts:[{title:'Riservato'}]},catalog:[{name:'Listino comune',price:1200}],
+    profiles:[{id:'harbour',name:'Porto',catalog:[{name:'Menu Porto',price:4500}]},{id:'centre',name:'Centro'}]};
+  let roles=['editor'];
+  const records=[record('mine',{profileId:'harbour',title:'Porto'}),record('other',{profileId:'centre',title:'Centro'}),
+    record('base',{title:'Aziendale'})];
+  t.mock.method(globalThis,'fetch',(raw,options)=>{
+    const url=new URL(raw),path=url.pathname;
+    const user=options.headers['X-Appwrite-Session'];
+    if(path.endsWith('/account'))return Response.json({$id:user});
+    if(path.endsWith('/studio-workspaces/rows/team'))return Response.json(record('team',site));
+    if(path.endsWith('/teams/team/memberships/member')){
+      if(options.method==='PATCH')roles=JSON.parse(options.body).roles;
+      return Response.json({roles});
+    }
+    if(path.endsWith('/teams/team/memberships'))return Response.json({memberships:[{userId:user,confirm:true,roles:user==='owner'?['owner']:roles}]});
+    if(path.includes('/rows/other'))return Response.json(records[1]);
+    if(path.endsWith('/rows/new'))return new Response(null,{status:404});
+    if(path.endsWith('/rows')&&options.method==='GET')return Response.json({rows:records});
+    assert.fail(`${options.method} ${raw}`);
+  });
+  const owner=(path,data)=>request('api/aziende/team/'+path,{method:'PATCH',cookie:'owner',data});
+  const editor=(path='',method='GET',data)=>request('api/aziende/team'+(path?'/'+path:''),{cookie:'editor',method,data});
+  assert.equal((await owner('membri/member',{role:'admin',profileIds:['harbour']})).status,400);
+  assert.equal((await owner('membri/member',{role:'editor',profileIds:['harbour']})).status,200);
+  assert.equal(roles.length,3);
+  const studio=await(await editor()).json();
+  assert.equal(studio.scoped,true);
+  assert.deepEqual(studio.profiles.map(item=>item.id),['harbour']);
+  assert.equal(studio.archive,undefined);
+  assert.deepEqual(studio.catalog,[]);
+  const list=await(await editor('campagne?pagina=1')).json();
+  assert.deepEqual(list.items.map(item=>item.id),['mine']);
+  assert.equal((await editor('campagne/other')).status,404);
+  assert.equal((await editor('campagne/other','PUT',{profileId:'harbour'})).status,404);
+  assert.equal((await editor('campagne/new','PUT',{profileId:'centre'})).status,404);
+  assert.equal((await editor('campagne/new','PUT',{})).status,404);
+  assert.equal((await editor('listino','PUT',{catalog:[],profileId:'centre'})).status,404);
+  assert.equal((await editor('archivio','PUT',{})).status,403);
+  assert.equal((await editor('assistente/other','PUT',{profileId:'harbour'})).status,404);
+  assert.equal((await editor('immagine-ai?profilo=centre')).status,404);
+  assert.equal((await owner('membri/member',{role:'operator'})).status,200);
+  const requests=await(await editor('richieste?pagina=1')).json();
+  assert.deepEqual(requests.items.map(item=>item.id),['mine']);
+  assert.equal((await editor('richieste/other','PATCH',{status:'replied'})).status,404);
+  assert.equal((await owner('membri/member',{role:'approver'})).status,200);
+  assert.equal((await editor('revisioni/other')).status,404);
+  assert.equal((await owner('membri/member',{role:'editor',profileIds:null})).status,200);
+  assert.equal((await editor('campagne/other')).status,200);
+});
+
 test('AI profile stores ciphertext, isolates accounts and uses a saved credential only on the free gateway',async t=>{
   const {aiProfiles,aiSettings,rewriteOnline}=await import('../src/native-ai.mjs');
   const records=new Map();

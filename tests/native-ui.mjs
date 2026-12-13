@@ -34,6 +34,7 @@ const assistantPlans=new Map();
 const profiles=campaignProfiles(brandSources().config);
 const recovered=new Map();
 const campaigns=new Map();
+let membership={id:'member-qa',name:'Collaboratore QA',roles:['editor'],profileIds:null,confirm:true};
 let queuePhoto=null;
 const booking={id:'request-1',campaignId:'test-campaign',campaign:'Giornata in spiaggia',
   name:'Cliente test',email:'qa@example.invalid',status:'new',date:'2026-12-01',source:'whatsapp',updatedAt:'booking-v1'};
@@ -96,6 +97,10 @@ await context.route('**/laboratorio/api/**',async route=>{
     }
   }
   else if(path==='aziende/'+id)json=company;
+  else if(path==='aziende/'+id+'/membri')json=[membership];
+  else if(path==='aziende/'+id+'/membri/'+membership.id&&method==='PATCH'){
+    membership={...membership,roles:[body.role],profileIds:body.profileIds};json={};
+  }
   else if(path==='aziende/'+id+'/fonti/analizza'){
     if(body.url==='https://casaemare.it/menu')
       return route.fulfill({status:422,json:{error:'Consultazione manuale del menu.'}});
@@ -617,14 +622,23 @@ try {
   await profileForm.getByLabel('Pubblico abituale',{exact:true}).fill('Famiglie in centro');
   await profileForm.getByLabel('Invito all’azione',{exact:true}).fill('Chiedi disponibilità in centro');
   await profileForm.getByLabel('Usa un listino dedicato a questo profilo').check();
+  await profileForm.getByLabel('Attiva la pagina pubblica delle campagne di questo profilo').check();
   await profileForm.getByRole('button',{name:'Salva profilo',exact:true}).click();
   await page.getByText('Profilo salvato.',{exact:true}).waitFor();
   const center=company.profiles[0].id;
+  assert.equal(await profileForm.getByRole('link',{name:'Apri la pagina pubblica'}).getAttribute('href'),origin+'/laboratorio/sede/'+id+'/'+center);
   await page.locator('#edit-campaign-profile').selectOption('');
   await profileForm.getByLabel('Nome del marchio o della sede',{exact:true}).fill('Sede Mare');
   await profileForm.getByRole('button',{name:'Salva profilo',exact:true}).click();
   await page.waitForFunction(()=>document.querySelector('#campaign-profile').options.length===3);
   const shore=company.profiles.find(item=>item.name==='Sede Mare').id;
+  await page.getByText('Membri e inviti',{exact:true}).click();
+  const member=page.locator('#team-members').getByRole('group',{name:'Accesso alle sedi'});
+  await member.getByLabel('Solo le sedi selezionate').check();
+  await member.getByLabel('Sede Centro',{exact:true}).check();
+  await page.getByRole('button',{name:'Aggiorna ruolo e accesso',exact:true}).click();
+  await page.getByText('Ruolo e accesso aggiornati.',{exact:true}).waitFor();
+  assert.deepEqual(membership.profileIds,[center]);
   await page.locator('#campaign-profile').selectOption(center);
   await gotoPanel('Listino e offerte');
   const catalog=page.locator('#catalog-form');
@@ -658,7 +672,7 @@ try {
   await page.locator('#catalog-list').getByText('Giornata in spiaggia',{exact:true}).waitFor();
   assert.equal(await page.locator('#catalog-list').getByText('Offerta Centro QA',{exact:true}).count(),0);
   assert.deepEqual(errors,[]);
-  console.log('Studio55 UI: encrypted backup and repeated restore, mobile navigation, settings, OpenRouter and Kilo PKCE callbacks, saved preferences, private field, campaign kit, brand, photo resume, booking, offline conflicts and desktop breakpoints passed. '+artifacts);
+  console.log('Studio55 UI: backup, mobile navigation, AI connections, campaign kit, offline conflicts, profile switching, public page settings and team assignments passed. '+artifacts);
 } finally {
   await browser.close();
 }

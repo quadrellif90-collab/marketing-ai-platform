@@ -4,7 +4,7 @@ const headers={'cache-control':'no-store','x-content-type-options':'nosniff'};
 const tools=[
   {name:'list_workspaces',description:'Elenca le aziende accessibili.',inputSchema:{type:'object',properties:{},additionalProperties:false}},
   {name:'list_campaigns',description:'Elenca le campagne di un’azienda, dieci per pagina.',inputSchema:{
-    type:'object',properties:{workspace_id:{type:'string'},after:{type:'string'}},required:['workspace_id'],additionalProperties:false}}
+    type:'object',properties:{workspace_id:{type:'string'},after:{type:'string'},paged:{type:'boolean'}},required:['workspace_id'],additionalProperties:false}}
 ];
 const validID=value=>typeof value==='string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,35}$/.test(value);
 
@@ -30,8 +30,11 @@ export async function nativeMcp(request,studio) {
   if (call.method==='tools/call') {
     if (call.params?.name==='list_workspaces') path='aziende';
     else if (call.params?.name==='list_campaigns' && validID(parameters.workspace_id) &&
-      (parameters.after===undefined || validID(parameters.after))) {
-      path='aziende/'+parameters.workspace_id+'/campagne'+(parameters.after?'?after='+parameters.after:'');
+      (parameters.after===undefined || validID(parameters.after))&&(parameters.paged===undefined||typeof parameters.paged==='boolean')) {
+      const params=new URLSearchParams();
+      if(parameters.paged)params.set('pagina','1');
+      if(parameters.after)params.set('after',parameters.after);
+      path='aziende/'+parameters.workspace_id+'/campagne'+(params.size?'?'+params:'');
     } else return fail(id,-32602,'Unknown tool or invalid workspace');
   }
   const result=await studio(path,jwt);

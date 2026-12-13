@@ -145,15 +145,18 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     get('assistant-more').hidden=true;
     get('assistant-status').textContent=isOffline()?'Offline. I piani nuovi si possono esportare. La memoria aziendale richiede una connessione.':'';
     if(isOffline())return;
-    const cursor=more&&nextCursor?'?after='+nextCursor:'';
-    const items=await api('aziende/'+id+'/assistente'+cursor);
+    const params=new URLSearchParams();
+    if(company.scoped)params.set('pagina','1');
+    if(more&&nextCursor)params.set('after',nextCursor);
+    const data=await api('aziende/'+id+'/assistente'+(params.size?'?'+params:''));
+    const {items,next}=Array.isArray(data)?{items:data,next:data.length===20?data.at(-1).id:null}:data;
     if(!visibleIn(company))return;
     const matches=items.filter(item=>(item.profileId??null)===(company.profileId??null));
-    nextCursor=items.length===20?items.at(-1).id:'';
+    nextCursor=next;
     records=more?[...records,...matches]:matches;
     renderHistory();
     actions();
-    get('assistant-more').hidden=items.length!==20;
+    get('assistant-more').hidden=!next;
     if(canEdit()&&!photoRun&&!more){
       const remote=await api(photoPath(company)).catch(()=>null);
       if(!visibleIn(company))return;
@@ -287,7 +290,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
       }
       get('assistant-kilo-consent').checked=false;
       response=(await api('aziende/'+company.id+'/riscrivi','POST',{
-        provider:kind,allowKilo,model:profile.preferences[kilo?'kiloModel':'onlineModel'],prompt:context,format:'marketing-plan'})).copy;
+        profileId:company.profileId,provider:kind,allowKilo,model:profile.preferences[kilo?'kiloModel':'onlineModel'],prompt:context,format:'marketing-plan'})).copy;
     }else if(kind==='template')response=planner.draft(data,company,previous[0],profile);
     else{
       response=await generateLocalAI(kind,selectedModel,context,true);

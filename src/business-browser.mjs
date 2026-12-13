@@ -29,6 +29,34 @@ export function businessBrowser({get,el,bind,button,notice,api,workspace,compani
   });
   const checks={price:'Prezzo e margine verificati',availability:'Disponibilità verificata',conditions:'Condizioni verificate'};
   let portfolioVersion=0, reviewVersion=0;
+  function profilePermissions(form,parent,role,company,profileIds){
+    const permissions=el('fieldset',undefined,parent);
+    el('legend','Accesso alle sedi',permissions);
+    const restricted=input(permissions,'restricted','Solo le sedi selezionate','checkbox');
+    restricted.checked=Array.isArray(profileIds);
+    const choices=el('div',undefined,permissions);
+    for(const profile of company.profiles??[]){
+      const choice=input(choices,'profileId',profile.name,'checkbox');choice.value=profile.id;
+      choice.checked=profileIds?.includes(profile.id)??false;
+    }
+    function visibility(){permissions.hidden=role.value==='admin';choices.hidden=!restricted.checked;}
+    restricted.addEventListener('change',visibility);visibility();
+    return {visibility,selected:()=>{
+      const ids=role.value==='admin'||!restricted.checked?null:new FormData(form).getAll('profileId');
+      if(ids?.length===0)throw Error('Seleziona almeno una sede.');
+      return ids;
+    }};
+  }
+  const invite=get('invite');
+  let inviteScope;
+  invite.elements.role.addEventListener('change',()=>inviteScope?.visibility());
+  bind(invite,'submit',async()=>{
+    const company=workspace();
+    if(!inviteScope)throw Error('Attendi il caricamento dei membri.');
+    await api('aziende/'+company.id+'/membri','POST',{email:invite.elements.email.value,
+      role:invite.elements.role.value,profileIds:inviteScope.selected()});
+    invite.reset();await members();notice('Invito inviato.');
+  });
   function paint() {
     const company=workspace();
     const config=settings();
@@ -106,8 +134,10 @@ export function businessBrowser({get,el,bind,button,notice,api,workspace,compani
     const company=workspace();
     if(company?.role!=='owner'||!online())return;
     const target=get('team-members');target.textContent='Caricamento…';
+    inviteScope=null;get('invite-profile-scope').replaceChildren();
     const rows=await api('aziende/'+company.id+'/membri');
     if(workspace()?.id!==company.id)return;
+    inviteScope=profilePermissions(invite,get('invite-profile-scope'),invite.elements.role,company,null);
     target.replaceChildren();
     for(const member of rows){
       const row=el('div',undefined,target);row.className='record';
@@ -118,10 +148,13 @@ export function businessBrowser({get,el,bind,button,notice,api,workspace,compani
       const dropdown=el('select',undefined,el('label','Ruolo per '+member.name,form));
       for(const [role,label] of Object.entries(business.roles))if(role!=='owner')option(dropdown,label,role);
       dropdown.value=member.roles.find(role=>Object.hasOwn(business.roles,role))??'viewer';
-      el('button','Aggiorna ruolo',form);
+      const permissions=profilePermissions(form,form,dropdown,company,member.profileIds);
+      dropdown.addEventListener('change',permissions.visibility);
+      el('button','Aggiorna ruolo e accesso',form);
       bind(form,'submit',async()=>{
-        await api('aziende/'+company.id+'/membri/'+member.id,'PATCH',{role:dropdown.value});
-        await members();notice('Ruolo aggiornato.');
+        const role=dropdown.value;
+        await api('aziende/'+company.id+'/membri/'+member.id,'PATCH',{role,profileIds:permissions.selected()});
+        await members();notice('Ruolo e accesso aggiornati.');
       });
       button(row,'Revoca accesso',async()=>{
         if(!confirm('Revocare l’accesso a '+member.name+'?'))return;
