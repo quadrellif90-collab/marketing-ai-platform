@@ -140,3 +140,8 @@ Il Laboratorio compone copertina, pagina editoriale e vetrina per quattro format
 
 
 La funzione Appwrite Free esegue `b1723f5` (deployment `6b1e5a5624f293f4073a`). Passano 42 test Node e la suite Chromium. In HTTPS a 390 px, tre aziende sintetiche hanno esportato copertina, pagina editoriale e vetrina con fotografie dimostrative generate per il collaudo. Verificati JPG verticali 1080 × 1350, storia 1080 × 1920, riapertura con foto e punto focale, passaggio al formato orizzontale e corrispondenza byte per byte tra JPEG salvato e pubblico. Durante il collaudo è stato corretto l’elenco campagne che poteva mostrare temporaneamente i record dell’azienda precedente. Risorse QA rimosse e pagina pubblica di Spiaggia 55 raggiungibile. Il PC era offline.
+
+
+## 13 dicembre 2026 · Fonti web e social
+
+Anteprima HTTPS pubblica per fonte, estrazione di titolo, descrizione, titoli di sezione, colore tema e collegamenti. Le impostazioni salvano le fonti scelte, gli spunti, la direzione fotografica e lo stile per azienda. Assistente e nuove grafiche usano gli spunti salvati. Il controllo dei collegamenti Spiaggia 55 ha verificato Linktree, schede pubbliche social e la destinazione Spiagge.it. Google ha limitato la lettura automatica di mappa e recensioni.

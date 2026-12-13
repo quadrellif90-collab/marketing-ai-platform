@@ -507,3 +507,24 @@ test('editable graphic settings retain the bounded JPEG and default invalid cont
   assert.throws(()=>graphics.normalize({source:'data:text/html;base64,abc'}),/JPEG compresso/);
   assert.throws(()=>graphics.normalize({source:'/9j/'+('a'.repeat(120000))}),/JPEG compresso/);
 });
+
+test('brand sources discover public references without treating markup or credentials as settings',async()=>{
+  const {brandSources}=await import('../src/brand-sources.mjs');
+  const {extractSource,publicIPv4}=await import('../src/public-source-reader.mjs');
+  const source=brandSources();
+  for(const ip of ['127.0.0.1','169.254.169.254','10.2.3.4','192.168.10.1','100.100.100.200','::1'])assert.equal(publicIPv4(ip),false);
+  assert.equal(publicIPv4('8.8.8.8'),true);
+  for(const url of ['http://example.com','https://127.0.0.1','https://company.internal','https://name:password@company.it','https://company.it?token=redacted'])
+    assert.throws(()=>source.publicURL(url));
+  const html='<meta content="Casa &amp; Mare" property="og:title"><meta name="theme-color" content="#e98630"><h1>Menu di stagione</h1><a href="/menu">Menu</a><a href="https://instagram.com/casaemare">Instagram</a><script>window.secret="non importare"</script>';
+  const data=extractSource(html,new URL('https://casaemare.it'));
+  assert.equal(data.title,'Casa & Mare');
+  assert.equal(data.background,'#e98630');
+  assert.deepEqual(data.links.map(item=>item.label),['Menu','Instagram']);
+  assert.doesNotMatch(JSON.stringify(data),/non importare/);
+  const links=source.config({links:[...data.links,data.links[0]],layout:'editorial',visual:'Luce naturale',unknown:'ignored'});
+  assert.equal(links.links.length,2);
+  assert.equal(links.unknown,undefined);
+  const linktree=extractSource('<script id="__NEXT_DATA__" type="application/json">'+JSON.stringify({props:{pageProps:{links:[{url:'https://casaemare.it',title:'Sito'}]}}})+'</script>',new URL('https://linktr.ee/casaemare'));
+  assert.equal(linktree.links[0].label,'Sito');
+});

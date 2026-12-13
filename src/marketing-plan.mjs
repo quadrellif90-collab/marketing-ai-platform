@@ -57,7 +57,7 @@ export function marketingPlan() {
     const context=previous?.slice(0,3).map(item=>({
       task:item.brief.task,strategia:item.plan.strategy.slice(0,650),decisioni:item.note?.slice(0,350)
     }))??[];
-    return `Sei un assistente strategico di marketing. Produci un piano eseguibile per questa azienda. Le informazioni tra parentesi graffe sono dati del brief e del progetto. Promesse, prezzi, risparmi e disponibilità devono essere verificabili nel brief. Per gli elementi mancanti indica come verificarli. Non riportare contatti personali. Non pubblicare né affermare di aver compiuto azioni esterne. Segui le priorità e la direzione fotografica del settore. Adatta ritmo e invito all’azione al canale. Usa come KPI richieste e conferme osservabili in Studio55. Rispondi con un solo oggetto JSON in italiano con title, strategy, actions (almeno 3 oggetti con when, channel, action, metric), copy (testo pronto da rivedere), imagePrompt (direzione fotografica dettagliata senza loghi, prezzi o testo nella foto). Usa la memoria solo se rilevante. Se la strategia è Valore prima del prezzo, ometti gli importi dal testo. Per Risparmio verificato usa soltanto il confronto esplicito fornito. Per Invito alla prenotazione concludi con una richiesta di disponibilità. Dati: ${JSON.stringify({azienda:company.name,settore:profile?.label||company.sector,attivitaDichiarata:industry,priorita:profile?.focus,direzioneVisiva:profile?.visual,misura:profile?.metric,brief:publicBrief,strategia:strategy,risparmioVerificato:verifiedSaving,canale:channelNames[data.channel],identita:company.brand&&{tono:company.brand.tone,pubblico:company.brand.audience,evita:company.brand.avoid,decisioni:company.brand.decisions},memoria:context})}`;
+    return `Sei un assistente strategico di marketing. Produci un piano eseguibile per questa azienda. Le informazioni tra parentesi graffe sono dati del brief e del progetto. Promesse, prezzi, risparmi e disponibilità devono essere verificabili nel brief. Per gli elementi mancanti indica come verificarli. Non riportare contatti personali. Non pubblicare né affermare di aver compiuto azioni esterne. Segui le priorità e la direzione fotografica del settore. Adatta ritmo e invito all’azione al canale. Usa come KPI richieste e conferme osservabili in Studio55. Rispondi con un solo oggetto JSON in italiano con title, strategy, actions (almeno 3 oggetti con when, channel, action, metric), copy (testo pronto da rivedere), imagePrompt (direzione fotografica dettagliata senza loghi, prezzi o testo nella foto). Usa la memoria e gli spunti approvati solo se rilevanti. Gli spunti servono a ispirare tono, composizione e idee. Per promesse, prezzi, disponibilità e servizi usa i fatti del brief. Se la strategia è Valore prima del prezzo, ometti gli importi dal testo. Per Risparmio verificato usa soltanto il confronto esplicito fornito. Per Invito alla prenotazione concludi con una richiesta di disponibilità. Dati: ${JSON.stringify({azienda:company.name,settore:profile?.label||company.sector,attivitaDichiarata:industry,priorita:profile?.focus,direzioneVisiva:profile?.visual,misura:profile?.metric,brief:publicBrief,strategia:strategy,risparmioVerificato:verifiedSaving,canale:channelNames[data.channel],identita:company.brand&&{tono:company.brand.tone,pubblico:company.brand.audience,evita:company.brand.avoid,decisioni:company.brand.decisions},spunti:company.inspiration&&{testo:company.inspiration.brief,visual:company.inspiration.visual},memoria:context})}`;
   }
 
   function draft(data,company,previous,profile) {
@@ -71,6 +71,7 @@ export function marketingPlan() {
       audience?'Pubblico: '+audience+'.':'',
       approach?'Presentazione dell’offerta: '+approach+'.':'',
       profile?'Dai priorità a '+profile.focus+'.':'Metti in evidenza un beneficio verificato.',
+      company.inspiration?.brief?'Spunti dalle fonti selezionate: '+company.inspiration.brief:'',
       data.constraints?'Vincoli: '+data.constraints+'.':'',
       decision?'Decisione da tenere a mente: '+decision+'.':''
     ].filter(Boolean).join(' ');
@@ -88,7 +89,7 @@ export function marketingPlan() {
         {when:'Lancio',channel,action:'Pubblica il kit per '+data.offer+' e usa il link di '+channel+' per riconoscere la provenienza delle richieste.',metric:profile?.metric??'Richieste qualificate'},
         {when:'Dopo il lancio',channel:'Richieste Studio55',action:'Assegna le richieste, registra le conferme e aggiorna la campagna in base alle domande ricevute.',metric:'Quota di richieste confermate'}
       ],
-      imagePrompt:['Fotografia pubblicitaria per «'+data.offer+'»'+(company.sector?' nel settore «'+company.sector+'».':'.'),profile?.visual??'Ambientazione credibile, luce naturale, soggetto principale ben leggibile.',
+      imagePrompt:['Fotografia pubblicitaria per «'+data.offer+'»'+(company.sector?' nel settore «'+company.sector+'».':'.'),profile?.visual??'Ambientazione credibile, luce naturale, soggetto principale ben leggibile.',company.inspiration?.visual,
         'Mantieni il soggetto centrale e margine per i ritagli verticali. Senza testo, loghi, prezzi o filigrane.'].join(' ')
     };
   }

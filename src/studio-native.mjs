@@ -6,6 +6,9 @@ import { businessWorkspace } from './business-workspace.mjs';
 import { bookingInsights } from './booking-insights.mjs';
 import { offerEngine } from './offer.mjs';
 import { campaignGraphics } from './campaign-graphics.mjs';
+import { brandSources } from './brand-sources.mjs';
+import { inspectPublicSource } from './public-source-reader.mjs';
+import { sourceBrowser } from './source-browser.mjs';
 import { offlineStudio } from './offline.mjs';
 import { nativeBrowser } from './studio-native-browser.mjs';
 import { marketingPlan } from './marketing-plan.mjs';
@@ -21,10 +24,11 @@ const insight=bookingInsights();
 const business=businessWorkspace();
 const backup=workspaceBackup();
 const graphics=campaignGraphics();
+const sources=brandSources();
 const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
 const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
-const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},(${campaignGraphics.toString()})(),${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},(${workspaceBackup.toString()})());`;
+const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},(${campaignGraphics.toString()})(),${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},(${workspaceBackup.toString()})(),(${brandSources.toString()})(),${sourceBrowser.toString()});`;
 const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://aihorde.net http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860 http://127.0.0.1:8080; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const fingerprint=item=>createHash('sha256').update(JSON.stringify([
@@ -462,6 +466,27 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const settings=images.config({provider:'horde',key:credential.key,model});
       try { return json(await images.start(prompt.trim(),settings)); }
       catch(error) { return bad(error.message,502); }
+    }
+    if(part==='fonti'){
+      if(!manager)return bad('Fonti riservate al titolare o all’amministratore.',403);
+      if(itemId==='analizza'&&request.method==='POST'){
+        const data=await body(4000);
+        try {return json(await inspectPublicSource(data.url));}
+        catch(error){
+          if(error.name==='TimeoutError'||error.code||error instanceof TypeError)
+            return bad('La fonte non è raggiungibile. Aprila per verificarla e aggiungi una nota.',422);
+          return bad(error.message,422);
+        }
+      }
+      if(itemId||request.method!=='PUT')return bad('Metodo non consentito.',405);
+      const data=await body(26000);
+      if(data.version!==workspace.$updatedAt)return bad('L’azienda è cambiata. Riaprila prima di salvare.',409);
+      let inspiration;
+      try {inspiration=sources.config(data);}
+      catch(error){return bad(error.message);}
+      const updated=await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...JSON.parse(workspace.payload),inspiration})},
+        data.version,'L’azienda è cambiata. Riaprila prima di salvare.');
+      return json({inspiration,updatedAt:updated.$updatedAt});
     }
     if(part==='identita' && request.method==='PUT') {
       if(!['owner','admin'].includes(access))return bad('Impostazioni riservate al titolare o all’amministratore.',403);

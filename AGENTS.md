@@ -83,3 +83,6 @@ I profili di settore sono in `business-workspace.mjs`. Risolvi il profilo dall�
 
 
 Il Laboratorio Appwrite usa `campaign-graphics.mjs` per comporre i JPG in locale. Conserva il file pubblico appiattito e i parametri di modifica con la foto sorgente compressa separata. Il JPEG pubblico resta nella normale anteprima e nel fingerprint di revisione. Rispetta il limite del corpo richiesta applicando i limiti separati alla grafica e alla sorgente. Le foto di dimostrazione non fanno parte dei dati aziendali.
+
+
+Fonti web e social conserva i collegamenti e solo gli spunti salvati dal responsabile. L’anteprima dei contenuti pubblici usa DNS e indirizzo vincolato nella richiesta HTTPS con controllo di ogni reindirizzamento. Mantieni HTML, account social, foto e dati estratti fuori dal prompt finché il titolare o amministratore non sceglie gli spunti. Nessun prezzo, servizio o disponibilità ricavato dalle fonti diventa un fatto pubblicabile senza verifica nel brief.

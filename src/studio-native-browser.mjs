@@ -1,4 +1,4 @@
-export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowser,planner,imageProviders,aiBrowser,generateLocalAI,insight,business,businessBrowser,backup) {
+export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowser,planner,imageProviders,aiBrowser,generateLocalAI,insight,business,businessBrowser,backup,sources,sourceBrowser) {
   const root='/laboratorio/';
   const get=id=>document.getElementById(id);
   async function send(path,method='GET',data) {
@@ -46,6 +46,11 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   };
   const campaignIndustry=()=>studio.opened?studio.opened.industry:settings().sector;
   const campaignProfile=()=>business.profile(campaignIndustry());
+  const inspiredLayout=()=>studio?.inspiration?.layout||'auto';
+  const artIdentity=()=>({
+    background:studio.brand?.background||studio.inspiration?.background,
+    accent:studio.brand?.accent||studio.inspiration?.accent
+  });
   for(const [id,profile] of Object.entries(business.sectors)){
     if(id!=='generic')el('option',undefined,get('workspace-sectors')).value=profile.label;
   }
@@ -106,6 +111,13 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     get('workspace-name').textContent=studio?.name || 'Laboratorio campagne';
   }
   const brandForm=get('brand-form');
+  const sourceSettings=sourceBrowser({get,el,bind,button,api,workspace:()=>studio,
+    manages:()=>business.managers.includes(studio?.role),online:()=>!offlineSnapshot(),sources,
+    async save(){
+      if(!active)artLayout.value=inspiredLayout();
+      if(vault)await snapshot().catch(()=>notice('Fonti salvate online. Aggiorna la copia offline.',true));
+    }
+  });
   let logoBitmap, brandPhoto, brandVersion=0;
   let sourceJPEG='',artEdited=false;
   const artLayout=get('art-layout'),artX=get('art-x'),artY=get('art-y');
@@ -193,7 +205,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     active=null;result=null;currentDraftId=crypto.randomUUID();revisions=new Map();
     photoVersion++;
     picture?.close();picture=null;savedPicture?.bitmap.close();savedPicture=null;sourceJPEG='';artEdited=false;
-    artLayout.value='auto';artX.value='50';artY.value='50';showCrop();
+    artLayout.value=inspiredLayout();artX.value='50';artY.value='50';showCrop();
     get('blank').textContent='Compila l’offerta per vedere tre modi di presentarla.';
     brief.reset();if(studio){studio.selectedMode=null;brief.elements.goal.value=sector().profile.goal;}get('format').value='feed';get('photo').value='';get('headline').value='';get('copy').value='';
     get('booking').checked=false;get('compare-campaign').checked=false;get('compare-links').hidden=true;get('recipe-checks').textContent='';get('output').hidden=true;get('blank').hidden=false;
@@ -240,7 +252,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     } catch { /* The brief may still be incomplete while typing. */ }
     const callToAction=get('booking').checked?campaignProfile().request[0]:variant.cta?.replace(/\.$/,'');
     graphics.draw(canvas,{...artSettings(),width,height,title:variant.headline.trim().slice(0,120),brand:studio.name,
-      mode:variant.id,image:picture||brandPhoto,identity:studio.brand,logo:logoBitmap,direction:campaignProfile().creative,
+      mode:variant.id,image:picture||brandPhoto,identity:artIdentity(),logo:logoBitmap,direction:campaignProfile().creative,
       benefit:fields.benefit?.trim(),period:fields.period?.trim(),callToAction,price});
   }
   function select(mode) {
@@ -847,7 +859,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   async function snapshot(item) {
     if (!vault || !studio) return;
     const itemData=item && structuredClone(item);
-    const studioData={id:studio.id,name:studio.name,sector:studio.sector,catalog:studio.catalog,archive:studio.archive,brand:studio.brand,business:studio.business,role:studio.role,updatedAt:studio.updatedAt};
+    const studioData={id:studio.id,name:studio.name,sector:studio.sector,catalog:studio.catalog,archive:studio.archive,brand:studio.brand,business:studio.business,inspiration:studio.inspiration,role:studio.role,updatedAt:studio.updatedAt};
     await vault.change(state=>{
       state.native??={queue:[],records:{}};
       if(state.native.workspace?.id!==studioData.id)state.native.records={};
@@ -934,7 +946,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if (!id) {get('workspace-panels').hidden=true;return;}
     const company=await api('aziende/'+id);
     if(version!==workspaceVersion)return;
-    studio=company;
+    studio=company;sourceSettings.load();
     get('backup-menu').hidden=!business.managers.includes(studio.role);
     get('sector').textContent=studio.sector || 'Studio operativo';
     get('workspace-name').textContent=studio.name;
@@ -1203,7 +1215,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       section.tabIndex=-1;
       section.focus();
     }
-    if(panel==='prefs'){renderSync();await ai.loadModels();}
+    if(panel==='prefs'){sourceSettings.load();renderSync();await ai.loadModels();}
     if(panel==='portfolio')await teamUI.portfolio();else if(panel==='approvals')await teamUI.approvals();else if(panel==='today')renderToday();else if(panel==='assistant'){await ai.load().catch(()=>{});await assistant.load();}else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   for(const name of ['startsDate','endsDate'])brief.elements[name].addEventListener('change',()=>{scheduleEdited=true;});
@@ -1520,7 +1532,8 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     const data=input();
     return 'Riscrivi il testo per il canale e lo stile indicati usando solo il brief. Evita prezzi, percentuali o affermazioni non indicate. Rispondi con il solo testo in italiano. Brief: '+JSON.stringify(
       {offerta:data.offer,azienda:includeCompany?studio.name:undefined,settore:campaignProfile().label,priorita:campaignProfile().focus,canale:channels[data.channel],dati:includeCompany?data.custom:undefined,vantaggio:data.benefit,
-        pubblico:data.audience,periodo:data.period,condizioni:data.conditions,stile:active.name,tono:includeCompany?studio.brand?.tone:undefined});
+        pubblico:data.audience,periodo:data.period,condizioni:data.conditions,stile:active.name,tono:includeCompany?studio.brand?.tone:undefined,
+        spuntiApprovati:includeCompany?studio.inspiration?.brief:undefined});
   }
   bind(get('copy-ai-brief'),'click',async()=>{
     await navigator.clipboard.writeText(aiPrompt());

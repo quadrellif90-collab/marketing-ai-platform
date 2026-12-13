@@ -15,6 +15,8 @@ Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la p
 
 ### Campagne, identità e richieste
 
+In **Impostazioni → Fonti web e social**, titolari e amministratori possono analizzare una pagina HTTPS pubblica, aggiungere i collegamenti trovati e salvare spunti per testi, direzione fotografica e composizione. Le fonti si consultano una alla volta. Se una pagina richiede accesso o blocca l’anteprima, aggiungi il link e inserisci una nota verificata. L’Assistente e le nuove grafiche usano i valori approvati. I colori impostati nell’Identità aziendale hanno la precedenza.
+
 In **Impostazioni → Processi, settore e permessi AI** scegli il profilo dell’azienda. Sono disponibili stabilimento balneare, ristorazione, negozio, ospitalità, servizi professionali, benessere, eventi e attività generica. Il profilo determina i campi dell’Assistente e del Laboratorio, la direzione fotografica del piano, il kit e il modulo della nuova pagina pubblica. Puoi personalizzare i campi e usare i colori, il logo e la foto autorizzata della tua azienda.
 
 Da **Listino e offerte → Crea campagna con AI**, scegli una voce, un obiettivo e una strategia. Puoi mettere in evidenza il valore, il risparmio verificato o la prenotazione. Inserisci il prezzo obiettivo, conferma la comparabilità se usi il risparmio e prepara piano e foto con i motori configurati. **Apri nel laboratorio campagne** trasferisce testo, foto e dati di listino in una nuova bozza da rivedere. Da lì puoi scaricare il kit, salvare, sottoporre a revisione e pubblicare.

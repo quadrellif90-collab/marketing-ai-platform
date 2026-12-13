@@ -5,7 +5,7 @@
 | Area | Stato |
 | --- | --- |
 | App, accesso e aziende | PWA su Appwrite Free. Portfolio multi-azienda, ruoli operativi e separazione per Team verificati con attori sintetici. |
-| Campagne | Otto profili di settore per brief, output, kit e modulo pubblico. Motore grafico con copertina, pagina editoriale, vetrina e punto focale modificabile. Avvio dall’assistente direttamente da una voce di listino, scelta della strategia, passaggio di prezzo verificato e grafica nel Laboratorio, varianti, kit, anteprima, link per canale, checklist di lancio, approvazione vincolata al contenuto e pagine pubbliche. |
+| Campagne | Fonti web e social selezionabili per ispirazione testuale e grafica. Otto profili di settore per brief, output, kit e modulo pubblico. Motore grafico con copertina, pagina editoriale, vetrina e punto focale modificabile. Avvio dall’assistente direttamente da una voce di listino, scelta della strategia, passaggio di prezzo verificato e grafica nel Laboratorio, varianti, kit, anteprima, link per canale, checklist di lancio, approvazione vincolata al contenuto e pagine pubbliche. |
 | CRM | Richieste, attribuzione del link, assegnazioni, promemoria, note private, esiti e CSV aggregati. |
 | AI | OpenRouter e Kilo Free, AI Horde, Ollama e altri motori locali supportati. Credenziali cifrate e policy per azienda. Gemini OAuth richiede un progetto Google Cloud e un client autorizzato. |
 | Offline | Bozze in copia cifrata e sincronizzazione con conservazione delle versioni in conflitto. Le richieste restano nel CRM online. |

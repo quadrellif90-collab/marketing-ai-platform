@@ -93,6 +93,17 @@ await context.route('**/laboratorio/api/**',async route=>{
     }
   }
   else if(path==='aziende/'+id)json=company;
+  else if(path==='aziende/'+id+'/fonti/analizza'){
+    assert.equal(body.url,'https://linktr.ee/studio55-qa');
+    json={url:body.url,title:'Profilo QA',summary:'Una giornata sulla Riviera',headings:[],
+      links:[{url:'https://casaemare.it/menu',label:'Sito e menu QA'}],layout:'editorial',background:'#214455'};
+  }
+  else if(path==='aziende/'+id+'/fonti'){
+    assert.equal(body.version,company.updatedAt);
+    const {version,...inspiration}=body;
+    json={inspiration,updatedAt:crypto.randomUUID()};
+    Object.assign(company,json);
+  }
   else if(path==='aziende/'+id+'/assistente')json=[...assistantPlans.values()];
   else if(path.startsWith('aziende/'+id+'/assistente/')){
     assert.equal(method,'PUT');
@@ -407,6 +418,20 @@ try {
   assert.ok([...campaigns.values()].some(item=>item.input.offer==='Offerta stagione QA'&&item.status==='published'));
   await noOverflow();
   queuePhoto=null;
+  await gotoPanel('Impostazioni');
+  await page.getByText('Fonti web e social',{exact:true}).click();
+  await page.getByLabel('Indirizzo pubblico',{exact:true}).fill('https://linktr.ee/studio55-qa');
+  await page.getByRole('button',{name:'Analizza pagina',exact:true}).click();
+  await page.getByRole('heading',{name:'Profilo QA',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Aggiungi estratto agli spunti',exact:true}).click();
+  await page.getByRole('button',{name:'Usa composizione e colore rilevati',exact:true}).click();
+  const candidate=page.locator('#source-preview .record').filter({hasText:'Sito e menu QA'});
+  await candidate.getByRole('button',{name:'Aggiungi',exact:true}).click();
+  await page.getByLabel('Direzione fotografica',{exact:true}).fill('Ombrelloni color ambra, luce mattutina');
+  await page.getByRole('button',{name:'Salva fonti e ispirazione',exact:true}).click();
+  await page.getByText('Fonti e ispirazione salvate.',{exact:true}).waitFor();
+  assert.equal(company.inspiration.links[0].url,'https://casaemare.it/menu');
+  assert.equal(company.inspiration.layout,'editorial');
   await gotoPanel('Listino e offerte');
   await page.getByRole('button',{name:'Crea campagna con AI',exact:true}).click();
   await page.getByText('Giornata in spiaggia · Listino',{exact:false}).waitFor();
@@ -425,6 +450,8 @@ try {
   assert.equal([...assistantPlans.values()].at(-1).brief.offerSetup.list,32000);
   assert.equal([...assistantPlans.values()].at(-1).brief.offerSetup.price,'279');
   assert.match(await page.locator('#assistant-image-prompt').inputValue(),/luce naturale costiera/);
+  assert.match(await page.locator('#assistant-image-prompt').inputValue(),/Ombrelloni color ambra/);
+  assert.match(await page.locator('#assistant-strategy').textContent(),/Una giornata sulla Riviera/);
   assert.match(await page.locator('#assistant-copy').inputValue(),/Ombrellone e due lettini/);
   await page.screenshot({path:join(artifacts,'10-mobile-piano-balneare.png'),fullPage:true,scale:'css'});
   await page.locator('#assistant-photo-settings').evaluate(element=>{element.open=true;});

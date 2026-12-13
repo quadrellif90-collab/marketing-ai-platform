@@ -122,8 +122,9 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     if(!company)return;
     const brand=company.brand;
     const source=get('assistant-brand-context');
-    source.hidden=!brand;
-    source.textContent=brand?'Identità aziendale disponibile · '+[brand.tone,brand.audience,brand.decisions?'decisioni approvate':''].filter(Boolean).join(' · '):'';
+    source.hidden=!brand&&!company.inspiration?.brief&&!company.inspiration?.visual;
+    source.textContent=[brand?[brand.tone,brand.audience,brand.decisions?'decisioni approvate':''].filter(Boolean).join(' · '):'',
+      company.inspiration?.brief||company.inspiration?.visual?'Ispirazione da fonti aziendali selezionate':''].filter(Boolean).join(' · ');
 
     const id=company.id;
     get('assistant-generate-actions').hidden=!canEdit();
@@ -184,7 +185,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const label=kind==='kilo'?'Kilo':'OpenRouter';
     const connected=profile.connections[kind==='kilo'?'kilo':'openrouter'];
     get('assistant-kilo-field').hidden=kind!=='kilo';
-    get('assistant-brand-context').hidden=kind==='kilo'||!workspace()?.brand;
+    get('assistant-brand-context').hidden=kind==='kilo'||!get('assistant-brand-context').textContent;
     const mode=online?'online':kind==='template'?'template':'local';
     for(const button of form.querySelectorAll('[data-ai-mode]'))button.setAttribute('aria-pressed',String(button.dataset.aiMode===mode));
     get('assistant-text-connection').textContent=!online?'':connected && connected!=='expired'

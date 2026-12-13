@@ -350,6 +350,22 @@
               <p id="brand-media-status" class="hint" role="status"></p><button>Salva identità</button>
             </form>
           </details>
+          <details id="sources-settings" hidden><summary>Fonti web e social</summary>
+            <p class="hint">Aggiungi il sito, i profili pubblici o un Linktree. Controlla gli spunti prima di usarli nell’Assistente e nelle nuove grafiche.</p>
+            <form id="source-preview-form" class="flow">
+              <label>Indirizzo pubblico<input name="url" type="url" required maxlength="1500" placeholder="https://"></label>
+              <div class="actions"><button>Analizza pagina</button><button type="button" class="quiet" id="source-add">Aggiungi senza analizzare</button></div>
+            </form>
+            <p id="source-status" role="status"></p><div id="source-preview" class="card flow" hidden></div>
+            <form id="source-settings-form" class="flow">
+              <h3>Fonti selezionate</h3><div id="source-list"></div>
+              <label>Spunti per testi e campagne<textarea name="brief" rows="3" maxlength="1200"></textarea></label>
+              <label>Direzione fotografica<textarea name="visual" rows="2" maxlength="650"></textarea></label>
+              <label>Composizione suggerita<select name="layout"><option value="">Automatica</option><option value="cover">Copertina fotografica</option><option value="editorial">Pagina editoriale</option><option value="product">Vetrina e offerta</option></select></label>
+              <div class="pair"><label>Colore di fondo ispirato alle fonti<input name="background" maxlength="7" placeholder="#124951" pattern="#[0-9A-Fa-f]{6}"></label><label>Colore di accento ispirato alle fonti<input name="accent" maxlength="7" placeholder="#ffd66b" pattern="#[0-9A-Fa-f]{6}"></label></div>
+              <button>Salva fonti e ispirazione</button>
+            </form>
+          </details>
           <details><summary>Uso offline</summary>
             <p>La copia di lavoro è cifrata su questo dispositivo. Le modifiche in coda vengono inviate al rientro online con la sessione attiva.</p>
             <label>Passphrase offline<input id="vault-passphrase" type="password" minlength="12" placeholder="Almeno 12 caratteri"></label>
