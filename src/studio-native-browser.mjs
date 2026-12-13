@@ -929,6 +929,8 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   async function loadWorkspace(id) {
     resetBackup();
     const version=++workspaceVersion;historyVersion++;requestVersion++;
+    get('campaigns').replaceChildren();
+    get('campaign-search-status').textContent='';
     if (!id) {get('workspace-panels').hidden=true;return;}
     const company=await api('aziende/'+id);
     if(version!==workspaceVersion)return;
