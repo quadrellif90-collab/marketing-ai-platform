@@ -432,6 +432,11 @@ try {
   await page.getByRole('button',{name:'Genera immagine',exact:true}).click();
   await page.getByText('Immagine pronta per la revisione.').waitFor();
   assert.equal(providerCalls,1);
+  company.catalog[0].price=33000;
+  await page.getByRole('button',{name:'Apri nel laboratorio campagne',exact:true}).click();
+  await page.getByText('La voce di listino è cambiata. Selezionala di nuovo prima di usare questa offerta.').waitFor();
+  assert.equal(await page.locator('#builder').isVisible(),false);
+  company.catalog[0].price=32000;
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Apri nel laboratorio campagne',exact:true}).click();
   await page.getByText(/Campagna pronta da rivedere/).waitFor();

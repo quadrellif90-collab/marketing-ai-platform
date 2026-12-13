@@ -119,3 +119,6 @@ La revisione `bc49ca1` è online su Appwrite Free, deployment `6b1d7ca6ea75c650d
 ## 13 dicembre 2026 · Dal listino alla campagna con l’Assistente
 
 L’avvio dal listino prepara il brief con obiettivo, canale e strategia. Il confronto richiede prezzo inferiore e comparabilità dichiarata. L’Assistente conserva i dati strutturati e passa testo, immagine e fonte al Laboratorio. La pubblicazione conserva i controlli esistenti. Il collaudo con l’offerta commerciale effettiva del titolare resta distinto dalle prove sintetiche.
+
+
+La funzione Appwrite Free esegue `5a2a38f` (deployment `6b1e44965c8efa648db8`). Passano 40 test Node e la suite Chromium, che verifica anche il blocco se il prezzo di listino cambia prima del passaggio al Laboratorio. In HTTPS, due aziende sintetiche con settori turismo e commercio hanno creato il piano, salvato la bozza, scaricato il kit e pubblicato. La richiesta turistica è stata attribuita al link WhatsApp e portata a Confermata. La pagina pubblica reale di Spiaggia 55 è raggiungibile. Il PC Windows era offline.
