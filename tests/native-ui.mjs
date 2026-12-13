@@ -626,7 +626,7 @@ try {
   await profileForm.getByRole('button',{name:'Salva profilo',exact:true}).click();
   await page.getByText('Profilo salvato.',{exact:true}).waitFor();
   const center=company.profiles[0].id;
-  assert.equal(await profileForm.getByRole('link',{name:'Apri la pagina pubblica'}).getAttribute('href'),origin+'/laboratorio/sede/'+id+'/'+center);
+  assert.equal(await profileForm.getByRole('link',{name:'Apri la pagina pubblica'}).getAttribute('href'),'/laboratorio/sede/'+id+'/'+center);
   await page.locator('#edit-campaign-profile').selectOption('');
   await profileForm.getByLabel('Nome del marchio o della sede',{exact:true}).fill('Sede Mare');
   await profileForm.getByRole('button',{name:'Salva profilo',exact:true}).click();
