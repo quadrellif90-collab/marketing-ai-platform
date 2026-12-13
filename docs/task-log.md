@@ -215,3 +215,7 @@ Offerta, obiettivo e canale sono i campi principali. Motore attivo, dettagli di 
 ## 13 dicembre 2026 · Laboratorio campagne mobile
 
 La grafica precede i campi su mobile. Post e Storia cambiano l’anteprima mentre Formato da salvare determina il JPEG della campagna. Pagina pubblica apre il dialogo con lo snapshot della bozza. Offline il dialogo è in sola lettura. Su Appwrite Free è attivo `1b1e143` (deployment `6b1f18d3c4a8374000ac`). Passano 50 test Node e la suite Chromium. In HTTPS, su viewport iPhone, verificati anteprima Storia, pubblicazione del Post identico al JPEG del dialogo e arrivo della richiesta nel CRM. Rimossi account e record sintetici. Resta la prova con il titolare su iPhone reale.
+
+## 13 dicembre 2026 · Locandine Manifesto
+
+Manifesto separa immagine e testo, usa i colori del marchio e mette in evidenza il risparmio soltanto quando il confronto di listino lo consente. La cornice segue il formato e la proporzione della foto. Nella storia i bordi superiori e inferiori riservano spazio ai controlli del social. Su Appwrite Free è attivo `984b5f8` (deployment `6b1f1e8fccc83fbd4d28`). Passano 51 test Node. In produzione, con viewport iPhone, verificati salvataggio, riapertura, download e pubblicazione per balneare e ristorazione, oltre alle richieste CRM. Rimossi i dati sintetici. Gli esempi usano le foto dimostrative già pronte.
