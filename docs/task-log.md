@@ -156,3 +156,13 @@ Le fonti selezionate si analizzano insieme con un riepilogo, un risultato apribi
 
 
 La funzione Appwrite Free esegue `a44bdba` (deployment `6b1e6c422e3a3ff179a5`). Passano 44 test Node e la suite Chromium, incluso un risultato leggibile e uno da consultare manualmente nella stessa analisi. Il collaudo HTTPS ha analizzato Linktree e Spiagge.it in parallelo e ripristinato il file cifrato in una seconda azienda, confermando ripetizione idempotente e rifiuto della sovrascrittura. Rimossi i dati sintetici. Verificati la pagina pubblica di Spiaggia 55, entrambi i redirect Cloudflare verso Appwrite e il recupero sul dominio precedente. Il PC Windows era offline. Rimane distinto il ripristino amministrativo di CRM, membri, memoria AI e credenziali.
+
+## 13 dicembre 2026 · Collaudo complessivo
+
+La produzione Appwrite Free esegue `a44bdba`. Passano il controllo sintattico, 44 test Node, la suite browser nativa, la suite browser dello stack precedente e 7 file SQL su PostgreSQL 17 isolato. Il ripristino PostgreSQL da dump cifrato verifica gli stessi conteggi prima e dopo. Il controllo opzionale VoltAgent passa su tre casi sintetici. Il Service Worker della PWA ricarica l’interfaccia senza rete.
+
+In HTTPS, con account e aziende sintetici, sono passati accesso, isolamento, ruoli, approvazione da una seconda persona, pubblicazione, attribuzione della richiesta, CRM e archiviazione. MCP è stato provato con token Appwrite effettivi e con un ruolo privo di accesso all’azienda. Con un browser mobile a connessione interrotta è stata verificata la coda cifrata e la sincronizzazione con conservazione di entrambe le versioni dopo una modifica concorrente. Ripristinate inoltre fonti e ispirazione da un file cifrato in una seconda azienda, senza sovrascrivere una configurazione esistente.
+
+Controllati pagina pubblica reale di Spiaggia 55, i due redirect Cloudflare, entrambe le rotte di recupero e i cataloghi pubblici OpenRouter, Kilo e AI Horde. OAuth e il callback Meta sono simulati nelle suite. GitHub conserva i sorgenti e non aveva esecuzioni Actions sul commit testato. Il connettore Supabase non era disponibile per verificare il progetto legacy in produzione. Il PC Windows era offline. Restano da provare account personali dei provider, uso sul PC personale e ripristino amministrativo nativo di CRM, membri, memoria AI e credenziali.
+
+Stable Diffusion sulla CPU del workspace ha generato dall’Assistente un JPEG 512 × 512 in 463 secondi. Il Laboratorio ha prodotto il kit, pubblicato la pagina sintetica e confermato una richiesta attribuita al link WhatsApp. Il percorso è passato anche per l’azienda commerciale di prova. Rimossi tutti gli account e i dati sintetici del collaudo HTTPS. Nessuna modifica applicativa richiesta.
