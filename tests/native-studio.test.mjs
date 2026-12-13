@@ -693,6 +693,31 @@ test('editorial portraits fill their own frame without obscuring the campaign co
   }
 });
 
+test('poster distinguishes the verified discount and keeps long copy readable in every format',()=>{
+  const graphics=campaignGraphics(),engine=offerEngine();
+  const offer=engine.build({...input,comparable:true});
+  assert.deepEqual(graphics.amounts(offer,'experience',engine.euro),{});
+  assert.deepEqual(graphics.amounts({...offer,saving:null},'savings',engine.euro),{price:engine.euro(27900)});
+  const amounts=graphics.amounts(offer,'savings',engine.euro);
+  assert.deepEqual(graphics.normalize({layout:'poster'}).layout,'poster');
+  for(const [width,height] of [[1080,1350],[1080,1080],[1080,1920],[1200,628]]){
+    const calls=[];
+    const noop=()=>{};
+    const ctx={fillRect:noop,measureText:text=>({width:text.length*(Number.parseFloat(ctx.font.split(' ')[1])||15)*.56}),
+      save:noop,restore:noop,beginPath:noop,rect:noop,clip:noop,drawImage:noop,
+      fillText:(value,x,y,max)=>calls.push({value,x,y,max,size:Number.parseFloat(ctx.font.split(' ')[1])})};
+    graphics.draw({getContext:()=>ctx},{layout:'auto',width,height,image:{width:600,height:900},brand:'Spiaggia Campione',
+      title:'Una settimana di relax sulla costa con tutta la famiglia',benefit:'Ombrellone e due lettini',
+      period:'Dal 7 al 13 giugno',callToAction:'Verifica la disponibilità in spiaggia',...amounts});
+    for(const text of calls){
+      assert.ok(text.x>=0&&text.x+text.max<=width&&text.y>=0&&text.y+text.size<=height);
+    }
+    assert.equal(calls.filter(item=>item.value===amounts.saving).length,1);
+    assert.equal(calls.filter(item=>item.value===amounts.price).length,1);
+    if(height===1920)assert.ok(calls.at(-1).y+calls.at(-1).size<height*.88);
+  }
+});
+
 test('campaign profiles override only selected identity and preserve dedicated catalogs and backups',async()=>{
   const {campaignProfiles}=await import('../src/campaign-profiles.mjs');
   const {brandSources}=await import('../src/brand-sources.mjs');

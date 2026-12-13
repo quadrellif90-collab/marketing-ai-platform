@@ -1,5 +1,5 @@
 export function campaignGraphics() {
-  const layouts=['auto','cover','editorial','product'];
+  const layouts=['auto','cover','editorial','product','poster'];
   const formats=['feed','square','story','wide'];
   const maxSource=120000;
   const fits=['auto','cover','contain'];
@@ -28,11 +28,15 @@ export function campaignGraphics() {
     if(mode==='savings'&&offer&&(!publication||publication===defaultVariant))return offer.trim().slice(0,120);
     return (publication||offer||'').trim().slice(0,120);
   }
+  function amounts(offer,mode,euro) {
+    if(mode!=='savings'||offer?.price==null)return {};
+    return {price:euro(offer.price),...(offer.saving>0?{saving:'Risparmi '+euro(offer.saving)}:{})};
+  }
 
   function draw(canvas,options) {
-    const {width:w,height:h,image,title,brand,logo,identity,direction,benefit,period,callToAction,price}=options;
+    const {width:w,height:h,image,title,brand,logo,identity,direction,benefit,period,callToAction,price,saving}=options;
     const {layout,x,y,fit='auto'}=normalize(options);
-    const style=layout==='auto'?(direction?.type==='product'?'product':'cover'):layout;
+    const style=layout==='auto'?(saving?'poster':direction?.type==='product'?'product':'cover'):layout;
     const ctx=canvas.getContext('2d');
     canvas.width=w;canvas.height=h;
     const wide=w/h>1.3,story=h/w>1.5;
@@ -91,7 +95,7 @@ export function campaignGraphics() {
         ctx.drawImage(logo,left,top,logo.width*scale,logo.height*scale);
       }else label(brand,left,top,width,height*.68,color,750);
     }
-    function composition(left,top,width,height,{ink,highlight,position='middle',maxFont=.122}={}) {
+    function composition(left,top,width,height,{ink,highlight,position='middle',maxFont=.122,poster=false}={}) {
       const rule=unit*.004;
       const small=unit*.031;
       const supporting=benefit?.trim();
@@ -100,7 +104,8 @@ export function campaignGraphics() {
       const footerHeight=callToAction?small*2.45:0;
       const topHeight=eyebrow?small*1.9:rule*4;
       const benefitHeight=supporting?small*3.2:0;
-      const priceHeight=withPrice?small*2.57:0;
+      const stackPrice=poster&&saving&&width<small*15;
+      const priceHeight=withPrice?small*(stackPrice?4.45:poster?3.05:2.57):0;
       let size=Math.floor(Math.min(unit*maxFont,width*.22));
       let lines=[];
       for(;size>=15;size=Math.floor(size*.91)){
@@ -129,18 +134,61 @@ export function campaignGraphics() {
         at+=benefitHeight;
       }
       if(withPrice){
-        label(price,left,at+small*.24,width,small*1.30,ink,800);
+        if(poster){
+          const priceSize=small*1.82;
+          ctx.font='800 '+Math.round(priceSize)+'px '+text;
+          const priceWidth=Math.min(width*.60,ctx.measureText(price).width);
+          label(price,left,at+small*.19,saving&&!stackPrice?priceWidth:width,priceSize,ink,800);
+          if(saving){
+            const badgeLeft=stackPrice?left:left+priceWidth+small*.55;
+            const badgeTop=at+small*(stackPrice?2.45:.35);
+            const badgeWidth=left+width-badgeLeft;
+            ctx.font='750 '+Math.round(small*.95)+'px '+text;
+            const pillWidth=Math.min(badgeWidth,ctx.measureText(saving).width+small*1.22);
+            rect(highlight,badgeLeft,badgeTop,pillWidth,small*1.57);
+            label(saving,badgeLeft+small*.60,badgeTop+small*.23,Math.max(1,pillWidth-small*1.20),small*.95,contrast(highlight),750);
+          }
+        }else label([price,saving].filter(Boolean).join(' · '),left,at+small*.24,width,small*1.30,ink,800);
         at+=priceHeight;
       }
       if(callToAction){
         ctx.font='750 '+Math.round(small*.92)+'px '+text;
         const ctaWidth=Math.min(width,ctx.measureText(callToAction).width+small*1.42);
-        ctx.fillStyle=highlight;ctx.beginPath();
-        ctx.roundRect(left,at+small*.30,ctaWidth,small*1.77,small*.88);ctx.fill();
-        label(callToAction,left+small*.68,at+small*.63,Math.max(1,ctaWidth-small*1.36),small*.92,contrast(highlight),750);
+        if(poster){
+          rect(highlight,left,at+small*.46,small*.14,small*1.20);
+          label(callToAction,left+small*.45,at+small*.44,width-small*.45,small,ink,750);
+        }else{
+          ctx.fillStyle=highlight;ctx.beginPath();
+          ctx.roundRect(left,at+small*.30,ctaWidth,small*1.77,small*.88);ctx.fill();
+          label(callToAction,left+small*.68,at+small*.63,Math.max(1,ctaWidth-small*1.36),small*.92,contrast(highlight),750);
+        }
       }
     }
     ctx.textBaseline='top';
+    if(style==='poster'){
+      rect(dark,0,0,w,h);
+      const ink=contrast(dark);
+      const inset=pad*.76;
+      const safeTop=story?h*.11:inset;
+      const safeBottom=story?h*.12:inset;
+      const split=Boolean(image&&(wide||(!story&&fit!=='cover'&&image.width/image.height<.82)));
+      const textWidth=split?w*.52-inset*1.7:w-inset*2;
+      const frame=split?{left:w*.52,top:inset,width:w*.48-inset,height:h-inset*2}:
+        {left:inset,top:safeTop+unit*.064,width:w-inset*2,height:h*(story?.53:.49)-safeTop};
+      brandMark(inset,safeTop,textWidth,ink);
+      if(image){
+        const placed=imagePlacement(image.width,image.height,frame.width,frame.height,fit,true);
+        if(placed.preserve){
+          frame.left+=split?frame.width-placed.width:placed.left;
+          frame.top+=placed.top;frame.width=placed.width;frame.height=placed.height;
+          ctx.drawImage(image,frame.left,frame.top,frame.width,frame.height);
+        }else photo(frame.left,frame.top,frame.width,frame.height);
+        rect(accent,frame.left-unit*.016,frame.top,unit*.016,frame.height);
+      }
+      const start=image&&!split?frame.top+frame.height+unit*.039:safeTop+unit*.09;
+      composition(inset,start,textWidth,h-start-safeBottom,{ink,highlight:accent,maxFont:.131,poster:true});
+      return;
+    }
     if(style==='editorial'){
       rect(paper,0,0,w,h);
       const frame=wide?{left:w*.51,top:pad,width:w*.49-pad,height:h-pad*2}:
@@ -211,5 +259,5 @@ export function campaignGraphics() {
       {ink,highlight:accent,position:'bottom',maxFont:wide?.136:.124});
   }
 
-  return {normalize,draw,maxSource,imagePlacement,headline};
+  return {normalize,draw,maxSource,imagePlacement,headline,amounts};
 }

@@ -735,6 +735,11 @@ try {
   await page.getByRole('button',{name:'Apri nel laboratorio campagne',exact:true}).click();
   await page.getByText(/Campagna pronta da rivedere/).waitFor();
   assert.equal(await page.locator('#brief [name=goal]').inputValue(),'sell');
+  if(!await page.locator('#art-layout').isVisible())await page.getByText('Composizione e taglio',{exact:true}).click();
+  await page.locator('#art-layout').selectOption({label:'Manifesto'});
+  await page.getByRole('button',{name:'Salva bozza',exact:true}).click();
+  await page.getByText('Bozza salvata.',{exact:true}).waitFor();
+  assert.equal([...campaigns.values()].at(-1).creative.layout,'poster');
   assert.deepEqual(errors,[]);
   console.log('Studio55 UI: backup, mobile navigation, AI connections, campaign kit, offline conflicts, profile switching, public page settings and team assignments passed. '+artifacts);
 } finally {

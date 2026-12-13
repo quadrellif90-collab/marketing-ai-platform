@@ -25,7 +25,7 @@ export function brandSources() {
       links.push({url,label:clean(entry.label,80)||new URL(url).hostname});
       seen.add(url);
     }
-    const layout=['cover','editorial','product'].includes(input.layout)?input.layout:'';
+    const layout=['cover','editorial','product','poster'].includes(input.layout)?input.layout:'';
     const color=value=>typeof value==='string'&&/^#[a-f0-9]{6}$/i.test(value)?value.toLowerCase():'';
     return {links,brief:clean(input.brief,1200),visual:clean(input.visual,650),layout,
       background:color(input.background),accent:color(input.accent)};

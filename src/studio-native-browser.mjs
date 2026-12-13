@@ -275,12 +275,10 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       return;
     }
     const fields=input();
-    let price='';
+    let amounts={};
     try {
       const offer=engine.build(fields,campaignProfile());
-      if(variant.id==='savings'&&offer.price!==null){
-        price=offer.saving===null?engine.euro(offer.price):engine.euro(offer.price)+' · Risparmi '+engine.euro(offer.saving);
-      }
+      amounts=graphics.amounts(offer,variant.id,engine.euro);
     } catch { /* The brief may still be incomplete while typing. */ }
     const current=result?.variants.find(item=>item.id===variant.id);
     const graphicHeadline=graphics.headline(artHeadline.value.trim(),variant.headline,fields.offer,current?.headline,variant.id);
@@ -288,7 +286,8 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     const callToAction=get('booking').checked?bookingLabel():variant.cta?.replace(/\.$/,'');
     graphics.draw(canvas,{...artSettings(),width,height,title:graphicHeadline,brand:fields.brand,
       mode:variant.id,image:picture||brandPhoto,identity:artIdentity(),logo:logoBitmap,direction:campaignProfile().creative,
-      benefit:fields.benefit?.trim(),period:fields.period?.trim(),callToAction,price});
+      benefit:fields.benefit?.trim()||fields.custom?.find(field=>field.value)?.value,
+      period:fields.period?.trim(),callToAction,...amounts});
   }
   function select(mode) {
     const changed=active&&active.id!==mode;
