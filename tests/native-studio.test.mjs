@@ -178,6 +178,33 @@ test('legacy workshop links preserve public windows and original copy without in
   assert.equal((await request('campagna/expired')).status,404);
 });
 
+test('public profile index is opt-in and only lists active campaigns from its own profile',async t=>{
+  let enabled=false;
+  const record=($id,payload)=>({$id,payload:JSON.stringify(payload)});
+  const item={status:'published',profileId:'harbour',title:'Menu & terrazza',copy:'Campagna pubblica'};
+  t.mock.method(globalThis,'fetch',(raw)=>{
+    const url=new URL(raw);
+    if(url.pathname.endsWith('/studio-workspaces/rows/team'))return Response.json(record('team',{
+      name:'Azienda',profiles:[{id:'harbour',name:'Porto <Nord>',publicPage:enabled,brand:{decisions:'Nota riservata'}}]}));
+    assert.match(url.pathname,/studio-campaigns\/rows$/);
+    const filters=url.searchParams.getAll('queries[]').map(JSON.parse);
+    assert.deepEqual(filters.find(query=>query.attribute==='studio')?.values,['team']);
+    if(filters.some(query=>query.method==='offset'))return Response.json({rows:[]});
+    return Response.json({rows:[record('active',item),record('base',{...item,profileId:undefined,title:'Base'}),
+      record('other',{...item,profileId:'centre',title:'Altra sede'}),record('draft',{...item,status:'draft',title:'Bozza riservata'}),
+      record('expired',{...item,endsAt:'2000-01-01',title:'Scaduta'}),record('scheduled',{...item,startsAt:'2100-01-01',title:'Futura'})]});
+  });
+  assert.equal((await request('sede/team/harbour')).status,404);
+  enabled=true;
+  const page=await request('sede/team/harbour?canale=instagram');
+  assert.equal(page.status,200);
+  const html=await page.text();
+  assert.match(html,/Porto &lt;Nord&gt;/);
+  assert.match(html,/campagna\/active\?canale=instagram">Menu &amp; terrazza/);
+  assert.doesNotMatch(html,/Nota riservata|Base|Altra sede|Bozza riservata|Scaduta|Futura/);
+  assert.equal((await request('sede/team/harbour?pagina=2')).status,404);
+});
+
 test('AI profile stores ciphertext, isolates accounts and uses a saved credential only on the free gateway',async t=>{
   const {aiProfiles,aiSettings,rewriteOnline}=await import('../src/native-ai.mjs');
   const records=new Map();

@@ -211,6 +211,14 @@
 }
 .public.studio-app main { padding-block: clamp(2rem,7vw,5rem); }
 .public.studio-app article + article { margin-top: 1rem; }
+.public.profile-index main {max-width:1080px}
+.profile-index header {margin-bottom:clamp(1.25rem,4vw,3rem);padding-bottom:1.35rem;border-bottom:1px solid var(--line)}
+.profile-index-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:1rem}
+.public.profile-index article {margin:0;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column}
+.profile-index article img {width:100%;aspect-ratio:4/3;object-fit:contain;background:var(--line);margin:.55rem 0 1rem;order:-1}
+.profile-index article p {margin:0;color:var(--muted)}
+.profile-index h2 a {text-underline-offset:.2em}
+.profile-index nav {display:flex;gap:1rem;flex-wrap:wrap;margin-top:1.6rem}
 .public.studio-app input, .public.studio-app textarea { margin-block-end: .45rem; }
 .studio-app fieldset {min-width:0;border:1px solid var(--line);border-radius:.6rem;padding:.75rem}
 .studio-app legend {padding:0 .35rem;font-weight:650}

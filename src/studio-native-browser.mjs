@@ -965,12 +965,17 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   function loadProfileForm() {
     profileForm.reset();
     const profile=profiles.find(studio,profileEdit.value);
+    const publicLink=get('campaign-profile-public-link');
+    publicLink.hidden=profile?.publicPage!==true;
+    if(publicLink.hidden)publicLink.removeAttribute('href');
+    else publicLink.href='/laboratorio/sede/'+encodeURIComponent(studio.id)+'/'+encodeURIComponent(profile.id);
     if(!profile)return;
     for(const [key,value] of Object.entries({...profile.brand,...profile.inspiration,name:profile.name,action:profile.action??''})){
       if(!['logo','approvedPhoto','links'].includes(key)&&profileForm.elements[key])profileForm.elements[key].value=value;
     }
     profileForm.elements.links.value=(profile.inspiration?.links??[]).map(link=>link.url).join('\n');
     profileForm.elements.ownCatalog.checked=Array.isArray(profile.catalog);
+    profileForm.elements.publicPage.checked=profile.publicPage===true;
   }
   function paintProfiles(editID='') {
     profilePicker.replaceChildren(el('option','Profilo aziendale di base'));profilePicker.firstElementChild.value='';
@@ -1018,6 +1023,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     }
     data.links=String(data.links??'').split(/\r?\n/).map(url=>url.trim()).filter(Boolean).map(url=>({url}));
     data.ownCatalog=data.ownCatalog==='on';
+    data.publicPage=data.publicPage==='on';
     const saved=await api('aziende/'+company.id+'/profili/'+id,'PUT',{...data,version:company.updatedAt});
     if(studio!==company)return;
     profileDraftID=crypto.randomUUID();

@@ -24,7 +24,7 @@ if (bindings.APPWRITE_FUNCTION_API_ENDPOINT && new URL(bindings.APPWRITE_FUNCTIO
 
 const limit=1_200_000;
 const sessionCookie='__Host-studio55';
-const hostedRoutes=/^\/laboratorio\/(api\/|p\/|campagna\/)/;
+const hostedRoutes=/^\/laboratorio\/(api\/|p\/|sede\/|campagna\/)/;
 async function proxyAppwrite(req,res,url,body) {
   const readonly=req.method==='GET'||req.method==='HEAD';
   const source=req.headers.origin;

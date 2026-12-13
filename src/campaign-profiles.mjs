@@ -23,6 +23,7 @@ export function campaignProfiles(sourceConfig) {
     const inspiration=sourceConfig({...data,links:Array.isArray(data.links)?data.links:[]});
     const action=clean(data.action,70);
     return {id,name,brand,inspiration,...(action?{action}:{}),
+      ...((data.publicPage??previous.publicPage)===true?{publicPage:true}:{}),
       ...(data.ownCatalog===true?{catalog:previous.catalog??[]}:{})};
   }
   function find(company,id) {
