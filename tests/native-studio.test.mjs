@@ -560,3 +560,24 @@ test('graphic headline avoids duplicating verified savings and automatic crop pr
   assert.equal(cover.preserve,false);
   assert.equal(cover.top,-460);
 });
+
+test('campaign profiles override only selected identity and preserve dedicated catalogs and backups',async()=>{
+  const {campaignProfiles}=await import('../src/campaign-profiles.mjs');
+  const {brandSources}=await import('../src/brand-sources.mjs');
+  const source=brandSources(),profiles=campaignProfiles(source.config);
+  const base={id:'team-qa',name:'Azienda QA',brand:{tone:'Familiare',background:'#112233'},catalog:[{name:'Comune',price:1200}]};
+  const center=profiles.normalize('center',{name:'Centro',tone:'Essenziale',ownCatalog:true,layout:'cover',action:'Prenota in centro'},
+    {catalog:[{name:'Mezzogiorno',price:2500}]});
+  const shore=profiles.normalize('shore',{name:'Mare'});
+  const company={...base,profiles:[center,shore]};
+  assert.deepEqual(profiles.effective(company,'center').brand,{tone:'Essenziale',background:'#112233'});
+  assert.equal(profiles.effective(company,'center').action,'Prenota in centro');
+  assert.equal(profiles.catalog(company,'center')[0].name,'Mezzogiorno');
+  assert.equal(profiles.catalog(company,'shore')[0].name,'Comune');
+  assert.throws(()=>profiles.catalogForWrite(company,'foreign'),/non disponibile/);
+  const backup=workspaceBackup(source.config,profiles.portable);
+  const result=backup.build({...company,brand:{...company.brand,accent:'#ddeeff'}},
+    [{id:'draft-1',title:'Prova',profileId:'center'}],businessWorkspace().config);
+  assert.equal(result.campaigns[0].profileId,'center');
+  assert.equal(result.settings.profiles[0].catalog[0].price,2500);
+});

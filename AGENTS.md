@@ -92,3 +92,6 @@ L’analisi da Fonti web e social riusa la stessa anteprima HTTPS, con al massim
 
 
 Mantieni distinti il titolo pubblico e l’eventuale titolo breve grafico. La vetrina e la pagina editoriale proteggono la foto dall’eccesso di ritaglio in modalità automatica. Per una grafica già salvata, conserva lo snapshot e richiedi una ricomposizione esplicita se l’utente vuole usare il renderer nuovo.
+
+
+I profili di campagna vivono nel workspace Appwrite, con dati aziendali ereditati quando i campi sono vuoti. Il server valida l’ID per azienda, mantiene immutabile il legame della campagna e verifica il prezzo sul listino del profilo. Le code foto usano uno slot per account, azienda e profilo. Le autorizzazioni restano per Team. Mantieni compatibili la campagna storica senza profilo e il ripristino dei riferimenti da backup.

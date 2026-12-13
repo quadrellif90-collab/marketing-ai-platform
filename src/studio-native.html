@@ -38,7 +38,7 @@
     <section id="studio" hidden>
       <div class="workspace-bar">
         <div><p id="sector" class="eyebrow">Studio operativo</p><h1 id="workspace-name">Laboratorio campagne</h1></div>
-        <div class="workspace-tools"><label>Azienda<select id="workspaces"></select></label><button id="new-workspace" type="button" class="quiet">Nuova azienda</button></div>
+        <div class="workspace-tools"><label>Azienda<select id="workspaces"></select></label><label id="campaign-profile-field" hidden>Profilo di campagna<select id="campaign-profile"></select></label><button id="new-workspace" type="button" class="quiet">Nuova azienda</button></div>
       </div>
       <form id="workspace-form" class="card compact" hidden><label>Nome dell’azienda<input name="name" required maxlength="80" placeholder="Es. Spiaggia 55 Bellaria"></label><label>Settore<input name="sector" list="workspace-sectors" maxlength="100" placeholder="Es. Ristorazione"></label><datalist id="workspace-sectors"></datalist><button>Crea azienda</button><button type="button" id="cancel-workspace" class="quiet">Annulla</button></form>
       <section id="workspace-panels" hidden>
@@ -342,6 +342,26 @@
             </form>
             <ul id="saved-recipe-list"></ul>
           </details>
+          <details id="campaign-profile-settings" hidden><summary>Profili di campagna</summary>
+            <p class="hint">Crea un profilo per ogni marchio o sede. I campi vuoti usano l’identità e le fonti aziendali. Puoi usare il listino aziendale o crearne uno per il profilo.</p>
+            <label>Profilo da configurare<select id="edit-campaign-profile"></select></label>
+            <form id="campaign-profile-form" class="flow">
+              <label>Nome del marchio o della sede<input name="name" maxlength="80" required></label>
+              <div class="pair"><label>Tono<input name="tone" maxlength="160"></label><label>Pubblico abituale<input name="audience" maxlength="160"></label></div>
+              <label>Invito all’azione<input name="action" maxlength="70" placeholder="Es. Richiedi un tavolo in centro"></label>
+              <div class="pair"><label>Colore di fondo<input name="background" maxlength="7" pattern="#[0-9A-Fa-f]{6}" placeholder="#124951"></label><label>Colore di accento<input name="accent" maxlength="7" pattern="#[0-9A-Fa-f]{6}" placeholder="#ffd66b"></label></div>
+              <label>Composizione<select name="layout"><option value="">Usa impostazione aziendale</option><option value="cover">Copertina fotografica</option><option value="editorial">Pagina editoriale</option><option value="product">Vetrina e offerta</option></select></label>
+              <label>Fonti del profilo, un link per riga<textarea name="links" rows="2" maxlength="6000"></textarea></label>
+              <label>Spunti per le campagne<textarea name="brief" rows="2" maxlength="1200"></textarea></label>
+              <label>Direzione fotografica<textarea name="visual" rows="2" maxlength="650"></textarea></label>
+              <div class="pair"><label>Logo del profilo<input name="logo" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Foto autorizzata del profilo<input name="approvedPhoto" type="file" accept="image/jpeg,image/png,image/webp"></label></div>
+              <label class="inline"><input name="removeLogo" type="checkbox"> Usa il logo aziendale</label>
+              <label class="inline"><input name="removePhoto" type="checkbox"> Usa la foto aziendale</label>
+              <label class="inline"><input name="ownCatalog" type="checkbox"> Usa un listino dedicato a questo profilo</label>
+              <button>Salva profilo</button>
+              <p id="campaign-profile-status" role="status"></p>
+            </form>
+          </details>
           <details id="brand-settings"><summary>Identità aziendale</summary>
             <form id="brand-form" class="flow">
               <div class="pair"><label>Tono<input name="tone" maxlength="160"></label><label>Pubblico abituale<input name="audience" maxlength="160"></label></div>
@@ -401,6 +421,7 @@
               <label id="backup-brand-option" class="inline" hidden><input id="backup-brand" type="checkbox"> Ripristina identità visiva e tono di voce</label>
               <label id="backup-business-option" class="inline" hidden><input id="backup-business" type="checkbox"> Ripristina regole di lavoro, settore e modelli</label>
               <label id="backup-inspiration-option" class="inline" hidden><input id="backup-inspiration" type="checkbox"> Ripristina fonti web e ispirazione</label>
+              <label id="backup-profiles-option" class="inline" hidden><input id="backup-profiles" type="checkbox"> Ripristina profili di campagna e listini dedicati</label>
               <p id="backup-settings-note" class="hint" hidden></p>
               <div class="actions">
                 <button id="backup-restore">Ripristina nell’azienda selezionata</button>

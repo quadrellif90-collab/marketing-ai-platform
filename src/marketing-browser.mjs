@@ -62,6 +62,10 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     });
     if(facts?.some(fact=>fact.value))get('assistant-sector-facts').open=true;
   }
+  let nextCursor='';
+  const scope=company=>company?company.id+(company.profileId?':'+company.profileId:''):null;
+  const visibleIn=company=>scope(workspace())===scope(company);
+  const photoPath=company=>'aziende/'+company.id+'/immagine-ai'+(company.profileId?'?profilo='+company.profileId:'');
   const canEdit=()=>['owner','admin','editor'].includes(workspace()?.role);
   function actions() {
     get('assistant-photo-generate').hidden=!canEdit();
@@ -129,9 +133,10 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const id=company.id;
     get('assistant-generate-actions').hidden=!canEdit();
     get('assistant-readonly').hidden=canEdit();
-    if(activeWorkspace!==id) {
-      photoRun?.abort();
-      activeWorkspace=id;photoJob=null;get('assistant-photo-forget').hidden=true;records=[];selected=null;current=null;pending=null;clearImage();form.reset();
+    if(activeWorkspace!==scope(company)) {
+      photoRun?.abort();photoRun=null;
+      get('assistant-photo-generate').disabled=false;get('assistant-image-only').disabled=false;
+      nextCursor='';activeWorkspace=scope(company);photoJob=null;get('assistant-photo-forget').hidden=true;records=[];selected=null;current=null;pending=null;clearImage();form.reset();
       applyPreferences(ai().preferences);
       get('assistant-result').hidden=true;get('assistant-save').hidden=true;
       renderHistory();showOffer(null);
@@ -140,21 +145,23 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     get('assistant-more').hidden=true;
     get('assistant-status').textContent=isOffline()?'Offline. I piani nuovi si possono esportare. La memoria aziendale richiede una connessione.':'';
     if(isOffline())return;
-    const cursor=more&&records.length?'?after='+records.at(-1).id:'';
+    const cursor=more&&nextCursor?'?after='+nextCursor:'';
     const items=await api('aziende/'+id+'/assistente'+cursor);
-    if(workspace()?.id!==id)return;
-    records=more?[...records,...items]:items;
+    if(!visibleIn(company))return;
+    const matches=items.filter(item=>(item.profileId??null)===(company.profileId??null));
+    nextCursor=items.length===20?items.at(-1).id:'';
+    records=more?[...records,...matches]:matches;
     renderHistory();
     actions();
     get('assistant-more').hidden=items.length!==20;
     if(canEdit()&&!photoRun&&!more){
-      const remote=await api('aziende/'+id+'/immagine-ai').catch(()=>null);
-      if(workspace()?.id!==id)return;
-      photoJob=remote||queuedPhoto(id);
+      const remote=await api(photoPath(company)).catch(()=>null);
+      if(!visibleIn(company))return;
+      photoJob=remote||queuedPhoto(company);
       get('assistant-photo-forget').hidden=!photoJob;
       if(photoJob){
         if((current?.id??null)!==photoJob.task || get('assistant-result').hidden)
-          show(items.find(item=>item.id===photoJob.task)??null);
+          show(records.find(item=>item.id===photoJob.task)??null);
         const queued=photoJob;
         if(queued.image)paintPhoto(new Blob([Uint8Array.from(atob(queued.image),c=>c.charCodeAt(0))],{type:'image/jpeg'}));
         else runPhoto('',null,queued).catch(error=>{imageStatus.textContent=error.message;});
@@ -164,10 +171,11 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
 
   async function updateMemory() {
     const item=pending;
-    if(!item||item.workspace!==workspace()?.id)return;
+    const company=workspace();
+    if(!item||item.workspace!==company?.id||(item.profileId??null)!==(company.profileId??null))return;
     if(isOffline())throw Error('Per aggiornare la memoria serve una connessione.');
     const saved=await api('aziende/'+item.workspace+'/assistente/'+item.id,'PUT',item);
-    if(workspace()?.id!==item.workspace)return;
+    if(!visibleIn(company))return;
     if(pending===item)pending=null;
     current=saved;
     get('assistant-save').hidden=true;
@@ -240,18 +248,19 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const company=workspace();
     if(!canEdit())throw Error('Permessi insufficienti.');
     const withPhoto=event.submitter?.value==='both';
-    if(withPhoto&&(photoRun||queuedPhoto(company.id)&&!queuedPhoto(company.id).image))throw Error('C’è già un’immagine in lavorazione per questa azienda.');
+    if(withPhoto&&(photoRun||queuedPhoto(company)&&!queuedPhoto(company).image))throw Error('C’è già un’immagine in lavorazione per questa azienda.');
     const settings=withPhoto?photoConfig():null;
     const raw=Object.fromEntries(new FormData(form));
     if(offerSetup){
       raw.goal=planner.goals[goalField.value];
       raw.offerSetup={...offerSetup,goal:goalField.value,price:priceField.value,comparable:comparableField.checked,strategy:strategyField.value};
     }
-    const {profile}=sector();
+    const {profile:sectorProfile}=sector();
+    const profile=company.action?{...sectorProfile,request:[company.action,...sectorProfile.request.slice(1)]}:sectorProfile;
     raw.facts=factFields.map(({title,field})=>({label:title.textContent,value:field.value}));
     const data=planner.brief(raw);
     const offer=data.offerSetup?await resolveOffer(data):null;
-    if(workspace()?.id!==company.id)return;
+    if(!visibleIn(company))return;
     const verifiedSaving=data.offerSetup?.strategy==='savings'?{
       prezzo:offerEngine.euro(offer.price),listino:offerEngine.euro(offer.list),risparmio:offerEngine.euro(offer.saving)
     }:undefined;
@@ -285,15 +294,15 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     }
     plan=planner.read(response,{minimumActions:3});
     } catch(error) {
-      if(workspace()?.id!==company.id)return;
+      if(!visibleIn(company))return;
       if(kind!=='template'){
         fallback.textContent='Il brief è conservato. Puoi correggere il collegamento o scegliere Bozza guidata.';
         fallback.hidden=false;
       }
       throw error;
     }
-    if(workspace()?.id!==company.id)return;
-    const entry={id:crypto.randomUUID(),workspace:company.id,brief:data,plan,note:raw.note,
+    if(!visibleIn(company))return;
+    const entry={id:crypto.randomUUID(),workspace:company.id,...(company.profileId?{profileId:company.profileId}:{}),brief:data,plan,note:raw.note,
       provider:['remote','kilo'].includes(kind)?'remote':kind==='template'?'template':'local'};
     show(entry);
     const visual=get('assistant-visual').value.trim()||plan.imagePrompt;
@@ -306,7 +315,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     pending=entry;
     get('assistant-save').hidden=false;
     await updateMemory();
-    if(withPhoto&&workspace()?.id===company.id)await runPhoto(visual,settings);
+    if(withPhoto&&visibleIn(company))await runPhoto(visual,settings);
   });
 
   bind(get('assistant-more'),'click',()=>load(true));
@@ -323,9 +332,9 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   bind(get('assistant-remove'),'click',async()=>{
     if(!current||pending||!records.some(record=>record.id===current.id))return;
     if(!confirm('Eliminare questo piano dalla memoria dell’azienda?'))return;
-    const id=workspace().id;
-    await api('aziende/'+id+'/assistente/'+current.id,'DELETE');
-    if(workspace()?.id!==id)return;
+    const company=workspace();
+    await api('aziende/'+company.id+'/assistente/'+current.id,'DELETE');
+    if(!visibleIn(company))return;
     selected=null;current=null;clearImage();
     get('assistant-result').hidden=true;
     await load();
@@ -337,27 +346,27 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     if(pending){pending=null;get('assistant-save').hidden=true;}
   });
   function queuedPhoto(company) {
-    if(company===activeWorkspace&&photoJob)return photoJob;
+    if(scope(company)===activeWorkspace&&photoJob)return photoJob;
     try {
-      const job=JSON.parse((owner()?localStorage.getItem('studio55-image-'+owner()+'-'+company):null)||sessionStorage.getItem('studio55-image-'+company));
+      const job=JSON.parse((owner()?localStorage.getItem('studio55-image-'+owner()+'-'+scope(company)):null)||sessionStorage.getItem('studio55-image-'+scope(company)));
       return imageProviders.validID(job?.id)?job:null;
     } catch {return null;}
   }
   async function rememberPhoto(company,job) {
-    if(workspace()?.id===company){
+    if(visibleIn(company)){
       photoJob=job;
       get('assistant-photo-forget').hidden=!job;
     }
     try {
-      if(job&&owner())localStorage.setItem('studio55-image-'+owner()+'-'+company,JSON.stringify({id:job.id,task:job.task}));
+      if(job&&owner())localStorage.setItem('studio55-image-'+owner()+'-'+scope(company),JSON.stringify({id:job.id,task:job.task}));
       else {
-        if(owner())localStorage.removeItem('studio55-image-'+owner()+'-'+company);
-        sessionStorage.removeItem('studio55-image-'+company);
+        if(owner())localStorage.removeItem('studio55-image-'+owner()+'-'+scope(company));
+        sessionStorage.removeItem('studio55-image-'+scope(company));
       }
     } catch { /* The current tab can still display the result. */ }
     if(!isOffline()&&ai().available){
-      try {await api('aziende/'+company+'/immagine-ai',job?'PUT':'DELETE',job??undefined);}
-      catch {if(workspace()?.id===company)notice('Coda salvata solo su questo dispositivo.',true);}
+      try {await api(photoPath(company),job?'PUT':'DELETE',job??undefined);}
+      catch {if(visibleIn(company))notice('Coda salvata solo su questo dispositivo.',true);}
     }
   }
   function paintPhoto(jpg) {
@@ -370,7 +379,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   }
   async function runPhoto(prompt,settings,queued) {
     if(photoRun)throw Error('Un’immagine è già in lavorazione.');
-    const company=workspace().id;
+    const company=workspace();
     const task=current?.id??null;
     if(queued && current && (queued.task??null)!==task)throw Error('Apri il piano associato per riprendere la generazione.');
     const controller=new AbortController();
@@ -378,11 +387,11 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     get('assistant-photo-generate').disabled=true;
     get('assistant-image-only').disabled=true;
     imageStatus.textContent='Creazione dell’immagine in corso…';
-    const sameView=()=>workspace()?.id===company&&(current?.id??null)===task;
+    const sameView=()=>visibleIn(company)&&(current?.id??null)===task;
     try {
       let result;
       if(queued)result={job:queued.id};
-      else if(settings.saved)result=await api('aziende/'+company+'/immagine-ai','POST',{prompt,model:settings.model});
+      else if(settings.saved)result=await api(photoPath(company),'POST',{prompt,model:settings.model});
       else result=await imageProviders.start(prompt,settings,controller.signal);
       let blob=result.image;
       if(result.job){
@@ -425,14 +434,16 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
       if(sameView()) imageStatus.textContent=error instanceof TypeError
         ?'Controlla la rete o che il motore locale sia in esecuzione.':error.message;
     } finally {
-      if(photoRun===controller)photoRun=null;
-      get('assistant-photo-generate').disabled=false;
-      get('assistant-image-only').disabled=false;
+      if(photoRun===controller){
+        photoRun=null;
+        get('assistant-photo-generate').disabled=false;
+        get('assistant-image-only').disabled=false;
+      }
     }
   }
   bind(get('assistant-photo-generate'),'click',async()=>{
     if(!canEdit())throw Error('Permessi insufficienti.');
-    const queued=queuedPhoto(workspace().id);
+    const queued=queuedPhoto(workspace());
     if(queued?.image)throw Error('Rimuovi la foto precedente dalla coda per generarne un’altra.');
     const prompt=imagePrompt.value.trim();
     if(!queued&&!prompt)throw Error('Inserisci la descrizione dell’immagine.');
@@ -440,7 +451,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   });
   bind(get('assistant-image-only'),'click',async()=>{
     if(!canEdit())throw Error('Permessi insufficienti.');
-    const pending=queuedPhoto(workspace().id);
+    const pending=queuedPhoto(workspace());
     const prompt=get('assistant-visual').value.trim();
     if(!prompt&&!pending)throw Error('Inserisci una descrizione visiva.');
     if(pending?.image)throw Error('Rimuovi la foto precedente dalla coda per generarne un’altra.');
@@ -455,7 +466,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   });
   bind(get('assistant-photo-forget'),'click',async()=>{
     if(photoRun)throw Error('Attendi il controllo in corso prima di rimuovere la coda.');
-    await rememberPhoto(workspace().id,null);clearImage();imageStatus.textContent='Riferimento rimosso.';
+    await rememberPhoto(workspace(),null);clearImage();imageStatus.textContent='Riferimento rimosso.';
   });
   bind(get('assistant-use'),'click',async()=>{
     if(!current)return;

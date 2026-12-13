@@ -1,3 +1,5 @@
+import { campaignProfiles } from '../src/campaign-profiles.mjs';
+import { brandSources } from '../src/brand-sources.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { mkdtemp, mkdir, readFile } from 'node:fs/promises';
@@ -29,6 +31,7 @@ const company={id,name:'Spiaggia 55 Bellaria',sector:'Turismo',role:'owner',upda
 const second={...company,id:'studio-retail',name:'Negozio pilota',sector:'Commercio',catalog:[],role:'editor'};
 const reviews=new Map();
 const assistantPlans=new Map();
+const profiles=campaignProfiles(brandSources().config);
 const recovered=new Map();
 const campaigns=new Map();
 let queuePhoto=null;
@@ -106,6 +109,21 @@ await context.route('**/laboratorio/api/**',async route=>{
     json={inspiration,updatedAt:crypto.randomUUID()};
     Object.assign(company,json);
   }
+  else if(path.startsWith('aziende/'+id+'/profili/')){
+    assert.equal(body.version,company.updatedAt);
+    const profileId=path.split('/').at(-1);
+    const stored=profiles.find(company,profileId);
+    const profile=profiles.normalize(profileId,body,stored??{});
+    company.profiles=[...(company.profiles??[]).filter(item=>item.id!==profileId),profile];
+    company.updatedAt=crypto.randomUUID();
+    json={profiles:company.profiles,updatedAt:company.updatedAt};
+  }
+  else if(path==='aziende/'+id+'/listino'){
+    assert.equal(body.version,company.updatedAt);
+    const profile=profiles.find(company,body.profileId);
+    if(profile?.catalog)profile.catalog=body.catalog;else company.catalog=body.catalog;
+    company.updatedAt=crypto.randomUUID();json=company;
+  }
   else if(path==='aziende/'+id+'/assistente')json=[...assistantPlans.values()];
   else if(path.startsWith('aziende/'+id+'/assistente/')){
     assert.equal(method,'PUT');
@@ -125,6 +143,8 @@ await context.route('**/laboratorio/api/**',async route=>{
     else {
       if((stored?.updatedAt??null)!==body.version)return route.fulfill({status:409,json:{error:'La campagna è cambiata.'}});
       json={...body,id:campaign,industry:stored?.industry??company.business?.sector??'beach',updatedAt:crypto.randomUUID()};
+      const profile=profiles.find(company,body.profileId);
+      if(profile)Object.assign(json,{profileName:profile.name,profileAction:profile.action});
       if(body.submitReview){
         delete json.submitReview;delete json.reviewNote;
         const review=[...(reviews.get(campaign)?.review??[]),{state:'pending',by:'QA',at:new Date().toISOString(),note:body.reviewNote}];
@@ -244,7 +264,7 @@ try {
   await page.screenshot({path:join(artifacts,'05-desktop-impostazioni.png'),scale:'css'});
   await page.setViewportSize({width:390,height:844});
   await page.getByText('Identità aziendale',{exact:true}).click();
-  await page.getByLabel('Tono',{exact:true}).fill('Familiare e concreto');
+  await page.locator('#brand-form').getByLabel('Tono',{exact:true}).fill('Familiare e concreto');
   await page.getByRole('button',{name:'Salva identità'}).click();
   await page.getByText('Identità aziendale salvata.').waitFor();
   assert.equal(company.brand.tone,'Familiare e concreto');
@@ -587,6 +607,56 @@ try {
   await page.getByRole('button',{name:'Ripristina nell’azienda selezionata',exact:true}).click();
   await page.locator('#backup-status').getByText(/0 nuove bozze/).waitFor();
   await noOverflow();
+  await page.locator('#workspaces').selectOption(id);
+  await page.getByRole('heading',{name:company.name,exact:true}).waitFor();
+  await gotoPanel('Impostazioni');
+  await page.getByText('Profili di campagna',{exact:true}).click();
+  const profileForm=page.locator('#campaign-profile-form');
+  await profileForm.getByLabel('Nome del marchio o della sede',{exact:true}).fill('Sede Centro');
+  await profileForm.getByLabel('Tono',{exact:true}).fill('Urbano e diretto');
+  await profileForm.getByLabel('Pubblico abituale',{exact:true}).fill('Famiglie in centro');
+  await profileForm.getByLabel('Invito all’azione',{exact:true}).fill('Chiedi disponibilità in centro');
+  await profileForm.getByLabel('Usa un listino dedicato a questo profilo').check();
+  await profileForm.getByRole('button',{name:'Salva profilo',exact:true}).click();
+  await page.getByText('Profilo salvato.',{exact:true}).waitFor();
+  const center=company.profiles[0].id;
+  await page.locator('#edit-campaign-profile').selectOption('');
+  await profileForm.getByLabel('Nome del marchio o della sede',{exact:true}).fill('Sede Mare');
+  await profileForm.getByRole('button',{name:'Salva profilo',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#campaign-profile').options.length===3);
+  const shore=company.profiles.find(item=>item.name==='Sede Mare').id;
+  await page.locator('#campaign-profile').selectOption(center);
+  await gotoPanel('Listino e offerte');
+  const catalog=page.locator('#catalog-form');
+  await catalog.getByLabel('Voce',{exact:true}).fill('Offerta Centro QA');
+  await catalog.getByLabel('Prezzo (€)',{exact:true}).fill('42');
+  await catalog.getByRole('button',{name:'Aggiungi al listino'}).click();
+  await page.locator('#catalog-list').getByText('Offerta Centro QA',{exact:true}).waitFor();
+  assert.equal(company.profiles.find(item=>item.id===center).catalog[0].price,4200);
+  assert.equal(company.catalog[0].price,32000);
+  await page.getByRole('button',{name:'Crea campagna con AI',exact:true}).click();
+  await page.locator('#assistant-offer-source').filter({hasText:'Offerta Centro QA'}).waitFor();
+  assert.equal(await page.locator('#assistant-brief [name=audience]').inputValue(),'Famiglie in centro');
+  await page.getByRole('button',{name:'Bozza guidata',exact:true}).click();
+  await page.getByRole('button',{name:'Prepara il piano',exact:true}).click();
+  await page.getByText('Piano salvato nella memoria dell’azienda.',{exact:true}).waitFor();
+  assert.equal([...assistantPlans.values()].at(-1).profileId,center);
+  await page.getByRole('button',{name:'Apri nel laboratorio campagne',exact:true}).click();
+  await page.getByText(/Campagna pronta da rivedere/).waitFor();
+  await page.getByRole('button',{name:'Salva bozza',exact:true}).click();
+  await page.getByText('Bozza salvata.',{exact:true}).waitFor();
+  const draft=[...campaigns.values()].at(-1);
+  assert.equal(draft.profileId,center);
+  assert.equal(draft.input.brand,'Sede Centro');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('#campaign-profile').selectOption(shore);
+  await gotoPanel('Campagne');
+  await page.getByText('Nessuna campagna salvata.',{exact:true}).waitFor();
+  await gotoPanel('Assistente');
+  assert.equal(await page.locator('#assistant-history').getByRole('button').count(),0);
+  await gotoPanel('Listino e offerte');
+  await page.locator('#catalog-list').getByText('Giornata in spiaggia',{exact:true}).waitFor();
+  assert.equal(await page.locator('#catalog-list').getByText('Offerta Centro QA',{exact:true}).count(),0);
   assert.deepEqual(errors,[]);
   console.log('Studio55 UI: encrypted backup and repeated restore, mobile navigation, settings, OpenRouter and Kilo PKCE callbacks, saved preferences, private field, campaign kit, brand, photo resume, booking, offline conflicts and desktop breakpoints passed. '+artifacts);
 } finally {

@@ -39,6 +39,8 @@ In **Impostazioni → Backup e ripristino**, titolari e amministratori possono s
 
 ### Più aziende, team e approvazioni
 
+Per un marchio o una sede, apri **Oggi → Configura profili e sedi** oppure **Impostazioni → Profili di campagna**. Imposta nome, tono, pubblico, colori, fonti, logo, foto e invito all’azione. I campi vuoti ereditano l’identità aziendale. Puoi scegliere un listino dedicato e compilare le voci da **Listino e offerte**. Il selettore accanto ad **Azienda** imposta il profilo attivo. L’Assistente conserva piani e code foto per profilo, il Laboratorio riapre una bozza nel profilo originale e le richieste mostrano il nome del profilo.
+
 In **Altro → Portafoglio aziende** puoi passare tra aziende e vedere le bozze, le approvazioni, le scadenze e le richieste da assegnare visibili al tuo ruolo. In **Impostazioni → Membri e inviti**, il titolare gestisce accessi e ruoli. L’approvatore accede a portafoglio e revisioni. L’operatore gestisce portafoglio e richieste, con responsabile, stato, promemoria e motivo della chiusura.
 
 In **Impostazioni → Processi, settore e permessi AI**, scegli un settore, modifica i campi dell’offerta e i nomi degli stati delle richieste. Puoi decidere chi pubblica, rendere obbligatoria la revisione e limitare i motori di testo e la lunghezza delle risposte online. **Invia in approvazione** salva la bozza. Se il kit cambia, serve una nuova approvazione. I commenti e le decisioni sono visibili nella schermata **Approvazioni**. Quando una campagna è già pubblicata, duplicala per approvare una nuova versione.
