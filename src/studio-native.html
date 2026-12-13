@@ -356,9 +356,10 @@
               <label>Indirizzo pubblico<input name="url" type="url" required maxlength="1500" placeholder="https://"></label>
               <div class="actions"><button>Analizza pagina</button><button type="button" class="quiet" id="source-add">Aggiungi senza analizzare</button></div>
             </form>
-            <p id="source-status" role="status"></p><div id="source-preview" class="card flow" hidden></div>
+            <p id="source-status" role="status" tabindex="-1"></p><div id="source-preview" class="card flow" hidden></div>
             <form id="source-settings-form" class="flow">
               <h3>Fonti selezionate</h3><div id="source-list"></div>
+              <div class="actions"><button id="source-batch" type="button" class="quiet" disabled>Analizza le fonti selezionate</button><button id="source-batch-cancel" type="button" class="quiet" hidden>Interrompi analisi</button></div>
               <label>Spunti per testi e campagne<textarea name="brief" rows="3" maxlength="1200"></textarea></label>
               <label>Direzione fotografica<textarea name="visual" rows="2" maxlength="650"></textarea></label>
               <label>Composizione suggerita<select name="layout"><option value="">Automatica</option><option value="cover">Copertina fotografica</option><option value="editorial">Pagina editoriale</option><option value="product">Vetrina e offerta</option></select></label>
@@ -394,6 +395,7 @@
               <p class="hint">Le campagne entrano come bozze. Le copie già ripristinate vengono saltate.</p>
               <label id="backup-brand-option" class="inline" hidden><input id="backup-brand" type="checkbox"> Ripristina identità visiva e tono di voce</label>
               <label id="backup-business-option" class="inline" hidden><input id="backup-business" type="checkbox"> Ripristina regole di lavoro, settore e modelli</label>
+              <label id="backup-inspiration-option" class="inline" hidden><input id="backup-inspiration" type="checkbox"> Ripristina fonti web e ispirazione</label>
               <p id="backup-settings-note" class="hint" hidden></p>
               <div class="actions">
                 <button id="backup-restore">Ripristina nell’azienda selezionata</button>

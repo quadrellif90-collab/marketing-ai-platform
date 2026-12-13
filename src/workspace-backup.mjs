@@ -1,4 +1,4 @@
-export function workspaceBackup() {
+export function workspaceBackup(sourceConfig) {
   const format='studio55-workspace-backup-v1';
   const maxBytes=24_000_000;
   const maxFile=Math.ceil((maxBytes+16)/3)*4+512;
@@ -22,9 +22,10 @@ export function workspaceBackup() {
     for(const rows of [data.campaigns,...Object.keys(editorial).map(kind=>data.archive[kind])])
       if(new Set(rows.map(row=>row.id)).size!==rows.length)throw Error('Il backup contiene identificativi duplicati.');
     if(data.settings!==undefined){
-      if(!object(data.settings)||Object.keys(data.settings).some(key=>!['brand','business'].includes(key)||!object(data.settings[key])))
+      if(!object(data.settings)||Object.keys(data.settings).some(key=>!['brand','business','inspiration'].includes(key)||!object(data.settings[key])))
         throw Error('Le impostazioni del backup non sono valide.');
       if(data.settings.brand)brand(data.settings.brand);
+      if(data.settings.inspiration)sourceConfig(data.settings.inspiration);
     }
     return data;
   }
@@ -50,12 +51,16 @@ export function workspaceBackup() {
 
   function settingsPlan(current,saved,config) {
     const plan={add:{},same:[],conflicts:[]};
-    for(const [key,normalize] of [['brand',brand],['business',config]]){
+    for(const [key,normalize] of [['brand',brand],['business',config],['inspiration',sourceConfig]]){
       if(!Object.hasOwn(saved,key))continue;
       const value=normalize(saved[key]);
       if(!current[key])plan.add[key]=value;
       else {
         const previous=normalize(current[key]);
+        if(key==='inspiration'&&!previous.links.length&&
+          ![previous.brief,previous.visual,previous.layout,previous.background,previous.accent].some(Boolean)){
+          plan.add[key]=value;continue;
+        }
         const equal=key==='brand'
           ? Object.keys({...previous,...value}).every(field=>(previous[field]??'')===(value[field]??''))
           : JSON.stringify(previous)===JSON.stringify(value);
@@ -68,9 +73,10 @@ export function workspaceBackup() {
   function build(company,campaigns,config) {
     return validate({
       workspaceId:company.id,name:company.name,createdAt:new Date().toISOString(),
-      ...((company.brand||company.business)?{settings:{
+      ...((company.brand||company.business||company.inspiration)?{settings:{
         ...(company.brand?{brand:brand(company.brand)}:{}),
-        ...(company.business?{business:config(company.business)}:{})
+        ...(company.business?{business:config(company.business)}:{}),
+        ...(company.inspiration?{inspiration:sourceConfig(company.inspiration)}:{})
       }}:{}),
       catalog:(company.catalog??[]).map(({name,price})=>({name,price})),
       campaigns:campaigns.map(({id,title,input,copy,image,mode,legacy,booking,compare,launch,creative})=>({

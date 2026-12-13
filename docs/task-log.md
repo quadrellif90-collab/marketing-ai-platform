@@ -148,3 +148,8 @@ Anteprima HTTPS pubblica per fonte, estrazione di titolo, descrizione, titoli di
 
 
 La funzione Appwrite Free esegue `dad009d` (deployment `6b1e644cb3ab89c7d8a2`). In produzione, la funzione ha letto sei collegamenti del Linktree e aperto la destinazione Spiagge.it. Verificati suggerimenti dalle fonti, isolamento tra aziende, rifiuto degli indirizzi interni e protezione da scritture con versione obsoleta. Rimossi i dati sintetici. Nel workspace reale Spiaggia 55 Bellaria sono state salvate sette fonti, spunti, copertina fotografica, blu petrolio e accento arancione. La scrittura ha preservato tutti gli altri dati aziendali. La pagina pubblica reale risponde con HTTP 200. Passano 43 test Node e la suite Chromium. Il PC Windows era offline.
+
+
+## 13 dicembre 2026 · Analisi di più fonti e backup dell’ispirazione
+
+Le fonti selezionate si analizzano insieme con un riepilogo, un risultato apribile per pagina e le fonti da consultare manualmente. L’operazione è interrompibile e richiede conferma per salvare gli spunti. I backup cifrati ora includono fonti e ispirazione, ripristinabili separatamente per azienda senza sovrascrivere una configurazione esistente.

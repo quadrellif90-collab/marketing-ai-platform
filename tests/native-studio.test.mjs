@@ -529,3 +529,19 @@ test('brand sources discover public references without treating markup or creden
   const linktree=extractSource('<script id="__NEXT_DATA__" type="application/json">'+JSON.stringify({props:{pageProps:{links:[{url:'https://casaemare.it',title:'Sito'}]}}})+'</script>',new URL('https://linktr.ee/casaemare'));
   assert.equal(linktree.links[0].label,'Sito');
 });
+
+
+test('encrypted backups carry approved sources and preserve existing company inspiration',async()=>{
+  const {brandSources}=await import('../src/brand-sources.mjs');
+  const source=brandSources(),backup=workspaceBackup(source.config);
+  const inspiration={links:[{label:'Sito',url:'https://studioprova.it'}],layout:'cover',visual:'Luce del mattino'};
+  const data=backup.build({id:'azienda-qa',name:'Azienda QA',inspiration},[],businessWorkspace().config);
+  const locked=await backup.encrypt(data,'passphrase sintetica fonti');
+  assert.doesNotMatch(locked,/studioprova/);
+  const opened=await backup.decrypt(new Blob([locked]),'passphrase sintetica fonti');
+  assert.deepEqual(backup.settingsPlan({},opened.settings,businessWorkspace().config).add.inspiration,source.config(inspiration));
+  const destination={inspiration:{...inspiration,layout:'editorial'}};
+  assert.deepEqual(backup.settingsPlan(destination,opened.settings,businessWorkspace().config).conflicts,['inspiration']);
+  const incompatible={...data,settings:{inspiration:{links:[{url:'https://127.0.0.1'}]}}};
+  await assert.rejects(backup.encrypt(incompatible,'passphrase sintetica fonti'),/HTTPS pubblico/);
+});

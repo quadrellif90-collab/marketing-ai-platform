@@ -58,7 +58,7 @@ await context.route('**/laboratorio/api/**',async route=>{
     recovered.set(draftId,json);
   } else if(path==='aziende/'+second.id+'/impostazioni-backup'){
     assert.equal(body.version,second.updatedAt);
-    assert.deepEqual(Object.keys(body.settings),['brand','business']);
+    assert.deepEqual(Object.keys(body.settings),['brand','business','inspiration']);
     Object.assign(second,body.settings,{updatedAt:crypto.randomUUID()});
     json=second;
   } else if(path==='aziende/'+second.id+'/listino'||path==='aziende/'+second.id+'/archivio'){
@@ -94,6 +94,8 @@ await context.route('**/laboratorio/api/**',async route=>{
   }
   else if(path==='aziende/'+id)json=company;
   else if(path==='aziende/'+id+'/fonti/analizza'){
+    if(body.url==='https://casaemare.it/menu')
+      return route.fulfill({status:422,json:{error:'Consultazione manuale del menu.'}});
     assert.equal(body.url,'https://linktr.ee/studio55-qa');
     json={url:body.url,title:'Profilo QA',summary:'Una giornata sulla Riviera',headings:[],
       links:[{url:'https://casaemare.it/menu',label:'Sito e menu QA'}],layout:'editorial',background:'#214455',ideas:['Testa una storia con il menu']};
@@ -428,6 +430,11 @@ try {
   await page.getByRole('button',{name:'Aggiungi idee agli spunti',exact:true}).click();
   const candidate=page.locator('#source-preview .record').filter({hasText:'Sito e menu QA'});
   await candidate.getByRole('button',{name:'Aggiungi',exact:true}).click();
+  await page.locator('#source-preview').getByRole('button',{name:'Aggiungi fonte',exact:true}).click();
+  await page.getByRole('button',{name:'Analizza le fonti selezionate',exact:true}).click();
+  await page.getByText('Fonti lette: 1. Da consultare manualmente: 1. Scegli cosa conservare.',{exact:true}).waitFor();
+  await page.getByText('Sito e menu QA · consultazione manuale',{exact:true}).click();
+  await page.getByText('Consultazione manuale del menu.',{exact:true}).waitFor();
   await page.getByLabel('Direzione fotografica',{exact:true}).fill('Ombrelloni color ambra, luce mattutina');
   await page.getByRole('button',{name:'Salva fonti e ispirazione',exact:true}).click();
   await page.getByText('Fonti e ispirazione salvate.',{exact:true}).waitFor();
@@ -550,12 +557,15 @@ try {
   await page.getByLabel('Ripristina listino, campagne e archivio editoriale').uncheck();
   await page.getByLabel('Ripristina identità visiva e tono di voce').check();
   await page.getByLabel('Ripristina regole di lavoro, settore e modelli').check();
+  await page.getByLabel('Ripristina fonti web e ispirazione').check();
   await page.getByRole('button',{name:'Ripristina nell’azienda selezionata',exact:true}).click();
   await page.locator('#backup-status').getByText(/Impostazioni aziendali verificate/).waitFor();
   assert.equal(recovered.size,0);
   assert.deepEqual(second.catalog,[]);
   assert.equal(second.business.fields[0],'Fila e settore');
   assert.equal(second.business.requireReview,true);
+  assert.equal(second.inspiration.visual,'Ombrelloni color ambra, luce mattutina');
+  assert.equal(second.inspiration.links.length,2);
   assert.equal(second.brand.background,company.brand.background);
   await openBackup(passphrase);
   await page.locator('#backup-settings-note').filter({hasText:/già la stessa configurazione/}).waitFor();

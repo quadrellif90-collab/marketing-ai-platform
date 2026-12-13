@@ -22,13 +22,13 @@ import { imageProviders } from './image-providers.mjs';
 const root='/laboratorio/';
 const insight=bookingInsights();
 const business=businessWorkspace();
-const backup=workspaceBackup();
-const graphics=campaignGraphics();
 const sources=brandSources();
+const backup=workspaceBackup(sources.config);
+const graphics=campaignGraphics();
 const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
 const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
-const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},(${campaignGraphics.toString()})(),${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},(${workspaceBackup.toString()})(),(${brandSources.toString()})(),${sourceBrowser.toString()});`;
+const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},(${campaignGraphics.toString()})(),${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},${workspaceBackup.toString()},(${brandSources.toString()})(),${sourceBrowser.toString()});`;
 const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://aihorde.net http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860 http://127.0.0.1:8080; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const fingerprint=item=>createHash('sha256').update(JSON.stringify([
@@ -501,10 +501,10 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     }
     if(part==='impostazioni-backup'&&!itemId&&request.method==='PUT'){
       if(!manager)return bad('Ripristino riservato al titolare o all’amministratore.',403);
-      const data=await body(200000);
+      const data=await body(230000);
       const targets=data.settings;
       if(!targets||typeof targets!=='object'||Array.isArray(targets)||
-        !Object.keys(targets).length||Object.keys(targets).some(key=>!['brand','business'].includes(key)||
+        !Object.keys(targets).length||Object.keys(targets).some(key=>!['brand','business','inspiration'].includes(key)||
           !targets[key]||typeof targets[key]!=='object'||Array.isArray(targets[key])))
         return bad('Seleziona le impostazioni da ripristinare.');
       if(data.version!==workspace.$updatedAt)return bad('L’azienda è cambiata. Verifica di nuovo il backup.',409);

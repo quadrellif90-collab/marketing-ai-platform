@@ -1,4 +1,4 @@
-export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowser,planner,imageProviders,aiBrowser,generateLocalAI,insight,business,businessBrowser,backup,sources,sourceBrowser) {
+export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowser,planner,imageProviders,aiBrowser,generateLocalAI,insight,business,businessBrowser,workspaceBackup,sources,sourceBrowser) {
   const root='/laboratorio/';
   const get=id=>document.getElementById(id);
   async function send(path,method='GET',data) {
@@ -28,6 +28,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   }
   if (!get('welcome')) return;
   const engine=offerEngine();
+  const backup=workspaceBackup(sources.config);
   const storage=offlineStudio('studio55-native-offline');
   const api=(path,method,data)=>send(root+'api/'+path,method,data);
   const el=(tag,text,parent)=>{
@@ -1407,7 +1408,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       const plan=backup.settingsPlan(target,data.settings??{},business.config);
       context.check();
       get('backup-content').checked=true;
-      const labels={brand:'Identità visiva',business:'Regole e modelli'};
+      const labels={brand:'Identità visiva',business:'Regole e modelli',inspiration:'Fonti web e ispirazione'};
       const notes=[];
       for(const [key,label] of Object.entries(labels)){
         const available=Object.hasOwn(plan.add,key);
@@ -1438,7 +1439,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(!restore)return;
     const {context,data}=restore;
     const includeContent=get('backup-content').checked;
-    const selected=Object.fromEntries(['brand','business'].filter(key=>data.settings?.[key]&&get('backup-'+key).checked)
+    const selected=Object.fromEntries(['brand','business','inspiration'].filter(key=>data.settings?.[key]&&get('backup-'+key).checked)
       .map(key=>[key,data.settings[key]]));
     const includeSettings=Object.keys(selected).length>0;
     if(!includeContent&&!includeSettings){
@@ -1503,9 +1504,11 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       }
       context.check();
       Object.assign(studio,{catalog:target.catalog,archive:target.archive,updatedAt:target.updatedAt,
-        brand:target.brand,business:target.business});
+        brand:target.brand,business:target.business,inspiration:target.inspiration});
       if(includeSettings){
-        teamUI.paint();paintRequestStates();await displayBrand();context.check();
+        teamUI.paint();paintRequestStates();
+        if(selected.inspiration)sourceSettings.load(true);
+        await displayBrand();context.check();
       }
       catalog=studio.catalog??[];offerRates();renderCatalog();
       pendingRestore=null;get('backup-preview').hidden=true;

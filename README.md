@@ -15,7 +15,7 @@ Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la p
 
 ### Campagne, identità e richieste
 
-In **Impostazioni → Fonti web e social**, titolari e amministratori possono analizzare una pagina HTTPS pubblica, aggiungere i collegamenti trovati e salvare spunti per testi, direzione fotografica e composizione. Le fonti si consultano una alla volta. Se una pagina richiede accesso o blocca l’anteprima, aggiungi il link e inserisci una nota verificata. L’Assistente e le nuove grafiche usano i valori approvati. I colori impostati nell’Identità aziendale hanno la precedenza.
+In **Impostazioni → Fonti web e social**, titolari e amministratori possono analizzare una pagina HTTPS pubblica, aggiungere i collegamenti trovati e salvare spunti per testi, direzione fotografica e composizione. Con **Analizza le fonti selezionate** puoi verificare l’intera lista e aprire i risultati di ogni pagina. Il backup cifrato conserva fonti e ispirazione. Se una pagina richiede accesso o blocca l’anteprima, aggiungi il link e inserisci una nota verificata. L’Assistente e le nuove grafiche usano i valori approvati. I colori impostati nell’Identità aziendale hanno la precedenza.
 
 In **Impostazioni → Processi, settore e permessi AI** scegli il profilo dell’azienda. Sono disponibili stabilimento balneare, ristorazione, negozio, ospitalità, servizi professionali, benessere, eventi e attività generica. Il profilo determina i campi dell’Assistente e del Laboratorio, la direzione fotografica del piano, il kit e il modulo della nuova pagina pubblica. Puoi personalizzare i campi e usare i colori, il logo e la foto autorizzata della tua azienda.
 
@@ -35,7 +35,7 @@ In **Impostazioni → Uso offline** vedi il numero delle bozze in coda. Se la st
 
 ### Backup e ripristino
 
-In **Impostazioni → Backup e ripristino**, titolari e amministratori possono scaricare un file cifrato con listino, campagne, grafiche, archivio editoriale e impostazioni aziendali. Conserva la passphrase separatamente. Per ripristinarlo, apri l’azienda di destinazione, verifica il file e controlla i conteggi prima di confermare. Puoi selezionare solo l’identità visiva o solo le regole e i modelli, se la destinazione non li ha ancora configurati. Le campagne recuperate restano in bozza. Puoi riaprire lo stesso file per riprendere un trasferimento interrotto.
+In **Impostazioni → Backup e ripristino**, titolari e amministratori possono scaricare un file cifrato con listino, campagne, grafiche, archivio editoriale e impostazioni aziendali. Conserva la passphrase separatamente. Per ripristinarlo, apri l’azienda di destinazione, verifica il file e controlla i conteggi prima di confermare. Puoi selezionare identità visiva, regole e modelli oppure fonti web e ispirazione. Il ripristino conserva le sezioni già configurate nella destinazione. Le campagne recuperate restano in bozza. Puoi riaprire lo stesso file per riprendere un trasferimento interrotto.
 
 ### Più aziende, team e approvazioni
 

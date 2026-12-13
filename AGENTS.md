@@ -86,3 +86,6 @@ Il Laboratorio Appwrite usa `campaign-graphics.mjs` per comporre i JPG in locale
 
 
 Fonti web e social conserva i collegamenti e solo gli spunti salvati dal responsabile. L’anteprima dei contenuti pubblici usa DNS e indirizzo vincolato nella richiesta HTTPS con controllo di ogni reindirizzamento. Mantieni HTML, account social, foto e dati estratti fuori dal prompt finché il titolare o amministratore non sceglie gli spunti. Nessun prezzo, servizio o disponibilità ricavato dalle fonti diventa un fatto pubblicabile senza verifica nel brief.
+
+
+L’analisi da Fonti web e social riusa la stessa anteprima HTTPS, con al massimo due fonti contemporanee per operazione e con errori mostrati per pagina. L’analisi si può interrompere tra gruppi. Le fonti e gli spunti salvati fanno parte del backup cifrato, come scelta indipendente. Il ripristino preserva le fonti già configurate nella destinazione.
