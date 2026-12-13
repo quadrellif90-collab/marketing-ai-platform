@@ -103,6 +103,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     const node=el('button',label,parent);node.type='button';node.className='quiet';bind(node,'click',task);return node;
   }
   function showPanel(id) {
+    const previous=document.querySelector('.tabs [aria-current]')?.dataset.panel;
     get('studio-menu').setAttribute('aria-expanded','false');
     const role=studio?.role;
     const allowed=role==='approver'?['portfolio','approvals']:role==='operator'?['portfolio','inbox']:null;
@@ -116,6 +117,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       if(current)node.setAttribute('aria-current','page');else node.removeAttribute('aria-current');
       get(node.dataset.panel).hidden=!current;
     }
+    if(previous!==id)window.scrollTo(0,0);
   }
   function visible(running) {
     get('welcome').hidden=running;get('studio').hidden=!running;get('leave').hidden=!running;

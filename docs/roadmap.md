@@ -4,7 +4,7 @@
 
 | Area | Stato |
 | --- | --- |
-| App, accesso e aziende | PWA su Appwrite Free. Portfolio multi-azienda, ruoli per Team, collaboratori assegnabili a sedi o marchi e indici pubblici attivabili in ogni profilo. Da valutare il lavoro offline degli account con accesso per sede e la revoca delle copie già distribuite. |
+| App, accesso e aziende | PWA su Appwrite Free. Dashboard Oggi con avvio rapido, bozza da riprendere e richieste da assegnare. Portfolio multi-azienda, ruoli per Team, accessi per sede o marchio e indici pubblici. Restano da verificare la nuova UI su iPhone reale e la gestione delle copie offline dopo un cambio di permessi. |
 | Campagne | Analisi delle fonti web e social selezionate, con risultati per fonte e backup degli spunti approvati. Otto profili di settore per brief, output, kit e modulo pubblico. Motore grafico con copertina, pagina editoriale, vetrina e punto focale modificabile. Avvio dall’assistente direttamente da una voce di listino, scelta della strategia, passaggio di prezzo verificato e grafica nel Laboratorio, varianti, kit, anteprima, link per canale, checklist di lancio, approvazione vincolata al contenuto e pagine pubbliche. |
 | CRM | Richieste, attribuzione del link, assegnazioni, promemoria, note private, esiti e CSV aggregati. |
 | AI | OpenRouter e Kilo Free, AI Horde, Ollama e altri motori locali supportati. Credenziali cifrate e policy per azienda. Gemini OAuth richiede un progetto Google Cloud e un client autorizzato. |
