@@ -455,7 +455,7 @@ try {
   await page.getByText('Fonti lette: 1. Da consultare manualmente: 1. Scegli cosa conservare.',{exact:true}).waitFor();
   await page.getByText('Sito e menu QA · consultazione manuale',{exact:true}).click();
   await page.getByText('Consultazione manuale del menu.',{exact:true}).waitFor();
-  await page.getByLabel('Direzione fotografica',{exact:true}).fill('Ombrelloni color ambra, luce mattutina');
+  await page.getByRole('textbox',{name:'Direzione fotografica',exact:true}).fill('Ombrelloni color ambra, luce mattutina');
   await page.getByRole('button',{name:'Salva fonti e ispirazione',exact:true}).click();
   await page.getByText('Fonti e ispirazione salvate.',{exact:true}).waitFor();
   assert.equal(company.inspiration.links[0].url,'https://casaemare.it/menu');

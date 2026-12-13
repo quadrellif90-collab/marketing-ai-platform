@@ -179,3 +179,5 @@ La funzione Appwrite Free esegue `3fb5425` (deployment `6b1e79c31ce249324b18`). 
 ## 13 dicembre 2026 · Profili di campagna per marchio e sede
 
 Aggiunti profili riutilizzabili con identità ereditata o personalizzata, composizione, fonti, foto, invito all’azione e listino condiviso o dedicato. Il profilo resta associato alla campagna ed è riportato nelle richieste. Assistente e coda foto sono separati per profilo. Il backup include profili, listini e riferimenti delle bozze. Le autorizzazioni sono per azienda, mentre l’assegnazione puntuale dei collaboratori ai profili resta un’attività futura.
+
+Su Appwrite Free è attivo `a68b600`, deployment `6b1e7fc733052fcb1a9d`. Passano 46 test Node e la suite Chromium. In HTTPS sono stati collaudati due utenti e due aziende sintetiche, due sedi con prezzi diversi per la stessa offerta, isolamento tra aziende, riapertura delle bozze, associazione dei piani AI, pubblicazione con marchio e invito all’azione del profilo, attribuzione della richiesta e ripristino dei due listini. La pagina pubblica reale di Spiaggia 55 risponde. Gli account, i team e le righe sintetiche sono stati rimossi al termine.
