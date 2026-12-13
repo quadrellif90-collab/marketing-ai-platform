@@ -34,7 +34,7 @@ I due endpoint Cloudflare conservano dati locali distinti perché ciascun browse
 | Supabase | `aaqawcgyallmpecwavpw` (Studio55 Platform, Francoforte), sospeso dopo il porting |
 | Appwrite | Progetto `studio55` a Francoforte, piano Free, `studio55.fra.appwrite.run` |
 
-La revisione Appwrite collaudata è `5a2a38f`. Il reindirizzamento Cloudflare usa la revisione `ce0b305` del relativo codice. Il Cron del Worker precedente è stato disattivato. Appwrite e l’organizzazione Supabase risultano sul piano Free. Per le risorse Cloudflare coinvolte non è stato attivato alcun servizio a pagamento. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
+La revisione Appwrite collaudata è `7dd4534`. Il reindirizzamento Cloudflare usa la revisione `ce0b305` del relativo codice. Il Cron del Worker precedente è stato disattivato. Appwrite e l’organizzazione Supabase risultano sul piano Free. Per le risorse Cloudflare coinvolte non è stato attivato alcun servizio a pagamento. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
 
 ## Accesso e dati
 

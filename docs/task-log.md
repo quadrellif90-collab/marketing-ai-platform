@@ -129,3 +129,6 @@ Il collaudo HTTPS è stato ripetuto con il motore reale Stable Diffusion CPU nel
 ## 13 dicembre 2026 · Output e pagine per settore
 
 Un profilo per azienda personalizza campi, obiettivi predefiniti, guida fotografica, azioni, metriche, creatività e modulo pubblico. I fatti inseriti nell’Assistente passano al Laboratorio. Colori e logo aziendali hanno la precedenza. Il profilo viene salvato dal server nelle nuove campagne. Le pagine precedenti conservano la presentazione generica.
+
+
+La funzione Appwrite Free esegue `7dd4534` (deployment `6b1e516366fac9897028`). Passano 41 test Node e la suite Chromium. In HTTPS a 390 px, tre aziende sintetiche hanno ottenuto piano, direzione fotografica, JPEG verticale e pagina pubblica diversi per stabilimento balneare, ristorante e negozio. Il collaudo ha verificato che il campo di settore passa al Laboratorio e che la richiesta tavolo dal link WhatsApp entra nel CRM. I JPG dimostrativi mostrano le composizioni con tipografia di settore. La generazione delle foto con un modello reale è coperta dal collaudo precedente. I dati QA sono stati rimossi e la pagina pubblica di Spiaggia 55 risponde con HTTP 200. Il PC Windows era offline.
