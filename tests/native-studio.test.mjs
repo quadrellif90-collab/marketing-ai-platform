@@ -2,6 +2,7 @@ import { workspaceBackup } from '../src/workspace-backup.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { businessWorkspace } from '../src/business-workspace.mjs';
+import { campaignGraphics } from '../src/campaign-graphics.mjs';
 import { offerEngine } from '../src/offer.mjs';
 import { nativeStudio } from '../src/studio-native.mjs';
 import { marketingPlan } from '../src/marketing-plan.mjs';
@@ -496,4 +497,13 @@ test('sector profiles adapt briefs, metrics, visual direction and default offers
   }
   assert.equal(domain.workspaceConfig({sector:'Ristorazione',business:{sector:'generic'}}).sector,'generic');
   assert.equal(domain.workspaceConfig({sector:'Altro'}).sector,'generic');
+});
+
+test('editable graphic settings retain the bounded JPEG and default invalid controls',()=>{
+  const graphics=campaignGraphics();
+  const setting=graphics.normalize({format:'story',layout:'editorial',x:72,y:-10,source:'/9j/2Q==',private:'excluded'});
+  assert.deepEqual(setting,{format:'story',layout:'editorial',x:72,y:0,source:'/9j/2Q=='});
+  assert.deepEqual(graphics.normalize({format:'other',layout:'weird',x:'invalid'}),{format:'feed',layout:'auto',x:50,y:50});
+  assert.throws(()=>graphics.normalize({source:'data:text/html;base64,abc'}),/JPEG compresso/);
+  assert.throws(()=>graphics.normalize({source:'/9j/'+('a'.repeat(120000))}),/JPEG compresso/);
 });

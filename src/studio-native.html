@@ -185,6 +185,15 @@
                 <label>Formato<select id="format"><option value="feed">Post verticale</option><option value="square">Quadrato</option><option value="story">Storia</option><option value="wide">Orizzontale</option></select></label>
                 <label>Foto facoltativa<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
               </div>
+              <details id="art-direction">
+                <summary>Composizione e taglio</summary>
+                <label>Composizione<select id="art-layout"><option value="auto">Automatica per settore e strategia</option><option value="cover">Copertina fotografica</option><option value="editorial">Pagina editoriale</option><option value="product">Vetrina e offerta</option></select></label>
+                <div id="art-crop" class="pair" hidden>
+                  <label>Soggetto orizzontale<input id="art-x" type="range" min="0" max="100" step="1" value="50"></label>
+                  <label>Soggetto verticale<input id="art-y" type="range" min="0" max="100" step="1" value="50"></label>
+                </div>
+                <p id="art-source-note" class="hint" hidden>Carica la foto originale per ricomporre questo JPG già esportato.</p>
+              </details>
               <label>Titolo<input id="headline" maxlength="120"></label>
               <label>Testo della campagna<textarea id="copy" rows="5" maxlength="4000"></textarea></label>
               <div class="actions"><button id="download" type="button">Scarica post JPG</button><button id="download-story" type="button" class="quiet">Scarica storia JPG</button><button id="copy-whatsapp" type="button" class="quiet">Copia messaggio WhatsApp</button><button id="copy-text" type="button" class="quiet">Copia testo</button><button id="download-all" type="button" class="quiet">Scarica tutte le varianti</button></div>

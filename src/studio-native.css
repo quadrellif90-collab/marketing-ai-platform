@@ -266,3 +266,6 @@
 .public[data-industry="wellness"] {--public-ink:#3b4440;--public-paper:#f6f1ee}
 .public[data-industry="events"] {--public-ink:#392443;--public-paper:#f8eff5}
 .public[data-industry]:is([data-industry="beach"],[data-industry="restaurant"],[data-industry="hospitality"],[data-industry="wellness"]) h1 {font-family:Georgia,serif}
+.studio-app #art-direction {padding-block:.8rem;border-block-end:1px solid var(--line)}
+.studio-app #art-crop {margin-top:.7rem}
+.studio-app #art-crop input[type="range"] {padding:0;accent-color:var(--blue)}

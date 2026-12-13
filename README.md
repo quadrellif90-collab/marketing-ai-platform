@@ -21,6 +21,8 @@ Da **Listino e offerte → Crea campagna con AI**, scegli una voce, un obiettivo
 
 Apri **Oggi → Nuova campagna**. Scegli un obiettivo, usa una voce del listino e verifica prezzo, condizioni e date. Il flusso passa all’anteprima con varianti esperienza, risparmio verificato e prezzo del pacchetto quando l’offerta è comparabile. Scarica post e storia o copia il messaggio WhatsApp. Dopo la pubblicazione puoi copiare il link. Le finestre di visibilità usano date inclusive in UTC.
 
+Nel Laboratorio, **Composizione e taglio** offre copertina fotografica, pagina editoriale e vetrina. Puoi regolare il punto focale, passare da post verticale a quadrato, storia o orizzontale e scaricare il JPG. Le nuove bozze conservano separatamente la foto sorgente compressa e il JPG approvato. Puoi cambiare formato dopo aver riaperto la bozza. La foto può provenire da una generazione dell’Assistente, dalla tua azienda o da un caricamento.
+
 Con **Anteprima e pubblica** controlli la grafica, il testo, il prezzo, la visibilità e il modulo prima di confermare. In **Campagne** puoi cercare per titolo, filtrare per stato e usare **Duplica in bozza** per riutilizzare i contenuti. La copia riceve un nuovo collegamento al salvataggio e riparte senza le date della campagna di partenza.
 
 Titolari e amministratori possono salvare tono, pubblico, colori, logo, foto autorizzata e decisioni nelle **Impostazioni → Identità aziendale**. In **Richieste** possono distinguere Nuova, Risposto, Confermata e Chiusa, e vedere i conteggi delle richieste caricate per campagna.

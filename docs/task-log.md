@@ -132,3 +132,8 @@ Un profilo per azienda personalizza campi, obiettivi predefiniti, guida fotograf
 
 
 La funzione Appwrite Free esegue `7dd4534` (deployment `6b1e516366fac9897028`). Passano 41 test Node e la suite Chromium. In HTTPS a 390 px, tre aziende sintetiche hanno ottenuto piano, direzione fotografica, JPEG verticale e pagina pubblica diversi per stabilimento balneare, ristorante e negozio. Il collaudo ha verificato che il campo di settore passa al Laboratorio e che la richiesta tavolo dal link WhatsApp entra nel CRM. I JPG dimostrativi mostrano le composizioni con tipografia di settore. La generazione delle foto con un modello reale è coperta dal collaudo precedente. I dati QA sono stati rimossi e la pagina pubblica di Spiaggia 55 risponde con HTTP 200. Il PC Windows era offline.
+
+
+## 13 dicembre 2026 · Motore grafico per campagne
+
+Il Laboratorio compone copertina, pagina editoriale e vetrina per quattro formati. Il ritaglio mantiene il punto focale impostato. Il JPEG pubblico e la sorgente compressa sono salvati separatamente. La grafica può essere riaperta con le impostazioni di composizione. Il kit mostra il prezzo solo nella variante dedicata, con risparmio calcolato dall’offerta quando il confronto è valido.

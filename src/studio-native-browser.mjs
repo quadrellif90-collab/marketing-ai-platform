@@ -1,4 +1,4 @@
-export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBrowser,planner,imageProviders,aiBrowser,generateLocalAI,insight,business,businessBrowser,backup) {
+export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowser,planner,imageProviders,aiBrowser,generateLocalAI,insight,business,businessBrowser,backup) {
   const root='/laboratorio/';
   const get=id=>document.getElementById(id);
   async function send(path,method='GET',data) {
@@ -107,6 +107,19 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   }
   const brandForm=get('brand-form');
   let logoBitmap, brandPhoto, brandVersion=0;
+  let sourceJPEG='',artEdited=false;
+  const artLayout=get('art-layout'),artX=get('art-x'),artY=get('art-y');
+  function artSettings() {
+    return graphics.normalize({layout:artLayout.value,format:get('format').value,x:Number(artX.value),y:Number(artY.value),source:sourceJPEG});
+  }
+  function showCrop(){
+    get('art-crop').hidden=!(picture||brandPhoto);
+    get('art-source-note').hidden=!savedPicture||Boolean(sourceJPEG||picture);
+  }
+  function updateArt(){
+    artEdited=true;
+    if(active)renderCanvas(get('art'),{...active,...edited()});
+  }
   let quick=false,scheduleEdited=false,catalogReference='',recipeChecks=[],confirmedChecks=[];
   function rateSource(name){
     catalogReference=name;
@@ -127,7 +140,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     get('brand-media-status').textContent=[brand.logo?'Logo salvato':'',brand.approvedPhoto?'Foto autorizzata salvata':''].filter(Boolean).join(' · ');
     const [logo,photo]=await Promise.all([brand.logo,brand.approvedPhoto].map(data=>data?decodeImage(data).catch(()=>null):null));
     if(version!==brandVersion){logo?.close();photo?.close();return;}
-    logoBitmap=logo;brandPhoto=photo;
+    logoBitmap=logo;brandPhoto=photo;showCrop();
     if(active)renderCanvas(get('art'),{...active,...edited()});
   }
   async function compressedBrandImage(file,max) {
@@ -135,7 +148,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     const bitmap=await createImageBitmap(file);
     try {
       const canvas=el('canvas');
-      const ratio=Math.min(1,(max===30000?240:760)/Math.max(bitmap.width,bitmap.height));
+      const ratio=Math.min(1,(max===30000?240:max===graphics.maxSource?1200:760)/Math.max(bitmap.width,bitmap.height));
       canvas.width=Math.max(1,Math.round(bitmap.width*ratio));canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
       const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
       ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
@@ -179,7 +192,8 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     quick=false;scheduleEdited=false;recipeChecks=[];confirmedChecks=[];rateSource('');editBrief();get('quick-brief-label').hidden=true;
     active=null;result=null;currentDraftId=crypto.randomUUID();revisions=new Map();
     photoVersion++;
-    picture?.close();picture=null;savedPicture?.bitmap.close();savedPicture=null;
+    picture?.close();picture=null;savedPicture?.bitmap.close();savedPicture=null;sourceJPEG='';artEdited=false;
+    artLayout.value='auto';artX.value='50';artY.value='50';showCrop();
     get('blank').textContent='Compila l’offerta per vedere tre modi di presentarla.';
     brief.reset();if(studio){studio.selectedMode=null;brief.elements.goal.value=sector().profile.goal;}get('format').value='feed';get('photo').value='';get('headline').value='';get('copy').value='';
     get('booking').checked=false;get('compare-campaign').checked=false;get('compare-links').hidden=true;get('recipe-checks').textContent='';get('output').hidden=true;get('blank').hidden=false;
@@ -198,20 +212,36 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     return fields;
   };
   const edited=()=>({headline:get('headline').value.trim(),body:get('copy').value.trim()});
+  function frozenArtwork(variant,format) {
+    return !artEdited&&savedPicture?.mode===variant.id&&savedPicture.title===variant.headline&&
+      (savedPicture.format===format||!savedPicture.format&&!picture);
+  }
   function renderCanvas(canvas=get('art'),variant=active,format=get('format').value) {
     if (!variant) return;
     const [width,height]=sizes[format];
-    if (!picture && savedPicture?.mode===variant.id && savedPicture.title===variant.headline) {
+    if(frozenArtwork(variant,format)){
+      const bitmap=savedPicture.bitmap;
       canvas.width=width;canvas.height=height;
       const ctx=canvas.getContext('2d');
-      ctx.fillStyle='#122b48';ctx.fillRect(0,0,width,height);
-      const bitmap=savedPicture.bitmap;
+      ctx.fillStyle=studio.brand?.background??campaignProfile().creative?.background??'#17352f';
+      ctx.fillRect(0,0,width,height);
       const ratio=Math.min(width/bitmap.width,height/bitmap.height);
       const w=bitmap.width*ratio,h=bitmap.height*ratio;
       ctx.drawImage(bitmap,(width-w)/2,(height-h)/2,w,h);
       return;
     }
-    drawCreative(canvas,{brand:studio.name,title:variant.headline.trim().slice(0,120),width,height,theme:variant.theme,image:picture||brandPhoto,identity:studio.brand,logo:logoBitmap,direction:campaignProfile().creative});
+    const fields=input();
+    let price='';
+    try {
+      const offer=engine.build(fields,campaignProfile());
+      if(variant.id==='savings'&&offer.price!==null){
+        price=offer.saving===null?engine.euro(offer.price):engine.euro(offer.price)+' · Risparmi '+engine.euro(offer.saving);
+      }
+    } catch { /* The brief may still be incomplete while typing. */ }
+    const callToAction=get('booking').checked?campaignProfile().request[0]:variant.cta?.replace(/\.$/,'');
+    graphics.draw(canvas,{...artSettings(),width,height,title:variant.headline.trim().slice(0,120),brand:studio.name,
+      mode:variant.id,image:picture||brandPhoto,identity:studio.brand,logo:logoBitmap,direction:campaignProfile().creative,
+      benefit:fields.benefit?.trim(),period:fields.period?.trim(),callToAction,price});
   }
   function select(mode) {
     const changed=active&&active.id!==mode;
@@ -263,9 +293,11 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   }
   async function photoFrom(source) {
     const generation=++photoVersion;
-    const next=source?await createImageBitmap(source):null;
-    if (generation!==photoVersion) {next?.close();return;}
-    picture?.close();picture=next;invalidateLaunch();
+    const jpeg=source?await compressedBrandImage(source,graphics.maxSource):'';
+    const next=jpeg?await decodeImage(jpeg):null;
+    if(generation!==photoVersion){next?.close();return;}
+    picture?.close();picture=next;sourceJPEG=jpeg;showCrop();
+    invalidateLaunch();updateArt();
   }
   function setLink(item) {
     const link=get('visit-campaign');
@@ -289,13 +321,14 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     const compare=get('compare-campaign').checked;
     if(compare&&(offer.saving===null||!get('booking').checked))
       throw Error('Per confrontare le varianti servono uno sconto verificato e il modulo richieste.');
-    const image=savedPicture && !picture && savedPicture.mode===active.id && savedPicture.title===title&&savedPicture.original
-      ?savedPicture.original:canvasJPEG(['feed','square'].includes(get('format').value)?get('format').value:'feed',
-        {...active,headline:title}).split(',')[1];
+    const art=artSettings();
+    const preserve=frozenArtwork({...active,headline:title},art.format)&&savedPicture.original;
+    const creative=preserve&&!studio.opened?.creative?null:art;
+    const image=preserve||canvasJPEG(art.format,{...active,headline:title}).split(',')[1];
     const launch=launchData();
     return {workspace:studio.id,id:studio.opened?.id??currentDraftId,offer,industry:campaignIndustry(),
       launchList:launchList(fields),
-      payload:{input:fields,mode:active.id,title,copy:copy.body||variant.body,image,
+      payload:{input:fields,mode:active.id,title,copy:copy.body||variant.body,image,...(creative?{creative}:{}),
         booking:get('booking').checked,...(compare?{compare:true}:{}),...(launch.checks.length||launch.confirmed.length?{launch}:{}),status,version:studio.opened?.updatedAt??null}};
   }
   const review=get('publish-review');
@@ -425,13 +458,19 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     generate();studio.selectedMode=null;
     get('headline').value=data.title;get('copy').value=data.copy;get('booking').checked=data.booking;get('compare-campaign').checked=Boolean(data.compare);
     renderCanvas(get('art'),{...active,...edited()});
-    if(data.image) {
+    if(data.creative){
+      const art=graphics.normalize(data.creative);
+      get('format').value=art.format;artLayout.value=art.layout;artX.value=String(art.x);artY.value=String(art.y);
+      sourceJPEG=art.source??'';
+    }
+    if(data.image||sourceJPEG) {
       const generation=photoVersion;
-      const bitmap=await decodeImage(data.image);
+      const [bitmap,source]=await Promise.all([data.image?decodeImage(data.image):null,sourceJPEG?decodeImage(sourceJPEG):null]);
       if(studio?.id===workspace && generation===photoVersion) {
-        savedPicture={bitmap,title:data.title,mode:data.mode,original:data.image};
-        renderCanvas(get('art'),{...active,...edited()});
-      } else bitmap.close();
+        picture=source;
+        if(bitmap)savedPicture={bitmap,title:data.title,mode:data.mode,original:data.image,format:data.creative?.format};
+        showCrop();renderCanvas(get('art'),{...active,...edited()});
+      } else {bitmap?.close();source?.close();}
     }
     if(studio?.id===workspace)setLink(duplicate?null:data);
     if(duplicate&&studio?.id===workspace)notice('Copia pronta. Salvala per creare una nuova bozza.');
@@ -963,7 +1002,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       const legacy=!row.input;
       const sourceInput=row.input??{offer:title,benefit:'',price:''};
       await api(path('/campagne/'+id),'PUT',{input:{...sourceInput,brand:studio.name},title,copy:row.copy??row.body,
-        mode:row.mode,image:legacy?'':row.image,status:'draft',version:null,imported:legacy});
+        mode:row.mode,image:legacy?'':row.image,...(!legacy&&row.creative?{creative:row.creative}:{}),status:'draft',version:null,imported:legacy});
       existing.add(id);count++;
     }
     let entries=0;
@@ -1049,7 +1088,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   get('members-menu').addEventListener('toggle',()=>{
     if(get('members-menu').open)teamUI.members().catch(error=>notice(error.message,true));
   });
-  brief.addEventListener('input',invalidateLaunch);
+  brief.addEventListener('input',()=>{invalidateLaunch();updateArt();});
   for(const id of ['compare-campaign','booking','headline','copy','photo','format'])get(id).addEventListener('input',invalidateLaunch);
   bind(get('apply-rate'),'click',()=>{
     const value=get('offer-rate').value;
@@ -1068,7 +1107,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       mode:active?.id,format:get('format').value,booking:get('booking').checked}),
     applyRecipe(recipe){
       for(const key of ['goal','channel'])brief.elements[key].value=recipe[key];
-      get('format').value=recipe.format;get('booking').checked=recipe.booking;
+      get('format').value=recipe.format;get('booking').checked=recipe.booking;artEdited=true;
       studio.selectedMode=recipe.mode;recipeChecks=recipe.checks;invalidateLaunch();
       if(active&&brief.elements.offer.value.trim())generate();
     }
@@ -1173,11 +1212,12 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     revisions=new Map();generate();
   });
   get('format').addEventListener('change',()=>active&&renderCanvas(get('art'),{...active,...edited()}));
+  for(const field of [artLayout,artX,artY,get('booking')])field.addEventListener('input',()=>{invalidateLaunch();updateArt();});
   get('headline').addEventListener('input',()=>active&&renderCanvas(get('art'),{...active,...edited()}));
   bind(get('photo'),'change',async()=>{
     const photo=get('photo').files[0];
     if(photo&&(photo.size>12_000_000||!['image/jpeg','image/png','image/webp'].includes(photo.type)))throw Error('Scegli JPG, PNG o WebP fino a 12 MB.');
-    await photoFrom(photo);if(active)renderCanvas(get('art'),{...active,...edited()});
+    await photoFrom(photo);
   });
   bind(get('download'),'click',()=>download('studio55-'+active.id+'.jpg',canvasJPEG()));
   const publicLink=channel=>{
@@ -1433,7 +1473,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
         backupStatus('Ripristino in corso. Campagne elaborate: '+(count+skipped)+' di '+data.campaigns.length+'.');
         try {
           await context.request('/campagne/'+id,'PUT',{input,title:row.title,copy:row.copy,image:row.image,
-            mode:row.mode,booking:row.booking===true,compare:row.compare===true,launch:row.launch,status:'draft',version:null});
+            mode:row.mode,booking:row.booking===true,compare:row.compare===true,launch:row.launch,...(row.creative?{creative:row.creative}:{}),status:'draft',version:null});
           count++;
         } catch(error) {
           if(error.status!==409||!(await context.request('/campagne/'+id).catch(problem=>{

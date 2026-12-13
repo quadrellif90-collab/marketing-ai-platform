@@ -80,3 +80,6 @@ Da Listino e offerte, «Crea campagna con AI» salva nel brief la fonte con nome
 
 
 I profili di settore sono in `business-workspace.mjs`. Risolvi il profilo dall’impostazione esplicita, poi dalla descrizione del settore per le aziende precedenti. Mantieni il profilo associato alla nuova campagna lato server. I dati dei campi di settore entrano nel testo quando sono inseriti nel brief dell’Assistente e rivisti nel Laboratorio. La pagina pubblica legge il testo approvato e la configurazione del modulo, senza leggere direttamente i campi di lavoro.
+
+
+Il Laboratorio Appwrite usa `campaign-graphics.mjs` per comporre i JPG in locale. Conserva il file pubblico appiattito e i parametri di modifica con la foto sorgente compressa separata. Il JPEG pubblico resta nella normale anteprima e nel fingerprint di revisione. Rispetta il limite del corpo richiesta applicando i limiti separati alla grafica e alla sorgente. Le foto di dimostrazione non fanno parte dei dati aziendali.

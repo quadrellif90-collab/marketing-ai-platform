@@ -73,8 +73,9 @@ export function workspaceBackup() {
         ...(company.business?{business:config(company.business)}:{})
       }}:{}),
       catalog:(company.catalog??[]).map(({name,price})=>({name,price})),
-      campaigns:campaigns.map(({id,title,input,copy,image,mode,legacy,booking,compare,launch})=>({
+      campaigns:campaigns.map(({id,title,input,copy,image,mode,legacy,booking,compare,launch,creative})=>({
         id,title,input,copy:copy??legacy?.body??'',image:image??'',mode,booking,compare,
+        ...(creative?{creative}:{}),
         ...(launch?.checks?.length?{launch:{checks:launch.checks}}:{})
       })),
       archive:Object.fromEntries(Object.keys(editorial).map(kind=>[kind,(company.archive?.[kind]??[]).map(row=>({

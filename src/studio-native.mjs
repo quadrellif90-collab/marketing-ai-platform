@@ -5,7 +5,7 @@ import { businessBrowser } from './business-browser.mjs';
 import { businessWorkspace } from './business-workspace.mjs';
 import { bookingInsights } from './booking-insights.mjs';
 import { offerEngine } from './offer.mjs';
-import { drawCreative } from './creative.mjs';
+import { campaignGraphics } from './campaign-graphics.mjs';
 import { offlineStudio } from './offline.mjs';
 import { nativeBrowser } from './studio-native-browser.mjs';
 import { marketingPlan } from './marketing-plan.mjs';
@@ -20,10 +20,11 @@ const root='/laboratorio/';
 const insight=bookingInsights();
 const business=businessWorkspace();
 const backup=workspaceBackup();
+const graphics=campaignGraphics();
 const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
 const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
-const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},${drawCreative.toString()},${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},(${workspaceBackup.toString()})());`;
+const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},(${campaignGraphics.toString()})(),${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},(${workspaceBackup.toString()})());`;
 const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://aihorde.net http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860 http://127.0.0.1:8080; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const fingerprint=item=>createHash('sha256').update(JSON.stringify([
@@ -148,6 +149,12 @@ function campaignInput(data,industry) {
   if (typeof image!=='string' || (image && (image.length>350000 || !/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(image)))) {
     throw new NativeError(400,'La grafica allegata deve essere un JPEG compresso.');
   }
+  let creative;
+  if(Object.hasOwn(data,'creative')){
+    if(!data.creative||typeof data.creative!=='object'||Array.isArray(data.creative))throw new NativeError(400,'Composizione non valida.');
+    try {creative=graphics.normalize(data.creative);}
+    catch(error){throw new NativeError(400,error.message);}
+  }
   const schedule=Object.hasOwn(data.input??{},'startsDate') || Object.hasOwn(data.input??{},'endsDate');
   const dates=schedule?{
     startsAt:input.startsDate?new Date(input.startsDate).toISOString():null,
@@ -158,7 +165,7 @@ function campaignInput(data,industry) {
   const checks=business.selectChecks(data.launch?.checks);
   const confirmed=business.selectChecks(data.launch?.confirmed);
   const launch=checks.length||confirmed.length?{checks,confirmed}:null;
-  return {input,mode:selection.id,title,copy,image,booking:data.booking===true,
+  return {input,mode:selection.id,title,copy,image,...(creative?{creative}:{}),booking:data.booking===true,
     ...(data.compare===true?{compare:true}:{}),...(launch?{launch}:{}),...dates};
 }
 
