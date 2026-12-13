@@ -171,3 +171,6 @@ Stable Diffusion sulla CPU del workspace ha generato dall’Assistente un JPEG 5
 ## 13 dicembre 2026 · Correzione del ritaglio e della gerarchia grafica
 
 Il confronto degli export del collaudo ha mostrato una foto tagliata e una ripetizione del risparmio. In vetrina e pagina editoriale l’inquadratura automatica contiene la foto se il taglio sarebbe troppo ampio. Sono disponibili foto intera e riempimento del riquadro. Il titolo breve della grafica si salva separatamente dal titolo della campagna. Le bozze con sorgente possono essere ricomposte. Il Laboratorio appende alla copia dell’Assistente una sola riga con il confronto verificato.
+
+
+La funzione Appwrite Free esegue `3fb5425` (deployment `6b1e79c31ce249324b18`). Il confronto a parità di fotografia mostra copertina balneare, soggetto leggibile, titolo breve e una sola riga di prezzo. Passano 45 test Node e la suite Chromium. In HTTPS, tre aziende sintetiche hanno salvato e riaperto le grafiche con il titolo breve, il ritaglio o la foto intera. Verificati export verticale e storia, corrispondenza tra JPG salvato e pubblicato e pagina pubblica reale raggiungibile. Rimossi i dati sintetici. Il PC Windows era offline.
