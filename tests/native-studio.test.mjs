@@ -640,6 +640,31 @@ test('graphic headline avoids duplicating verified savings and automatic crop pr
   assert.equal(cover.top,-460);
 });
 
+test('editorial portraits fill their own frame without obscuring the campaign copy',()=>{
+  const graphics=campaignGraphics();
+  const image={width:400,height:600};
+  for(const [width,height] of [[1080,1350],[1080,1080],[1080,1920]]){
+    for(const fit of ['auto','contain','cover']){
+      let photo,cta;
+      const noop=()=>{};
+      const ctx={fillRect:noop,measureText:text=>({width:text.length*16}),save:noop,restore:noop,
+        beginPath:noop,rect:noop,clip:noop,roundRect:noop,fill:noop,
+        drawImage:(_image,...bounds)=>{photo=bounds;},fillText:(text,x,y)=>{if(text==='Prenota il tavolo')cta=y;}};
+      graphics.draw({getContext:()=>ctx},{width,height,image,layout:'editorial',fit,
+        title:'Cena del giovedì',brand:'Trattoria',callToAction:'Prenota il tavolo'});
+      const [x,y,w,h]=photo;
+      if(fit==='cover'){
+        assert.ok(y<0);
+        continue;
+      }
+      assert.ok(Math.abs(w/h-image.width/image.height)<.00001);
+      assert.ok(Math.abs(x+w/2-width/2)<.00001);
+      assert.ok(h>height*.45);
+      assert.ok(cta>y+h&&cta<height);
+    }
+  }
+});
+
 test('campaign profiles override only selected identity and preserve dedicated catalogs and backups',async()=>{
   const {campaignProfiles}=await import('../src/campaign-profiles.mjs');
   const {brandSources}=await import('../src/brand-sources.mjs');

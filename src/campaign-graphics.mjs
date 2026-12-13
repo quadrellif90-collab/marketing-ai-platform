@@ -146,7 +146,13 @@ export function campaignGraphics() {
       const frame=wide?{left:w*.51,top:pad,width:w*.49-pad,height:h-pad*2}:
         {left:pad,top:pad*1.65,width:w-pad*2,height:h*(story?.45:.38)};
       brandMark(pad,pad*.52,w-pad*2,dark);
-      if(image)photo(frame.left,frame.top,frame.width,frame.height,true);
+      if(image&&!wide&&image.width<image.height&&fit!=='cover'){
+        // Give a portrait its own frame and reserve at least a third of the design for the copy.
+        frame.height=Math.min(h*.54,h*.65-frame.top-pad*.65);
+        frame.width=frame.height*image.width/image.height;
+        frame.left=(w-frame.width)*.5;
+        ctx.drawImage(image,frame.left,frame.top,frame.width,frame.height);
+      }else if(image)photo(frame.left,frame.top,frame.width,frame.height,true);
       else{
         const edge=wide?w*.53:w;
         gradient(edge*.54,wide?0:frame.top,edge*.46,wide?h:frame.height,[[0,rgba(accent,0)],[1,rgba(accent,.48)]],true);
