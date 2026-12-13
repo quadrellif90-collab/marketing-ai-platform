@@ -271,7 +271,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     if(!allowed(kind))throw Error('Motore AI disabilitato per questa azienda.');
     const selectedModel=model.value.trim();
     const previous=selected?[selected,...records.filter(item=>item.id!==selected.id)]:records;
-    const context=kind==='kilo'?planner.prompt(data,{},[],verifiedSaving,profile):planner.prompt(data,company,previous,verifiedSaving,profile);
+    const context=kind==='kilo'?planner.prompt(data,{},[],verifiedSaving,sectorProfile):planner.prompt(data,company,previous,verifiedSaving,profile);
     let response,plan;
     const fallback=get('assistant-fallback');fallback.hidden=true;
     try {

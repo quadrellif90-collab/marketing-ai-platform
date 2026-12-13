@@ -78,6 +78,8 @@ Il backup portabile del Laboratorio usa `workspace-backup.mjs` e Web Crypto sul 
 
 Da Listino e offerte, «Crea campagna con AI» salva nel brief la fonte con nome e importo, l’obiettivo e la strategia. Rivalida la fonte prima della generazione e del passaggio al Laboratorio. Mantieni i riferimenti interni fuori dal prompt e usa soltanto importi verificati per la strategia risparmio. La foto e il piano confluiscono in una nuova bozza, mentre il rilascio passa dall’anteprima ordinaria.
 
+Il piano guidato usa istruzioni di lancio e composizione per canale, fatti verificati nel testo e azioni di seguito coerenti con l’obiettivo. I provider ricevono le stesse indicazioni. Kilo riceve il profilo generico del settore, senza l’invito all’azione personalizzato dell’azienda. Nei piani con risparmio, il Laboratorio aggiunge la riga degli importi dopo aver rivalidato il listino.
+
 
 I profili di settore sono in `business-workspace.mjs`. Risolvi il profilo dall’impostazione esplicita, poi dalla descrizione del settore per le aziende precedenti. Mantieni il profilo associato alla nuova campagna lato server. I dati dei campi di settore entrano nel testo quando sono inseriti nel brief dell’Assistente e rivisti nel Laboratorio. La pagina pubblica legge il testo approvato e la configurazione del modulo, senza leggere direttamente i campi di lavoro.
 

@@ -57,6 +57,8 @@ Puoi salvare obiettivo, canale, formato, stile e checklist come modello. **Espor
 
 Apri **Assistente AI** nel workspace. Da un incarico produce strategia, azioni, metriche, testo e direzione fotografica. Ogni piano completato online entra nella memoria aziendale. Seleziona un piano salvato per riprenderlo, oppure salva una revisione per registrare il testo e le decisioni aggiornati. Puoi trasferire testo e foto al laboratorio prima di pubblicare.
 
+La **Bozza guidata** usa i dettagli verificati dell’offerta, il settore e il canale. Per Instagram propone una foto leggibile in verticale e una storia con il link. Per WhatsApp propone un messaggio breve ai contatti autorizzati. Le azioni dopo il lancio distinguono prenotazioni, vendite e ritorno dei clienti. Con **Risparmio verificato**, il Laboratorio aggiunge al testo gli importi ricavati dal listino e dal prezzo confermato.
+
 Scegli **Genera piano e immagine** oppure **Genera solo l’immagine**. La foto viene mostrata e scaricata dentro Studio55. Nel **Motore per le immagini** puoi scegliere AI Horde online, Stable Diffusion locale o LocalAI.
 
 - [AI Horde](https://aihorde.net/register) usa una coda comunitaria gratuita. Salva il token personale gratuito in **Impostazioni AI** e scegli il modello fotografico. La demo anonima richiede una scelta esplicita, perché AI Horde condivide le generazioni anonime. La coda può richiedere diversi minuti. Il riferimento della coda si conserva anche dopo la chiusura del browser. Accedi con lo stesso account e riapri l’Assistente. Puoi poi portare la foto nel laboratorio e salvarla nella campagna.

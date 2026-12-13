@@ -578,6 +578,27 @@ test('sector profiles adapt briefs, metrics, visual direction and default offers
   assert.equal(domain.workspaceConfig({sector:'Altro'}).sector,'generic');
 });
 
+test('guided campaign adapts the launch and copy to channel, strategy and goal',()=>{
+  const plan=marketingPlan(),restaurant=businessWorkspace().profile('restaurant');
+  const company={name:'Trattoria Campione',sector:'Ristorazione',brand:{decisions:'Nota interna'}};
+  const base={task:'Presenta il nuovo menu',offer:'Cena del giovedì',goal:'Prenotazioni',channel:'instagram',
+    facts:[{label:'Menu o formula',value:'Tre portate'}],
+    offerSetup:{catalogRef:'Voce riservata',list:4200,price:'35',strategy:'experience',goal:'book'}};
+  const draft=(channel,strategy,goal='book')=>plan.read(plan.draft(plan.brief({...base,channel,
+    offerSetup:{...base.offerSetup,strategy,goal}}),company,null,restaurant),{minimumActions:3});
+  const instagram=draft('instagram','experience');
+  assert.match(instagram.copy,/^Menu o formula: Tre portate/);
+  assert.match(instagram.actions[1].action,/foto.*storia/);
+  assert.match(instagram.imagePrompt,/inquadratura verticale/i);
+  const whatsapp=draft('whatsapp','booking');
+  assert.match(whatsapp.copy,/^Cena del giovedì.*\n\nRichiedi un tavolo\./);
+  assert.match(whatsapp.actions[1].action,/contatti autorizzati/);
+  assert.doesNotMatch(whatsapp.copy,/35|42|Nota interna|Voce riservata/);
+  const email=draft('email','experience','return');
+  assert.match(email.copy,/prossima visita/);
+  assert.match(email.actions[2].metric,/ritorno/);
+});
+
 test('editable graphic settings retain the bounded JPEG and default invalid controls',()=>{
   const graphics=campaignGraphics();
   const setting=graphics.normalize({format:'story',layout:'editorial',x:72,y:-10,source:'/9j/2Q==',private:'excluded'});
