@@ -47,7 +47,7 @@ const reviewRecord=(item,config,user)=>({id:item.id,title:item.title,copy:item.c
   separateReviewerNeeded:config.separateApproval&&(!item.review?.submitter||item.review.submitter===user),
   alternatives:item.compare?comparison(item):[]});
 function comparison(item){
-  return offerEngine().build(item.input).variants.filter(variant=>['experience','savings'].includes(variant.id));
+  return offerEngine().build(item.input,business.profile(item.industry)).variants.filter(variant=>['experience','savings'].includes(variant.id));
 }
 const draftStatus = ['draft','published','archived'];
 const db='/tablesdb/studio55-mirror/tables/';
@@ -118,7 +118,7 @@ self.addEventListener('fetch', e=>{const url=new URL(e.request.url);if(e.request
 `,{headers:{...sharedHeaders,'content-type':'application/javascript; charset=utf-8'}});
 }
 
-function campaignInput(data) {
+function campaignInput(data,industry) {
   const input={};
   for (const [name,max] of Object.entries({offer:120,brand:80,benefit:560,audience:120,period:120,conditions:800,
     goal:16,price:16,list:16,floor:16,cost:16,margin:16,channel:16,editorialDate:10,startsDate:10,endsDate:10})) input[name]=clean(data.input?.[name],max);
@@ -137,7 +137,7 @@ function campaignInput(data) {
   if(input.startsDate && input.endsDate && input.startsDate>input.endsDate)
     throw new NativeError(400,'La fine della pubblicazione precede l’inizio.');
   let offer;
-  try { offer=offerEngine().build(input); }
+  try { offer=offerEngine().build(input,business.profile(industry)); }
   catch (error) { throw new NativeError(400,error.message); }
   if(data.compare===true && (offer.saving===null||data.booking!==true))
     throw new NativeError(400,'Per confrontare esperienza e risparmio servono uno sconto verificato e il modulo richieste.');
@@ -313,7 +313,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     if (!workspace) return bad('Azienda non trovata.',404);
     const access=await role(client,id,account.$id);
     const info=unpack(workspace);
-    const config=business.config(info.business);
+    const config=business.workspaceConfig(info);
     const manager=business.managers.includes(access);
     if(!part && request.method==='GET')return json(business.limited(access)?
       {id,name:info.name,sector:info.sector,role:access,catalog:[],business:{states:config.states}}:{...info,role:access});
@@ -643,9 +643,10 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     }
     if(config.ownerPublishes && access!=='owner' && (status!=='draft'||current?.status==='published'))
       return bad('La pubblicazione e l’archiviazione sono riservate al titolare.',403);
+    const industry=current?current.industry:config.sector;
     const item=status==='archived' && existing
       ? {...JSON.parse(existing.payload),status}
-      : {...(current ? {legacy:current.legacy,startsAt:current.startsAt,endsAt:current.endsAt,review:current.review} : {}),...campaignInput(input),status};
+      : {...(current ? {legacy:current.legacy,startsAt:current.startsAt,endsAt:current.endsAt,review:current.review} : {}),...campaignInput(input,industry),...(industry?{industry}:{}),status};
     if(item.input.catalogRef&&status!=='archived'){
       const verified=info.catalog?.some(rate=>rate.name===item.input.catalogRef&&Number.isSafeInteger(rate.price)&&
         rate.price===Math.round(Number(item.input.list.replace(',','.'))*100));
@@ -687,13 +688,16 @@ async function role(client,id,user,forceOwner=false) {
 function publicCampaign(item,source,variant) {
   if(variant)item={...item,title:variant.headline,copy:variant.body,image:''};
   const engine=offerEngine();
+  const profile=business.profile(item.industry);
+  const [heading,label,placeholder]=profile.request;
+  const presentation=profile.creative?' data-industry="'+escape(item.industry)+'"':'';
   const price=item.input.price ? engine.build(item.input).price : null;
   const media=root+'campagna/'+item.id+'/immagine.jpg';
   const tags=new URLSearchParams();
   if(source!=='direct')tags.set('canale',source);
   if(variant)tags.set('variante',variant.id);
   const formAction=root+'campagna/'+item.id+'/richiesta'+(tags.size?'?'+escape(tags.toString()):'');
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"><main><p class="eyebrow">${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${formAction}"><h2>Chiedi disponibilità</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>Dettagli della richiesta<textarea name="note" maxlength="800"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><label class="inline"><input name="consent" type="checkbox" required> Autorizzo l’uso dei dati per rispondere a questa richiesta.</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"${presentation}><main><p class="eyebrow">${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${formAction}"><h2>${escape(heading)}</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>${escape(label)}<textarea name="note" maxlength="800" placeholder="${escape(placeholder)}"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><label class="inline"><input name="consent" type="checkbox" required> Autorizzo l’uso dei dati per rispondere a questa richiesta.</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
 }
 
 function campaignIndex(name,items) {

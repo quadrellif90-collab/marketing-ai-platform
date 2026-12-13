@@ -39,7 +39,16 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   const brief=get('brief');
   const sizes={feed:[1080,1350],square:[1080,1080],story:[1080,1920],wide:[1200,628]};
   let accessibleCompanies=[];
-  const settings=()=>business.config(studio?.business);
+  const settings=()=>business.workspaceConfig(studio??{});
+  const sector=()=>{
+    const {sector:id,fields}=settings();
+    return {id,fields,profile:business.profile(id)};
+  };
+  const campaignIndustry=()=>studio.opened?studio.opened.industry:settings().sector;
+  const campaignProfile=()=>business.profile(campaignIndustry());
+  for(const [id,profile] of Object.entries(business.sectors)){
+    if(id!=='generic')el('option',undefined,get('workspace-sectors')).value=profile.label;
+  }
   let account, studio, active, result, picture, savedPicture, currentDraftId, vault, offline=false, registering=false;
   const offlineSnapshot=()=>offline || !navigator.onLine;
   let catalog=[], campaigns=[], requests=[], revisions=new Map(), skip=0;
@@ -172,7 +181,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     photoVersion++;
     picture?.close();picture=null;savedPicture?.bitmap.close();savedPicture=null;
     get('blank').textContent='Compila l’offerta per vedere tre modi di presentarla.';
-    brief.reset();if(studio)studio.selectedMode=null;get('format').value='feed';get('photo').value='';get('headline').value='';get('copy').value='';
+    brief.reset();if(studio){studio.selectedMode=null;brief.elements.goal.value=sector().profile.goal;}get('format').value='feed';get('photo').value='';get('headline').value='';get('copy').value='';
     get('booking').checked=false;get('compare-campaign').checked=false;get('compare-links').hidden=true;get('recipe-checks').textContent='';get('output').hidden=true;get('blank').hidden=false;
     get('offer-rate-search').value='';get('offer-rate').value='';
     get('metrics').textContent='';get('visit-campaign').hidden=true;get('copy-campaign-link').hidden=true;get('campaign-sharing').hidden=true;get('campaign-sharing').open=false;get('campaign-requests').hidden=true;
@@ -202,7 +211,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       ctx.drawImage(bitmap,(width-w)/2,(height-h)/2,w,h);
       return;
     }
-    drawCreative(canvas,{brand:studio.name,title:variant.headline.trim().slice(0,120),width,height,theme:variant.theme,image:picture||brandPhoto,identity:studio.brand,logo:logoBitmap});
+    drawCreative(canvas,{brand:studio.name,title:variant.headline.trim().slice(0,120),width,height,theme:variant.theme,image:picture||brandPhoto,identity:studio.brand,logo:logoBitmap,direction:campaignProfile().creative});
   }
   function select(mode) {
     const changed=active&&active.id!==mode;
@@ -216,7 +225,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   }
   function generate() {
     const data=input();
-    result=engine.build(data);
+    result=engine.build(data,campaignProfile());
     active=null;
     get('output').hidden=false;get('blank').hidden=true;
     const metrics=[result.price!==null ? engine.euro(result.price) : '',
@@ -271,7 +280,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   function prepareSave(status) {
     if(!active||!studio)throw Error('Genera una proposta prima di salvarla.');
     const fields=input();
-    const offer=engine.build(fields);
+    const offer=engine.build(fields,campaignProfile());
     if(fields.startsDate&&fields.endsDate&&fields.startsDate>fields.endsDate)
       throw Error('La fine della pubblicazione precede l’inizio.');
     const variant=offer.variants.find(item=>item.id===active.id);
@@ -284,7 +293,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       ?savedPicture.original:canvasJPEG(['feed','square'].includes(get('format').value)?get('format').value:'feed',
         {...active,headline:title}).split(',')[1];
     const launch=launchData();
-    return {workspace:studio.id,id:studio.opened?.id??currentDraftId,offer,
+    return {workspace:studio.id,id:studio.opened?.id??currentDraftId,offer,industry:campaignIndustry(),
       launchList:launchList(fields),
       payload:{input:fields,mode:active.id,title,copy:copy.body||variant.body,image,
         booking:get('booking').checked,...(compare?{compare:true}:{}),...(launch.checks.length||launch.confirmed.length?{launch}:{}),status,version:studio.opened?.updatedAt??null}};
@@ -312,7 +321,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       Number.isFinite(Date.parse(studio.opened?.endsAt))?new Date(Date.parse(studio.opened.endsAt)-1).toISOString().slice(0,10):'';
     const window=[start?'Dal '+editorialLabel(start):'Dalla pubblicazione',end?'fino al '+editorialLabel(end)+' (UTC)':''].filter(Boolean).join(' ');
     get('review-visibility').textContent=window;
-    get('review-booking').textContent=payload.booking?'Modulo visibile sulla pagina':'Modulo disattivato';
+    get('review-booking').textContent=payload.booking?'Modulo visibile sulla pagina · '+campaignProfile().request[0]:'Modulo disattivato';
     const alternatives=get('review-alternatives');alternatives.replaceChildren();
     if(payload.compare){
       el('h3','Testi delle due varianti',alternatives);
@@ -334,7 +343,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   async function save(status,draft) {
     if(saving)throw Error('Salvataggio già in corso.');
     if(status==='draft' && studio.opened?.status==='published' && !confirm('Ritirare la pagina pubblica e tornare in bozza?')) return;
-    const {id,workspace,payload}=draft??prepareSave(status);
+    const {id,workspace,payload,industry}=draft??prepareSave(status);
     if(studio?.id!==workspace)throw Error('L’azienda selezionata è cambiata. Riapri la campagna.');
     saving=true;
     try {
@@ -345,9 +354,9 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
         await vault.change(state=>{
           state.native.queue=state.native.queue.filter(item=>item.id!==id);
           state.native.queue.push({id,studio:workspace,payload,changeId:crypto.randomUUID()});
-          state.native.records={...state.native.records,[id]:{...payload,id,updatedAt:payload.version}};
+          state.native.records={...state.native.records,[id]:{...payload,id,industry,updatedAt:payload.version}};
         });
-        saved={...payload,id,updatedAt:payload.version};queuedOffline=true;
+        saved={...payload,id,industry,updatedAt:payload.version};queuedOffline=true;
         renderSync();notice('Bozza salvata nella coda offline.');
       }
       if(offlineSnapshot()){
@@ -1094,10 +1103,11 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       else if(key==='catalogRef')rateSource(value);
       else brief.elements[key].value=value;
     }
-    if(setup){
-      studio.selectedMode=setup.strategy;
-      get('booking').checked=setup.goal==='book';
+    for(const fact of data.facts??[]){
+      if(fact.label===settings().fields[fact.slot])brief.elements['custom'+fact.slot].value=fact.value;
     }
+    if(setup)studio.selectedMode=setup.strategy;
+    get('booking').checked=brief.elements.goal.value==='book'||sector().id==='retail';
     showPanel('builder');generate();
     if(setup?.strategy!=='savings')get('headline').value=plan.title;
     get('copy').value=setup?.strategy==='savings'?active.body+'\n\n'+plan.copy:plan.copy;
@@ -1107,7 +1117,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
     notice('Campagna pronta da rivedere. Salva la bozza quando hai verificato testo e grafica.');
   }
   const assistant=marketingBrowser({get,el,bind,notice,api,workspace:()=>studio,isOffline:offlineSnapshot,file,planner,imageProviders,
-    ai:()=>ai.snapshot(),generateLocalAI,allowed:kind=>settings().services.includes(kind),offerEngine:engine,resolveOffer,
+    ai:()=>ai.snapshot(),generateLocalAI,allowed:kind=>settings().services.includes(kind),offerEngine:engine,resolveOffer,sector,
     owner:()=>account?.id,applyCampaign:applyAssistantCampaign,
     async attachPhoto(photo,entry){
       if(entry){
@@ -1467,7 +1477,7 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
   function aiPrompt(includeCompany=true) {
     const data=input();
     return 'Riscrivi il testo per il canale e lo stile indicati usando solo il brief. Evita prezzi, percentuali o affermazioni non indicate. Rispondi con il solo testo in italiano. Brief: '+JSON.stringify(
-      {offerta:data.offer,azienda:includeCompany?studio.name:undefined,settore:studio.sector,canale:channels[data.channel],dati:includeCompany?data.custom:undefined,vantaggio:data.benefit,
+      {offerta:data.offer,azienda:includeCompany?studio.name:undefined,settore:campaignProfile().label,priorita:campaignProfile().focus,canale:channels[data.channel],dati:includeCompany?data.custom:undefined,vantaggio:data.benefit,
         pubblico:data.audience,periodo:data.period,condizioni:data.conditions,stile:active.name,tono:includeCompany?studio.brand?.tone:undefined});
   }
   bind(get('copy-ai-brief'),'click',async()=>{

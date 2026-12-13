@@ -1,19 +1,79 @@
-export function drawCreative(canvas, {brand,title,width,height,theme='blue',image,identity,logo}) {
+export function drawCreative(canvas, {brand,title,width,height,theme='blue',image,identity,logo,direction}) {
   canvas.width=width;
   canvas.height=height;
   const context=canvas.getContext('2d');
   let [background,foreground,accent]={
     blue:['#1538bc','#fff','#f6d54d'],sun:['#f6d54d','#162755','#fff'],sea:['#083c48','#fff','#8be3d3']
   }[theme];
-  if(identity?.background){
-    background=identity.background;
-    accent=identity.accent||accent;
+  if(direction){
+    background=direction.background;
+    accent=direction.accent;
+  }
+  if(identity?.background)background=identity.background;
+  if(identity?.accent)accent=identity.accent;
+  if(direction||identity?.background){
     const rgb=background.slice(1).match(/.{2}/g).map(value=>parseInt(value,16)/255);
     const linear=value=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4;
     foreground=rgb.map(linear).reduce((sum,value,index)=>sum+value*[.2126,.7152,.0722][index],0)>.179?'#000':'#fff';
   }
   context.fillStyle=background;
   context.fillRect(0,0,width,height);
+  if(direction){
+    const editorial=direction.type==='editorial';
+    const wide=width>=height*1.35;
+    const inset=Math.round(Math.min(width,height)*.08);
+    const splitX=image&&!editorial&&wide?Math.round(width*.53):width;
+    const splitY=image&&!editorial&&!wide?Math.round(height*.57):height;
+    if(image){
+      const cover=(x,y,w,h)=>{
+        const scale=Math.max(w/image.width,h/image.height);
+        context.save();context.beginPath();context.rect(x,y,w,h);context.clip();
+        context.drawImage(image,x+(w-image.width*scale)/2,y+(h-image.height*scale)/2,image.width*scale,image.height*scale);
+        context.restore();
+      };
+      if(editorial){
+        cover(0,0,width,height);
+        const shade=context.createLinearGradient(0,0,0,height);
+        shade.addColorStop(0,'#0009');shade.addColorStop(.24,'#0002');
+        shade.addColorStop(.46,'#0003');shade.addColorStop(1,'#000e');
+        context.fillStyle=shade;context.fillRect(0,0,width,height);
+        foreground='#fff';
+      }else if(wide)cover(splitX,0,width-splitX,height);
+      else cover(0,0,width,splitY);
+    }
+    const headerY=image&&!editorial&&!wide?splitY+inset:inset;
+    const maxWidth=splitX-inset*2;
+    const bottom=height-inset;
+    context.textBaseline='top';
+    context.fillStyle=accent;
+    context.fillRect(inset,headerY,Math.round(inset*.9),Math.max(4,inset*.10));
+    context.fillStyle=foreground;
+    context.font='650 '+Math.round(inset*.47)+'px system-ui, sans-serif';
+    if(logo){
+      const scale=Math.min(inset*1.4/logo.width,inset*.65/logo.height);
+      context.drawImage(logo,inset,headerY+inset*.35,logo.width*scale,logo.height*scale);
+    }else context.fillText(brand,inset,headerY+inset*.35,maxWidth);
+
+    const words=title.trim().split(/\s+/);
+    const maxHeight=bottom-headerY-inset*1.3;
+    let size=Math.floor(Math.min(maxWidth*.115,height*.12));
+    let lines=[];
+    for(;size>=13;size=Math.floor(size*.91)){
+      context.font=(editorial?'700 ':'800 ')+size+'px '+(editorial?'Georgia, serif':'system-ui, sans-serif');
+      lines=[];let line='';
+      for(const word of words){
+        const next=line?line+' '+word:word;
+        if(line&&context.measureText(next).width>maxWidth){lines.push(line);line=word;}
+        else line=next;
+      }
+      if(line)lines.push(line);
+      if(lines.length*size*1.17<=maxHeight)break;
+    }
+    const step=size*1.17;
+    const top=bottom-lines.length*step;
+    lines.forEach((line,index)=>context.fillText(line,inset,top+index*step,maxWidth));
+    return;
+  }
   if (image) {
     const scale=Math.max(width/image.width,height/image.height);
     context.drawImage(image,(width-image.width*scale)/2,(height-image.height*scale)/2,image.width*scale,image.height*scale);

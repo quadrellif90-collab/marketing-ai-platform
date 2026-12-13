@@ -124,3 +124,8 @@ L’avvio dal listino prepara il brief con obiettivo, canale e strategia. Il con
 La funzione Appwrite Free esegue `5a2a38f` (deployment `6b1e44965c8efa648db8`). Passano 40 test Node e la suite Chromium, che verifica anche il blocco se il prezzo di listino cambia prima del passaggio al Laboratorio. In HTTPS, due aziende sintetiche con settori turismo e commercio hanno creato il piano, salvato la bozza, scaricato il kit e pubblicato. La richiesta turistica è stata attribuita al link WhatsApp e portata a Confermata. La pagina pubblica reale di Spiaggia 55 è raggiungibile. Il PC Windows era offline.
 
 Il collaudo HTTPS è stato ripetuto con il motore reale Stable Diffusion CPU nel workspace Cloud. L’Assistente ha avviato la richiesta e scaricato un JPEG 512 × 512. Il Laboratorio ha creato e scaricato il kit 1080 × 1350 con la foto, quindi ha verificato la pubblicazione, l’attribuzione e la conferma di una richiesta sintetica. Il motore ha risposto in 424 secondi. Il primo tentativo si è interrotto per il timeout del client di prova e il secondo ha usato il client HTTP locale con timeout più ampio. Account e dati QA rimossi. I file dimostrativi sono fuori da Git. Da ripetere sul PC personale e con un’offerta autorizzata del titolare.
+
+
+## 13 dicembre 2026 · Output e pagine per settore
+
+Un profilo per azienda personalizza campi, obiettivi predefiniti, guida fotografica, azioni, metriche, creatività e modulo pubblico. I fatti inseriti nell’Assistente passano al Laboratorio. Colori e logo aziendali hanno la precedenza. Il profilo viene salvato dal server nelle nuove campagne. Le pagine precedenti conservano la presentazione generica.

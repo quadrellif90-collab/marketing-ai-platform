@@ -1,6 +1,7 @@
 import { workspaceBackup } from '../src/workspace-backup.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { businessWorkspace } from '../src/business-workspace.mjs';
 import { offerEngine } from '../src/offer.mjs';
 import { nativeStudio } from '../src/studio-native.mjs';
 import { marketingPlan } from '../src/marketing-plan.mjs';
@@ -275,7 +276,7 @@ test('Kilo public client, private OAuth rotation and free-model restrictions',as
 });
 
 test('campaign link attribution stays on the form and accepts only known channels',async t=>{
-  const stored={studio:'co',payload:JSON.stringify({input:{brand:'Test',offer:'Ingresso'},title:'Ingresso',
+  const stored={studio:'co',payload:JSON.stringify({industry:'restaurant',input:{brand:'Test',offer:'Ingresso',custom:[{value:'Riservato QA'}]},title:'Ingresso',
     status:'published',booking:true,copy:'Testo dell’offerta'}),$id:'campaign-id'};
   const created=[];
   t.mock.method(globalThis,'fetch',async(url,options)=>{
@@ -285,7 +286,11 @@ test('campaign link attribution stays on the form and accepts only known channel
     return Response.json({});
   });
   const publicPage=await request('campagna/campaign-id?canale=whatsapp');
-  assert.match(await publicPage.text(),/action="[^"]+richiesta\?canale=whatsapp"/);
+  const markup=await publicPage.text();
+  assert.match(markup,/action="[^"]+richiesta\?canale=whatsapp"/);
+  assert.match(markup,/data-industry="restaurant"/);
+  assert.match(markup,/Richiedi un tavolo/);
+  assert.doesNotMatch(markup,/Riservato QA/);
   const hostile=await request('campagna/campaign-id?canale=%3Cimg%3E');
   assert.doesNotMatch(await hostile.text(),/\?canale|<img>/);
   const data={name:'Cliente prova',email:'test@example.invalid',consent:true,source:'instagram'};
@@ -465,4 +470,30 @@ test('assistant list pricing persists without sharing the catalog snapshot in pr
   const withSaving=planner.prompt({...brief,offerSetup:{...brief.offerSetup,strategy:'savings'}},{name:'Studio'},[],
     {risparmio:'41 euro'});
   assert.match(withSaving,/"risparmio":"41 euro"/);
+});
+
+test('sector profiles adapt briefs, metrics, visual direction and default offers',()=>{
+  const domain=businessWorkspace(),planner=marketingPlan(),offer=offerEngine();
+  const businesses=[
+    [{name:'Spiaggia Campione',sector:'Turismo'},'beach','Zona o fila','orizzonte diritto','prenotazioni di postazioni','Chiedi disponibilità in spiaggia'],
+    [{name:'Trattoria Campione',sector:'Ristorazione'},'restaurant','Fascia oraria','luce laterale calda','coperti confermati','Richiedi un tavolo'],
+    [{name:'Negozio Campione',sector:'Commercio'},'retail','Prodotto o categoria','fondale pulito','acquisti confermati','Richiedi informazioni sul prodotto']
+  ];
+  for(const [company,id,field,visual,metric,cta] of businesses){
+    const settings=domain.workspaceConfig(company);
+    const profile=domain.profile(settings.sector);
+    assert.equal(settings.sector,id);
+    assert.equal(settings.fields[0],field);
+    const brief=planner.brief({task:'Prepara una campagna',offer:'Proposta QA',goal:'Richieste',channel:'email',
+      facts:[{label:field,value:'Dettaglio verificato'}]});
+    const result=planner.read(planner.draft(brief,company,null,profile),{minimumActions:3});
+    assert.ok(result.imagePrompt.includes(visual));
+    assert.ok(result.actions[1].metric.includes(metric));
+    assert.ok(result.copy.includes(cta));
+    assert.ok(result.copy.includes(field+': Dettaglio verificato'));
+    assert.ok(planner.prompt(brief,company,[],undefined,profile).includes(profile.label));
+    assert.ok(offer.build({offer:brief.offer,brand:company.name,goal:profile.goal},profile).variants[0].body.includes(cta));
+  }
+  assert.equal(domain.workspaceConfig({sector:'Ristorazione',business:{sector:'generic'}}).sector,'generic');
+  assert.equal(domain.workspaceConfig({sector:'Altro'}).sector,'generic');
 });

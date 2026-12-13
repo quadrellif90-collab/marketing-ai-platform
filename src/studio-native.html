@@ -40,7 +40,7 @@
         <div><p id="sector" class="eyebrow">Studio operativo</p><h1 id="workspace-name">Laboratorio campagne</h1></div>
         <div class="workspace-tools"><label>Azienda<select id="workspaces"></select></label><button id="new-workspace" type="button" class="quiet">Nuova azienda</button></div>
       </div>
-      <form id="workspace-form" class="card compact" hidden><label>Nome dell’azienda<input name="name" required maxlength="80" placeholder="Es. Spiaggia 55 Bellaria"></label><label>Settore<input name="sector" maxlength="100" placeholder="Es. Turismo"></label><button>Crea azienda</button><button type="button" id="cancel-workspace" class="quiet">Annulla</button></form>
+      <form id="workspace-form" class="card compact" hidden><label>Nome dell’azienda<input name="name" required maxlength="80" placeholder="Es. Spiaggia 55 Bellaria"></label><label>Settore<input name="sector" list="workspace-sectors" maxlength="100" placeholder="Es. Ristorazione"></label><datalist id="workspace-sectors"></datalist><button>Crea azienda</button><button type="button" id="cancel-workspace" class="quiet">Annulla</button></form>
       <section id="workspace-panels" hidden>
         <nav id="studio-navigation" class="tabs" aria-label="Sezioni dello Studio">
           <div class="nav-primary">
@@ -73,6 +73,7 @@
                 <button type="button" class="quiet" data-ai-mode="online">Gratis online</button>
                 <button type="button" class="quiet" data-ai-mode="local">Modello sul PC</button>
               </div></fieldset>
+              <p id="assistant-sector" class="hint" hidden></p>
               <p id="assistant-brand-context" class="hint" hidden></p>
               <p id="assistant-fallback" class="hint" role="status" hidden></p>
               <label>Cosa deve preparare l’assistente?<textarea name="task" rows="3" maxlength="600" required placeholder="Es. Prepara il lancio estivo con un piano di contenuti e una foto per l’annuncio"></textarea></label>
@@ -89,6 +90,7 @@
               </fieldset>
               <div class="pair"><label id="assistant-custom-goal">Obiettivo<input name="goal" maxlength="180" required placeholder="Es. Ricevere richieste di prenotazione"></label><label>Pubblico<input name="audience" maxlength="180"></label></div>
               <label>Canale<select name="channel"><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="google">Google</option><option value="web">Sito web</option></select></label>
+              <details id="assistant-sector-facts"><summary>Dettagli dell’offerta per il settore</summary><p class="hint">I dettagli qui inseriti possono comparire nel testo della campagna.</p><div id="assistant-facts" class="flow"></div></details>
               <details><summary>Vincoli e memoria del piano</summary>
               <label>Fatti verificati e vincoli<textarea name="constraints" rows="2" maxlength="650" placeholder="Periodo, condizioni, disponibilità e importi verificati"></textarea></label>
               <label>Decisioni da ricordare per il prossimo task<textarea name="note" rows="2" maxlength="600"></textarea></label>
@@ -199,7 +201,7 @@
               </fieldset>
               <div class="publish-box">
                 <label class="inline"><input id="compare-campaign" type="checkbox"> Confronta esperienza e risparmio con due link di prova</label>
-                <label class="inline"><input id="booking" type="checkbox"> Raccogli richieste di prenotazione nella pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="send-for-review" type="button" class="quiet">Invia in approvazione</button><button id="publish" type="button" class="quiet">Anteprima e pubblica</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><button id="copy-campaign-link" type="button" class="quiet" hidden>Copia link pubblico</button> <a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a> <button id="campaign-requests" type="button" class="quiet" hidden>Richieste della campagna</button>
+                <label class="inline"><input id="booking" type="checkbox"> Raccogli richieste dalla pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="send-for-review" type="button" class="quiet">Invia in approvazione</button><button id="publish" type="button" class="quiet">Anteprima e pubblica</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><button id="copy-campaign-link" type="button" class="quiet" hidden>Copia link pubblico</button> <a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a> <button id="campaign-requests" type="button" class="quiet" hidden>Richieste della campagna</button>
                 <details id="campaign-sharing" hidden><summary>Condividi per canale</summary>
                   <label>Canale del link<select id="share-channel"></select></label>
                   <div class="actions"><button id="copy-channel-link" type="button" class="quiet">Copia link del canale</button><button id="share-channel-link" type="button">Condividi link</button></div>
@@ -393,7 +395,7 @@
         <p id="review-copy" class="campaign-copy"></p>
         <p id="review-price"></p><p id="review-conditions"></p>
       </article>
-      <dl class="review-facts"><div><dt>Visibilità</dt><dd id="review-visibility"></dd></div><div><dt>Richieste di prenotazione</dt><dd id="review-booking"></dd></div></dl>
+      <dl class="review-facts"><div><dt>Visibilità</dt><dd id="review-visibility"></dd></div><div><dt>Modulo richieste</dt><dd id="review-booking"></dd></div></dl>
       <div id="review-alternatives" class="flow"></div>
       <ul id="review-launch-checks"></ul>
       <label id="review-note-field" hidden>Nota per l’approvatore<textarea id="review-note" maxlength="800" rows="2"></textarea></label>

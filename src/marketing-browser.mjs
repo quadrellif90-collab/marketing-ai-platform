@@ -1,4 +1,4 @@
-export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,attachPhoto,owner,file,planner,imageProviders,ai,generateLocalAI,allowed,offerEngine,resolveOffer}) {
+export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,attachPhoto,owner,file,planner,imageProviders,ai,generateLocalAI,allowed,offerEngine,resolveOffer,sector}) {
   const form=get('assistant-brief');
   const provider=get('assistant-provider');
   const model=get('assistant-model');
@@ -37,10 +37,30 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     clearImage();
     form.elements.task.value='Prepara una campagna con un testo, una foto e un link per raccogliere richieste.';
     form.elements.offer.value=rate.name.slice(0,120);
-    form.elements.goal.value=planner.goals.book;
-    form.elements.audience.value=workspace().brand?.audience??'';
-    showOffer({catalogRef:rate.name,list:rate.price,price:String(rate.price/100),comparable:false,strategy:'experience',goal:'book'});
+    const goal=sector().profile.goal;
+    form.elements.goal.value=planner.goals[goal];
+    form.elements.audience.value=(workspace().brand?.audience??'').slice(0,180);
+    paintFacts([]);
+    showOffer({catalogRef:rate.name,list:rate.price,price:String(rate.price/100),comparable:false,strategy:'experience',goal});
     form.elements.task.focus();
+  }
+  const factFields=Array.from({length:3},()=>{
+    const label=el('label',undefined,get('assistant-facts'));
+    const title=el('span','',label);
+    const field=el('input',undefined,label);
+    field.maxLength=180;
+    return {title,field};
+  });
+  function paintFacts(facts) {
+    const {profile,fields}=sector();
+    const hint=get('assistant-sector');
+    hint.hidden=false;hint.textContent=profile.label+' · '+profile.focus;
+    const previous=facts??factFields.map(({title,field})=>({label:title.textContent,value:field.value}));
+    factFields.forEach(({title,field},index)=>{
+      title.textContent=fields[index];
+      field.value=previous[index]?.label===fields[index]?previous[index].value:'';
+    });
+    if(facts?.some(fact=>fact.value))get('assistant-sector-facts').open=true;
   }
   const canEdit=()=>['owner','admin','editor'].includes(workspace()?.role);
   function actions() {
@@ -89,6 +109,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
         selected=entry;
         for(const [name,value] of Object.entries(entry.brief)) if(form.elements[name])form.elements[name].value=value;
         showOffer(entry.brief.offerSetup);
+        paintFacts(entry.brief.facts??[]);
         form.elements.note.value=entry.note??'';
         show(entry);
         notice('Piano ripreso. Modifica il brief per creare la prossima iterazione.');
@@ -114,6 +135,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
       get('assistant-result').hidden=true;get('assistant-save').hidden=true;
       renderHistory();showOffer(null);
     }
+    paintFacts();
     get('assistant-more').hidden=true;
     get('assistant-status').textContent=isOffline()?'Offline. I piani nuovi si possono esportare. La memoria aziendale richiede una connessione.':'';
     if(isOffline())return;
@@ -224,6 +246,8 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
       raw.goal=planner.goals[goalField.value];
       raw.offerSetup={...offerSetup,goal:goalField.value,price:priceField.value,comparable:comparableField.checked,strategy:strategyField.value};
     }
+    const {profile}=sector();
+    raw.facts=factFields.map(({title,field})=>({label:title.textContent,value:field.value}));
     const data=planner.brief(raw);
     const offer=data.offerSetup?await resolveOffer(data):null;
     if(workspace()?.id!==company.id)return;
@@ -234,7 +258,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     if(!allowed(kind))throw Error('Motore AI disabilitato per questa azienda.');
     const selectedModel=model.value.trim();
     const previous=selected?[selected,...records.filter(item=>item.id!==selected.id)]:records;
-    const context=kind==='kilo'?planner.prompt(data,{sector:company.sector},[],verifiedSaving):planner.prompt(data,company,previous,verifiedSaving);
+    const context=kind==='kilo'?planner.prompt(data,{},[],verifiedSaving,profile):planner.prompt(data,company,previous,verifiedSaving,profile);
     let response,plan;
     const fallback=get('assistant-fallback');fallback.hidden=true;
     try {
@@ -254,7 +278,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
       get('assistant-kilo-consent').checked=false;
       response=(await api('aziende/'+company.id+'/riscrivi','POST',{
         provider:kind,allowKilo,model:profile.preferences[kilo?'kiloModel':'onlineModel'],prompt:context,format:'marketing-plan'})).copy;
-    }else if(kind==='template')response=planner.draft(data,company,previous[0]);
+    }else if(kind==='template')response=planner.draft(data,company,previous[0],profile);
     else{
       response=await generateLocalAI(kind,selectedModel,context,true);
     }

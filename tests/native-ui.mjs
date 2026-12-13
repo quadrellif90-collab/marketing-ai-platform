@@ -111,7 +111,7 @@ await context.route('**/laboratorio/api/**',async route=>{
     if(method==='GET')json=stored;
     else {
       if((stored?.updatedAt??null)!==body.version)return route.fulfill({status:409,json:{error:'La campagna è cambiata.'}});
-      json={...body,id:campaign,updatedAt:crypto.randomUUID()};
+      json={...body,id:campaign,industry:stored?.industry??company.business?.sector??'beach',updatedAt:crypto.randomUUID()};
       if(body.submitReview){
         delete json.submitReview;delete json.reviewNote;
         const review=[...(reviews.get(campaign)?.review??[]),{state:'pending',by:'QA',at:new Date().toISOString(),note:body.reviewNote}];
@@ -280,7 +280,7 @@ try {
   await review.waitFor();
   assert.match(await review.locator('#review-price').textContent(),/279,00/);
   assert.match(await review.locator('#review-copy').textContent(),/Modifica online/);
-  assert.equal(await review.locator('#review-booking').textContent(),'Modulo visibile sulla pagina');
+  assert.match(await review.locator('#review-booking').textContent(),/Modulo visibile sulla pagina · Chiedi disponibilità in spiaggia/);
   assert.match(await review.locator('#review-image').getAttribute('src'),/^data:image\/jpeg;base64,/);
   assert.equal(campaigns.get(first.id).status,'draft');
   await page.keyboard.press('Escape');
@@ -410,6 +410,10 @@ try {
   await gotoPanel('Listino e offerte');
   await page.getByRole('button',{name:'Crea campagna con AI',exact:true}).click();
   await page.getByText('Giornata in spiaggia · Listino',{exact:false}).waitFor();
+  await page.locator('#assistant-sector').filter({hasText:'Stabilimento balneare'}).waitFor();
+  await page.getByText('Dettagli dell’offerta per il settore',{exact:true}).click();
+  await page.locator('#assistant-facts').getByLabel('Fila e settore',{exact:true}).fill('Zona A');
+  await page.locator('#assistant-facts').getByLabel('Servizi inclusi',{exact:true}).fill('Ombrellone e due lettini');
   await page.getByRole('button',{name:'Bozza guidata',exact:true}).click();
   await page.locator('#assistant-offer-price').fill('279');
   await page.locator('#assistant-offer-strategy').selectOption('savings');
@@ -420,6 +424,9 @@ try {
   await page.getByText('Piano salvato nella memoria dell’azienda.').waitFor();
   assert.equal([...assistantPlans.values()].at(-1).brief.offerSetup.list,32000);
   assert.equal([...assistantPlans.values()].at(-1).brief.offerSetup.price,'279');
+  assert.match(await page.locator('#assistant-image-prompt').inputValue(),/luce naturale costiera/);
+  assert.match(await page.locator('#assistant-copy').inputValue(),/Ombrellone e due lettini/);
+  await page.screenshot({path:join(artifacts,'10-mobile-piano-balneare.png'),fullPage:true,scale:'css'});
   await page.locator('#assistant-photo-settings').evaluate(element=>{element.open=true;});
   await page.locator('#assistant-image-provider').selectOption('stable');
   let providerCalls=0;
@@ -447,8 +454,9 @@ try {
   assert.equal(await page.locator('#booking').isChecked(),true);
   await page.getByRole('button',{name:'Salva bozza',exact:true}).click();
   await page.getByText('Bozza salvata.',{exact:true}).waitFor();
-  const linked=[...campaigns.values()].find(campaign=>campaign.title.startsWith('Risparmia 41'));
+  const linked=[...campaigns.values()].findLast(campaign=>campaign.title.startsWith('Risparmia 41'));
   assert.equal(linked.input.catalogRef,'Giornata in spiaggia');
+  assert.equal(linked.input.custom[2].value,'Ombrellone e due lettini');
   assert.ok(linked.image.startsWith('/9j/'));
   await noOverflow();
   company.archive={tasks:[{id:'done-qa',title:'Controllo eseguito',body:'Prova',completed:true}]};

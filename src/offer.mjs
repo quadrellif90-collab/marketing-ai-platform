@@ -16,7 +16,7 @@ export function offerEngine() {
     return Number(whole)*100+Number(fraction.padEnd(2,'0'));
   }
 
-  function build(input) {
+  function build(input,profile) {
     const price=cents(input.price,'Il prezzo');
     const list=cents(input.list,'Il listino');
     const floor=cents(input.floor,'Il prezzo minimo');
@@ -41,8 +41,10 @@ export function offerEngine() {
     const discount=saving===null ? null : saving*100/list;
     const spend=saving!==null ? 'Listino comparabile '+euro(list)+'. Risparmi '+euro(saving)+' ('+percent(discount)+').' : '';
     const eligibility=[period && 'Periodo '+period+'.',conditions].filter(Boolean).join(' ');
+    const sectorCTA=profile?.creative?profile.request[0]+'.':'';
     const cta=input.goal==='return' ? 'Scrivici per organizzare il tuo ritorno.' :
-      input.goal==='sell' ? 'Chiedi informazioni per acquistare.' : 'Chiedi disponibilità per prenotare.';
+      input.goal==='sell' ? (profile?.goal==='sell'&&sectorCTA||'Chiedi informazioni per acquistare.') :
+      sectorCTA||'Chiedi disponibilità per prenotare.';
     return {
       price,list,saving,margin,discount,
       variants:modes.map((mode,index)=>{

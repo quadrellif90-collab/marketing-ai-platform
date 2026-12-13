@@ -254,3 +254,15 @@
 .studio-app #sector-fields label {margin-block:.65rem}
 .studio-app #approval-list ol {padding-left:1.35rem}
 .studio-app #portfolio-list .record {gap:1rem}
+.public.studio-app[data-industry] {color:var(--public-ink);background:var(--public-paper)}
+.public.studio-app[data-industry] :is(.eyebrow,a) {color:var(--public-ink)}
+.public.studio-app[data-industry] #request-form {border-top:4px solid var(--public-ink)}
+.public.studio-app[data-industry] #request-form button {background:var(--public-ink);border-color:var(--public-ink)}
+.public[data-industry="beach"] {--public-ink:#124951;--public-paper:#edf6f1}
+.public[data-industry="restaurant"] {--public-ink:#412920;--public-paper:#faf2e7}
+.public[data-industry="retail"] {--public-ink:#2b2450;--public-paper:#f3f0fa}
+.public[data-industry="hospitality"] {--public-ink:#233c4d;--public-paper:#edf3f5}
+.public[data-industry="services"] {--public-ink:#233943;--public-paper:#eef5f5}
+.public[data-industry="wellness"] {--public-ink:#3b4440;--public-paper:#f6f1ee}
+.public[data-industry="events"] {--public-ink:#392443;--public-paper:#f8eff5}
+.public[data-industry]:is([data-industry="beach"],[data-industry="restaurant"],[data-industry="hospitality"],[data-industry="wellness"]) h1 {font-family:Georgia,serif}

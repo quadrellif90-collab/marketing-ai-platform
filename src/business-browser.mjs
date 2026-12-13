@@ -34,7 +34,8 @@ export function businessBrowser({get,el,bind,button,notice,api,workspace,compani
     const config=settings();
     const manager=business.managers.includes(company?.role)&&online();
     get('organization-settings').hidden=!manager;
-    get('sector-details').hidden=!company?.business||config.sector==='generic'&&
+    if(company)get('sector').textContent=config.sector==='generic'?(company.sector||business.sectors.generic.label):business.profile(config.sector).label;
+    get('sector-details').hidden=config.sector==='generic'&&
       JSON.stringify(config.fields)===JSON.stringify(business.sectors.generic.fields);
     labels.forEach((field,index)=>{field.value=config.fields[index];field.maxLength=60;});
     for(const [id,field] of states){field.value=config.states[id];field.maxLength=40;}
