@@ -492,6 +492,10 @@ try {
   await page.locator('#art-layout').selectOption('editorial');
   await page.locator('#headline').fill('Risparmia 41 € · Edizione grafica QA');
   await page.locator('#art-x').fill('71');
+  assert.equal(await page.locator('#art-headline').getAttribute('placeholder'),'Risparmia 41 € · Edizione grafica QA');
+  await page.locator('#art-headline').fill('Una giornata al mare');
+  await page.locator('#art-fit').selectOption('contain');
+  assert.equal(await page.locator('#art-crop').isVisible(),false);
   await page.locator('#format').selectOption('story');
   assert.equal(await page.locator('#art').evaluate(canvas=>canvas.height),1920);
   const story=page.waitForEvent('download');
@@ -507,6 +511,8 @@ try {
   assert.equal(linked.creative.layout,'editorial');
   assert.equal(linked.creative.format,'story');
   assert.equal(linked.creative.x,71);
+  assert.equal(linked.creative.fit,'contain');
+  assert.equal(linked.creative.headline,'Una giornata al mare');
   await gotoPanel('Campagne');
   await page.locator('#campaign-search').fill('Edizione grafica QA');
   await page.getByRole('button',{name:'Cerca',exact:true}).click();
@@ -515,6 +521,8 @@ try {
   await page.getByRole('heading',{name:'Proposte',exact:true}).waitFor();
   assert.equal(await page.locator('#format').inputValue(),'story');
   assert.equal(await page.locator('#art-layout').inputValue(),'editorial');
+  assert.equal(await page.locator('#art-fit').inputValue(),'contain');
+  assert.equal(await page.locator('#art-headline').inputValue(),'Una giornata al mare');
   await noOverflow();
   company.archive={tasks:[{id:'done-qa',title:'Controllo eseguito',body:'Prova',completed:true}]};
   await gotoPanel('Impostazioni');

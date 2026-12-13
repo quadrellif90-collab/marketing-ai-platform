@@ -166,3 +166,8 @@ In HTTPS, con account e aziende sintetici, sono passati accesso, isolamento, ruo
 Controllati pagina pubblica reale di Spiaggia 55, i due redirect Cloudflare, entrambe le rotte di recupero e i cataloghi pubblici OpenRouter, Kilo e AI Horde. OAuth e il callback Meta sono simulati nelle suite. GitHub conserva i sorgenti e non aveva esecuzioni Actions sul commit testato. Il connettore Supabase non era disponibile per verificare il progetto legacy in produzione. Il PC Windows era offline. Restano da provare account personali dei provider, uso sul PC personale e ripristino amministrativo nativo di CRM, membri, memoria AI e credenziali.
 
 Stable Diffusion sulla CPU del workspace ha generato dall’Assistente un JPEG 512 × 512 in 463 secondi. Il Laboratorio ha prodotto il kit, pubblicato la pagina sintetica e confermato una richiesta attribuita al link WhatsApp. Il percorso è passato anche per l’azienda commerciale di prova. Rimossi tutti gli account e i dati sintetici del collaudo HTTPS. Nessuna modifica applicativa richiesta.
+
+
+## 13 dicembre 2026 · Correzione del ritaglio e della gerarchia grafica
+
+Il confronto degli export del collaudo ha mostrato una foto tagliata e una ripetizione del risparmio. In vetrina e pagina editoriale l’inquadratura automatica contiene la foto se il taglio sarebbe troppo ampio. Sono disponibili foto intera e riempimento del riquadro. Il titolo breve della grafica si salva separatamente dal titolo della campagna. Le bozze con sorgente possono essere ricomposte. Il Laboratorio appende alla copia dell’Assistente una sola riga con il confronto verificato.

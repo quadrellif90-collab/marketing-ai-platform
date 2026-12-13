@@ -545,3 +545,18 @@ test('encrypted backups carry approved sources and preserve existing company ins
   const incompatible={...data,settings:{inspiration:{links:[{url:'https://127.0.0.1'}]}}};
   await assert.rejects(backup.encrypt(incompatible,'passphrase sintetica fonti'),/HTTPS pubblico/);
 });
+
+
+test('graphic headline avoids duplicating verified savings and automatic crop preserves product subjects',()=>{
+  const graphics=campaignGraphics();
+  assert.equal(graphics.headline('','Risparmia 41 € su Una giornata al mare','Una giornata al mare','Risparmia 41 € su Una giornata al mare','savings'),
+    'Una giornata al mare');
+  assert.equal(graphics.headline('Sabato al mare','Titolo pubblico','Offerta','Titolo pubblico','savings'),'Sabato al mare');
+  assert.equal(graphics.headline('','Titolo scelto dal titolare','Offerta','Titolo automatico','savings'),'Titolo scelto dal titolare');
+  assert.equal(graphics.normalize({fit:'contain',headline:' Mare '}).headline,'Mare');
+  const fit=graphics.imagePlacement(512,512,1080,620,'auto',true);
+  assert.deepEqual(fit,{width:620,height:620,left:230,top:0,preserve:true});
+  const cover=graphics.imagePlacement(512,512,1080,620,'cover',true,50,100);
+  assert.equal(cover.preserve,false);
+  assert.equal(cover.top,-460);
+});

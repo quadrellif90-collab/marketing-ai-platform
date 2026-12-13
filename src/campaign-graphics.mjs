@@ -2,19 +2,37 @@ export function campaignGraphics() {
   const layouts=['auto','cover','editorial','product'];
   const formats=['feed','square','story','wide'];
   const maxSource=120000;
+  const fits=['auto','cover','contain'];
   function normalize(value={}) {
     const position=name=>Number.isInteger(value[name])?Math.min(100,Math.max(0,value[name])):50;
     const source=value.source??'';
     if(typeof source!=='string'||source.length>maxSource||(source&&!/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(source)))
       throw Error('La foto originale deve essere un JPEG compresso.');
     return {layout:layouts.includes(value.layout)?value.layout:'auto',format:formats.includes(value.format)?value.format:'feed',
-      x:position('x'),y:position('y'),...(source?{source}:{})};
+      x:position('x'),y:position('y'),
+      ...(fits.includes(value.fit)&&value.fit!=='auto'?{fit:value.fit}:{}),
+      ...(typeof value.headline==='string'&&value.headline.trim()?{headline:value.headline.trim().slice(0,120)}:{}),
+      ...(source?{source}:{})};
+  }
+
+  function imagePlacement(width,height,frameWidth,frameHeight,fit='auto',protect=false,x=50,y=50) {
+    const cover=Math.max(frameWidth/width,frameHeight/height);
+    const contain=Math.min(frameWidth/width,frameHeight/height);
+    const preserve=fit==='contain'||(fit==='auto'&&protect&&contain/cover<.87);
+    const scale=preserve?contain:cover;
+    const w=width*scale,h=height*scale;
+    return {width:w,height:h,left:(frameWidth-w)*(preserve?.5:x/100),top:(frameHeight-h)*(preserve?.5:y/100),preserve};
+  }
+  function headline(override,publication,offer,defaultVariant,mode) {
+    if(override)return override;
+    if(mode==='savings'&&offer&&(!publication||publication===defaultVariant))return offer.trim().slice(0,120);
+    return (publication||offer||'').trim().slice(0,120);
   }
 
   function draw(canvas,options) {
     const {width:w,height:h,image,title,brand,logo,identity,direction,benefit,period,callToAction,price}=options;
-    const {layout,x,y}=normalize(options);
-    const style=layout==='auto'?(options.mode==='savings'||direction?.type==='product'?'product':'cover'):layout;
+    const {layout,x,y,fit='auto'}=normalize(options);
+    const style=layout==='auto'?(direction?.type==='product'?'product':'cover'):layout;
     const ctx=canvas.getContext('2d');
     canvas.width=w;canvas.height=h;
     const wide=w/h>1.3,story=h/w>1.5;
@@ -52,13 +70,14 @@ export function campaignGraphics() {
       if(line)lines.push(line);
       return lines;
     }
-    function photo(left,top,width,height) {
-      if(!image)return;
-      const scale=Math.max(width/image.width,height/image.height);
-      const sw=image.width*scale,sh=image.height*scale;
+    function photo(left,top,width,height,protect=false) {
+      if(!image)return false;
+      const frame=imagePlacement(image.width,image.height,width,height,fit,protect,x,y);
       ctx.save();ctx.beginPath();ctx.rect(left,top,width,height);ctx.clip();
-      ctx.drawImage(image,left+(width-sw)*x/100,top+(height-sh)*y/100,sw,sh);
+      if(frame.preserve)rect(dark,left,top,width,height);
+      ctx.drawImage(image,left+frame.left,top+frame.top,frame.width,frame.height);
       ctx.restore();
+      return frame.preserve;
     }
     function gradient(left,top,width,height,stops,horizontal=false) {
       const ramp=ctx.createLinearGradient(left,top,horizontal?left+width:left,horizontal?top:top+height);
@@ -74,14 +93,14 @@ export function campaignGraphics() {
     }
     function composition(left,top,width,height,{ink,highlight,position='middle',maxFont=.122}={}) {
       const rule=unit*.004;
-      const small=unit*.025;
+      const small=unit*.031;
       const supporting=benefit?.trim();
       const eyebrow=period?.trim();
       const withPrice=Boolean(price);
-      const footerHeight=callToAction?small*2.35:0;
+      const footerHeight=callToAction?small*2.45:0;
       const topHeight=eyebrow?small*1.9:rule*4;
       const benefitHeight=supporting?small*3.2:0;
-      const priceHeight=withPrice?small*2.5:0;
+      const priceHeight=withPrice?small*2.57:0;
       let size=Math.floor(Math.min(unit*maxFont,width*.22));
       let lines=[];
       for(;size>=15;size=Math.floor(size*.91)){
@@ -110,13 +129,14 @@ export function campaignGraphics() {
         at+=benefitHeight;
       }
       if(withPrice){
-        label(price,left,at+small*.26,width,small*1.47,ink,800);
+        label(price,left,at+small*.24,width,small*1.30,ink,800);
         at+=priceHeight;
       }
       if(callToAction){
         ctx.font='750 '+Math.round(small*.92)+'px '+text;
         const ctaWidth=Math.min(width,ctx.measureText(callToAction).width+small*1.42);
-        rect(highlight,left,at+small*.25,ctaWidth,small*1.73);
+        ctx.fillStyle=highlight;ctx.beginPath();
+        ctx.roundRect(left,at+small*.30,ctaWidth,small*1.77,small*.88);ctx.fill();
         label(callToAction,left+small*.68,at+small*.63,Math.max(1,ctaWidth-small*1.36),small*.92,contrast(highlight),750);
       }
     }
@@ -126,7 +146,7 @@ export function campaignGraphics() {
       const frame=wide?{left:w*.51,top:pad,width:w*.49-pad,height:h-pad*2}:
         {left:pad,top:pad*1.65,width:w-pad*2,height:h*(story?.45:.38)};
       brandMark(pad,pad*.52,w-pad*2,dark);
-      if(image)photo(frame.left,frame.top,frame.width,frame.height);
+      if(image)photo(frame.left,frame.top,frame.width,frame.height,true);
       else{
         const edge=wide?w*.53:w;
         gradient(edge*.54,wide?0:frame.top,edge*.46,wide?h:frame.height,[[0,rgba(accent,0)],[1,rgba(accent,.48)]],true);
@@ -138,17 +158,34 @@ export function campaignGraphics() {
     if(style==='product'){
       rect(dark,0,0,w,h);
       const ink=contrast(dark);
-      const division=wide?w*.52:h*(story?.48:.45);
-      if(image){
-        if(wide)photo(division,0,w-division,h);
-        else photo(0,0,w,division);
-      }else{
-        gradient(w*.40,0,w*.60,h,[[0,rgba(accent,0)],[1,rgba(accent,.29)]],true);
+      if(image&&!wide&&!story&&image.width/image.height<.8&&fit!=='cover'){
+        const left=pad*.72;
+        const photoWidth=w*.475;
+        const photoHeight=Math.min(h-pad*1.35,photoWidth*image.height/image.width);
+        const photoX=w-left-photoWidth;
+        const photoY=(h-photoHeight)*.46;
+        rect(accent,photoX-unit*.012,photoY-unit*.012,photoWidth+unit*.024,photoHeight+unit*.024);
+        photo(photoX,photoY,photoWidth,photoHeight,true);
+        const column=photoX-left-pad*.43;
+        brandMark(left,pad,column,ink);
+        composition(left,pad*1.85,column,h-pad*2.7,{ink,highlight:accent,maxFont:.091,position:'middle'});
+        return;
       }
-      const top=image&&!wide?division+pad*.52:pad;
-      const width=(wide&&image?division:w)-pad*2;
-      brandMark(pad,top,width,ink);
-      composition(pad,top+pad*.84,width,h-top-pad*1.65,{ink,highlight:accent,maxFont:.108,position:'middle'});
+      const division=wide?w*.48:h*.51;
+      if(image){
+        if(wide)photo(division,0,w-division,h,true);
+        else photo(0,0,w,division,true);
+      }else{
+        const inset=unit*.07;
+        ctx.strokeStyle=rgba(accent,.35);ctx.lineWidth=unit*.003;
+        ctx.strokeRect(inset,inset,w-inset*2,h-inset*2);
+        gradient(w*.37,h*.15,w*.63,h*.7,[[0,rgba(accent,0)],[1,rgba(accent,.16)]],true);
+      }
+      const top=image&&!wide?division+pad*.51:pad*(image?1.05:1.55);
+      const width=(wide&&image?division:w)-pad*(image?2:2.8);
+      const left=image?pad:pad*1.4;
+      brandMark(left,top,width,ink);
+      composition(left,top+pad*.84,width,h-top-pad*(image?1.65:2.1),{ink,highlight:accent,maxFont:.108,position:'middle'});
       return;
     }
     rect(dark,0,0,w,h);
@@ -168,5 +205,5 @@ export function campaignGraphics() {
       {ink,highlight:accent,position:'bottom',maxFont:wide?.136:.124});
   }
 
-  return {normalize,draw,maxSource};
+  return {normalize,draw,maxSource,imagePlacement,headline};
 }

@@ -89,3 +89,6 @@ Fonti web e social conserva i collegamenti e solo gli spunti salvati dal respons
 
 
 L’analisi da Fonti web e social riusa la stessa anteprima HTTPS, con al massimo due fonti contemporanee per operazione e con errori mostrati per pagina. L’analisi si può interrompere tra gruppi. Le fonti e gli spunti salvati fanno parte del backup cifrato, come scelta indipendente. Il ripristino preserva le fonti già configurate nella destinazione.
+
+
+Mantieni distinti il titolo pubblico e l’eventuale titolo breve grafico. La vetrina e la pagina editoriale proteggono la foto dall’eccesso di ritaglio in modalità automatica. Per una grafica già salvata, conserva lo snapshot e richiedi una ricomposizione esplicita se l’utente vuole usare il renderer nuovo.
