@@ -153,3 +153,6 @@ La funzione Appwrite Free esegue `dad009d` (deployment `6b1e644cb3ab89c7d8a2`). 
 ## 13 dicembre 2026 · Analisi di più fonti e backup dell’ispirazione
 
 Le fonti selezionate si analizzano insieme con un riepilogo, un risultato apribile per pagina e le fonti da consultare manualmente. L’operazione è interrompibile e richiede conferma per salvare gli spunti. I backup cifrati ora includono fonti e ispirazione, ripristinabili separatamente per azienda senza sovrascrivere una configurazione esistente.
+
+
+La funzione Appwrite Free esegue `a44bdba` (deployment `6b1e6c422e3a3ff179a5`). Passano 44 test Node e la suite Chromium, incluso un risultato leggibile e uno da consultare manualmente nella stessa analisi. Il collaudo HTTPS ha analizzato Linktree e Spiagge.it in parallelo e ripristinato il file cifrato in una seconda azienda, confermando ripetizione idempotente e rifiuto della sovrascrittura. Rimossi i dati sintetici. Verificati la pagina pubblica di Spiaggia 55, entrambi i redirect Cloudflare verso Appwrite e il recupero sul dominio precedente. Il PC Windows era offline. Rimane distinto il ripristino amministrativo di CRM, membri, memoria AI e credenziali.
