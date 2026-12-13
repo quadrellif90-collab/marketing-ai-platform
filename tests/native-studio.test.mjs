@@ -600,6 +600,10 @@ test('guided campaign adapts the launch and copy to channel, strategy and goal',
   const email=draft('email','experience','return');
   assert.match(email.copy,/prossima visita/);
   assert.match(email.actions[2].metric,/ritorno/);
+  const manual=plan.brief({...base,offerSetup:undefined,objective:'sell'});
+  assert.equal(plan.brief(JSON.parse(JSON.stringify(manual))).objective,'sell');
+  assert.match(plan.draft(manual,company,null,restaurant).actions[2].metric,/Acquisti/);
+  assert.equal(plan.brief({...manual,objective:'altro'}).objective,undefined);
 });
 
 test('editable graphic settings retain the bounded JPEG and default invalid controls',()=>{

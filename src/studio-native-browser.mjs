@@ -1285,7 +1285,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   function campaignOffer(data,rates=catalog) {
     const setup=data.offerSetup;
     const fields={offer:data.offer,audience:data.audience.slice(0,120),channel:data.channel};
-    if(!setup)return fields;
+    if(!setup)return data.objective?{...fields,goal:data.objective}:fields;
     if(!rates.some(item=>item.name===setup.catalogRef&&item.price===setup.list))
       throw Error('La voce di listino è cambiata. Selezionala di nuovo prima di usare questa offerta.');
     return {...fields,catalogRef:setup.catalogRef,list:asInput(setup.list),price:setup.price,

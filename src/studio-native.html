@@ -67,36 +67,39 @@
         <section id="assistant" hidden>
           <div class="layout">
             <form id="assistant-brief" class="card flow">
-              <h2>Incarico di marketing</h2>
-              <fieldset><legend>Come vuoi preparare il testo?</legend><div class="actions">
-                <button type="button" class="quiet" data-ai-mode="template">Bozza guidata</button>
-                <button type="button" class="quiet" data-ai-mode="online">Gratis online</button>
-                <button type="button" class="quiet" data-ai-mode="local">Modello sul PC</button>
-              </div></fieldset>
-              <p id="assistant-sector" class="hint" hidden></p>
-              <p id="assistant-brand-context" class="hint" hidden></p>
-              <p id="assistant-fallback" class="hint" role="status" hidden></p>
-              <label>Cosa deve preparare l’assistente?<textarea name="task" rows="3" maxlength="600" required placeholder="Es. Prepara il lancio estivo con un piano di contenuti e una foto per l’annuncio"></textarea></label>
-              <label>Offerta o progetto<input name="offer" maxlength="120" required></label>
+              <header class="assistant-brief-head"><h2>Che campagna prepariamo?</h2><p id="assistant-sector" class="hint" hidden></p></header>
+              <div class="assistant-core">
+                <label>Offerta o progetto<input name="offer" maxlength="120" required placeholder="Nome dell’offerta"></label>
+                <div class="pair assistant-core-options">
+                  <label>Obiettivo della campagna<select id="assistant-offer-goal"></select></label>
+                  <label>Canale<select name="channel"><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="google">Google</option><option value="web">Sito web</option></select></label>
+                </div>
+                <label id="assistant-custom-goal" hidden>Obiettivo personalizzato<input name="goal" maxlength="180" placeholder="Es. Presentare una nuova sede"></label>
+              </div>
               <fieldset id="assistant-offer-setup" class="flow" hidden><legend>Offerta dal listino</legend>
                 <p id="assistant-offer-source" class="hint"></p>
                 <div class="pair">
                   <label>Strategia<select id="assistant-offer-strategy"></select></label>
                   <label>Prezzo obiettivo (€)<input id="assistant-offer-price" inputmode="decimal" maxlength="16"></label>
                 </div>
-                <label>Obiettivo della campagna<select id="assistant-offer-goal"></select></label>
                 <label class="inline"><input id="assistant-offer-comparable" type="checkbox"> Il listino si riferisce alla stessa offerta e alle stesse condizioni</label>
                 <button id="assistant-offer-unlink" type="button" class="quiet">Scollega il listino</button>
               </fieldset>
-              <div class="pair"><label id="assistant-custom-goal">Obiettivo<input name="goal" maxlength="180" required placeholder="Es. Ricevere richieste di prenotazione"></label><label>Pubblico<input name="audience" maxlength="180"></label></div>
-              <label>Canale<select name="channel"><option value="instagram">Instagram</option><option value="facebook">Facebook</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="google">Google</option><option value="web">Sito web</option></select></label>
               <details id="assistant-sector-facts"><summary>Dettagli dell’offerta per il settore</summary><p class="hint">I dettagli qui inseriti possono comparire nel testo della campagna.</p><div id="assistant-facts" class="flow"></div></details>
-              <details><summary>Vincoli e memoria del piano</summary>
-              <label>Fatti verificati e vincoli<textarea name="constraints" rows="2" maxlength="650" placeholder="Periodo, condizioni, disponibilità e importi verificati"></textarea></label>
-              <label>Decisioni da ricordare per il prossimo task<textarea name="note" rows="2" maxlength="600"></textarea></label>
+              <details id="assistant-extra"><summary>Pubblico, istruzioni e memoria</summary>
+                <p id="assistant-brand-context" class="hint" hidden></p>
+                <label>Pubblico<input name="audience" maxlength="180"></label>
+                <label>Istruzioni per l’Assistente<textarea name="task" rows="2" maxlength="600" placeholder="Es. Prepara il lancio estivo con una foto per l’annuncio"></textarea></label>
+                <label>Fatti verificati e vincoli<textarea name="constraints" rows="2" maxlength="650" placeholder="Periodo, condizioni, disponibilità e importi verificati"></textarea></label>
+                <label>Decisioni da ricordare per il prossimo task<textarea name="note" rows="2" maxlength="600"></textarea></label>
               </details>
               <details id="assistant-photo-settings" class="ai-quick">
-                <summary>Motori e modelli di questo incarico</summary>
+                <summary>Motori e modelli <small id="assistant-engine-label"></small></summary>
+                <div class="actions assistant-modes" role="group" aria-label="Come preparare il testo">
+                  <button type="button" class="quiet" data-ai-mode="template">Bozza guidata</button>
+                  <button type="button" class="quiet" data-ai-mode="online">Gratis online</button>
+                  <button type="button" class="quiet" data-ai-mode="local">Modello sul PC</button>
+                </div>
                 <div class="pair">
                   <label>Motore testo<select id="assistant-provider"><option value="template">Bozza guidata</option><option value="remote">OpenRouter Free</option><option value="kilo">Kilo Free</option><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option></select></label>
                   <label id="assistant-model-field" hidden>Nome del modello locale<input id="assistant-model" maxlength="100"></label>
@@ -110,9 +113,10 @@
                 </div>
                 <label id="assistant-local-image-field" hidden>Modello LocalAI<input id="assistant-local-image-model" maxlength="100"></label>
                 <p id="assistant-image-connection" class="hint" role="status"></p>
+                <label>Descrizione visiva facoltativa<textarea id="assistant-visual" rows="2" maxlength="1000" placeholder="Es. Foto editoriale di un ombrellone giallo in riva al mare, luce del mattino"></textarea></label>
+                <button type="button" class="quiet ai-settings-link" data-ai-settings>Impostazioni AI</button>
               </details>
-              <button type="button" class="quiet ai-settings-link" data-ai-settings>Impostazioni AI</button>
-              <label>Descrizione visiva facoltativa<textarea id="assistant-visual" rows="2" maxlength="1000" placeholder="Es. Foto editoriale di un ombrellone giallo in riva al mare, luce del mattino"></textarea></label>
+              <p id="assistant-fallback" class="hint" role="status" hidden></p>
               <p id="assistant-readonly" class="hint" hidden>Puoi consultare i piani salvati. Per generarne di nuovi serve il ruolo Editor.</p>
               <div id="assistant-generate-actions" class="actions">
                 <button type="submit" value="plan">Prepara il piano</button>

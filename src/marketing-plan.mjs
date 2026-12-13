@@ -45,6 +45,7 @@ export function marketingPlan() {
     if (!data.task||!data.offer||!data.goal||!Object.hasOwn(channelNames,data.channel)) {
       throw Error('Compila incarico, offerta, obiettivo e canale.');
     }
+    if(Object.hasOwn(goals,value.objective))data.objective=value.objective;
     if(Array.isArray(value.facts)){
       const facts=value.facts.slice(0,3).map((field,index)=>({
         slot:index,label:clean(field?.label,60),value:clean(field?.value,180)
@@ -80,7 +81,7 @@ export function marketingPlan() {
     const audience=data.audience||company.brand?.audience;
     const decision=previous?.note||company.brand?.decisions;
     const mode=data.offerSetup?.strategy??'experience';
-    const goal=data.offerSetup?.goal??profile?.goal;
+    const goal=data.offerSetup?.goal??data.objective??profile?.goal;
     const facts=(data.facts??[]).filter(field=>field.value);
     const strategy=[
       'Per '+company.name+', usa «'+data.offer+'» per raggiungere questo obiettivo: '+data.goal+'.',

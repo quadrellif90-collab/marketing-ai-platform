@@ -14,15 +14,24 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   const goalField=get('assistant-offer-goal');
   const comparableField=get('assistant-offer-comparable');
   for(const [key,label] of Object.entries(planner.strategies))el('option',label,strategyField).value=key;
-  for(const [key,label] of Object.entries(planner.goals))el('option',label,goalField).value=key;
-  function showOffer(setup) {
+  for(const [key,label] of Object.entries({book:'Prenotazioni',sell:'Vendite',return:'Clienti di ritorno'}))el('option',label,goalField).value=key;
+  const customGoal=el('option','Obiettivo personalizzato',goalField);customGoal.value='custom';
+  function showCustomGoal() {
+    const custom=goalField.value==='custom';
+    get('assistant-custom-goal').hidden=!custom;
+    form.elements.goal.required=custom;
+    form.elements.goal.disabled=!custom;
+  }
+  goalField.addEventListener('change',showCustomGoal);
+  function showOffer(setup,goal=goalField.value||sector().profile.goal) {
     offerSetup=setup;
     get('assistant-offer-setup').hidden=!setup;
-    get('assistant-custom-goal').hidden=Boolean(setup);
-    form.elements.goal.required=!setup;
+    customGoal.disabled=Boolean(setup);customGoal.hidden=Boolean(setup);
+    goalField.value=setup?.goal??goal;
+    showCustomGoal();
     if(!setup)return;
     get('assistant-offer-source').textContent=setup.catalogRef+' · Listino '+offerEngine.euro(setup.list);
-    strategyField.value=setup.strategy;goalField.value=setup.goal;
+    strategyField.value=setup.strategy;
     priceField.value=setup.price;
     comparableField.checked=setup.comparable;
   }
@@ -30,19 +39,17 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   function startOffer(rate) {
     if(pending)throw Error('Salva o esporta prima il piano in lavorazione.');
     if(photoRun)throw Error('C’è già un’immagine in lavorazione. Puoi riprendere la generazione nell’Assistente.');
-    form.reset();applyPreferences(ai().preferences);
+    form.reset();closeOptions();applyPreferences(ai().preferences);
     selected=null;
     current=null;
     get('assistant-result').hidden=true;
     clearImage();
-    form.elements.task.value='Prepara una campagna con un testo, una foto e un link per raccogliere richieste.';
     form.elements.offer.value=rate.name.slice(0,120);
     const goal=sector().profile.goal;
-    form.elements.goal.value=planner.goals[goal];
     form.elements.audience.value=(workspace().brand?.audience??'').slice(0,180);
     paintFacts([]);
     showOffer({catalogRef:rate.name,list:rate.price,price:String(rate.price/100),comparable:false,strategy:'experience',goal});
-    form.elements.task.focus();
+    goalField.focus();
   }
   const factFields=Array.from({length:3},()=>{
     const label=el('label',undefined,get('assistant-facts'));
@@ -112,7 +119,8 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
         if(pending)throw Error('Salva o esporta prima il piano in lavorazione.');
         selected=entry;
         for(const [name,value] of Object.entries(entry.brief)) if(form.elements[name])form.elements[name].value=value;
-        showOffer(entry.brief.offerSetup);
+        const objective=entry.brief.objective??Object.keys(planner.goals).find(key=>planner.goals[key]===entry.brief.goal)??'custom';
+        showOffer(entry.brief.offerSetup,objective);
         paintFacts(entry.brief.facts??[]);
         form.elements.note.value=entry.note??'';
         show(entry);
@@ -137,9 +145,9 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
       photoRun?.abort();photoRun=null;
       get('assistant-photo-generate').disabled=false;get('assistant-image-only').disabled=false;
       nextCursor='';activeWorkspace=scope(company);photoJob=null;get('assistant-photo-forget').hidden=true;records=[];selected=null;current=null;pending=null;clearImage();form.reset();
-      applyPreferences(ai().preferences);
+      closeOptions();applyPreferences(ai().preferences);
       get('assistant-result').hidden=true;get('assistant-save').hidden=true;
-      renderHistory();showOffer(null);
+      renderHistory();showOffer(null,sector().profile.goal);
     }
     paintFacts();
     get('assistant-more').hidden=true;
@@ -194,6 +202,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     const online=['kilo','remote'].includes(kind);
     const profile=ai();
     const label=kind==='kilo'?'Kilo':'OpenRouter';
+    get('assistant-engine-label').textContent=provider.selectedOptions[0]?.textContent??'';
     const connected=profile.connections[kind==='kilo'?'kilo':'openrouter'];
     get('assistant-kilo-field').hidden=kind!=='kilo';
     get('assistant-brand-context').hidden=kind==='kilo'||!get('assistant-brand-context').textContent;
@@ -226,6 +235,9 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
       ? 'Token AI Horde salvato.':'Salva il token in Impostazioni AI o seleziona la demo per questo incarico.';
   }
   imageProvider.addEventListener('change',toggleImageProvider);
+  function closeOptions(){
+    for(const id of ['assistant-extra','assistant-photo-settings','assistant-sector-facts'])get(id).open=false;
+  }
   function applyPreferences(preferences) {
     provider.value=preferences.textProvider;
     get('assistant-kilo-consent').checked=false;
@@ -254,8 +266,12 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     if(withPhoto&&(photoRun||queuedPhoto(company)&&!queuedPhoto(company).image))throw Error('C’è già un’immagine in lavorazione per questa azienda.');
     const settings=withPhoto?photoConfig():null;
     const raw=Object.fromEntries(new FormData(form));
-    if(offerSetup){
+    if(goalField.value!=='custom'){
       raw.goal=planner.goals[goalField.value];
+      if(!offerSetup)raw.objective=goalField.value;
+    }
+    if(!raw.task?.trim())raw.task='Prepara il testo, il piano di lancio e la direzione fotografica per questa campagna.';
+    if(offerSetup){
       raw.offerSetup={...offerSetup,goal:goalField.value,price:priceField.value,comparable:comparableField.checked,strategy:strategyField.value};
     }
     const {profile:sectorProfile}=sector();
@@ -299,6 +315,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     } catch(error) {
       if(!visibleIn(company))return;
       if(kind!=='template'){
+        get('assistant-photo-settings').open=true;
         fallback.textContent='Il brief è conservato. Puoi correggere il collegamento o scegliere Bozza guidata.';
         fallback.hidden=false;
       }
@@ -455,8 +472,12 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   bind(get('assistant-image-only'),'click',async()=>{
     if(!canEdit())throw Error('Permessi insufficienti.');
     const pending=queuedPhoto(workspace());
-    const prompt=get('assistant-visual').value.trim();
-    if(!prompt&&!pending)throw Error('Inserisci una descrizione visiva.');
+    const visual=get('assistant-visual');
+    const prompt=visual.value.trim();
+    if(!prompt&&!pending){
+      get('assistant-photo-settings').open=true;visual.focus();
+      throw Error('Inserisci una descrizione visiva.');
+    }
     if(pending?.image)throw Error('Rimuovi la foto precedente dalla coda per generarne un’altra.');
     if(pending?.task)throw Error('Apri il piano associato per riprendere la generazione.');
     const settings=pending?null:photoConfig();

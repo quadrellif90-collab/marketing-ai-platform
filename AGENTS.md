@@ -82,6 +82,8 @@ Da Listino e offerte, «Crea campagna con AI» salva nel brief la fonte con nome
 
 Il piano guidato usa istruzioni di lancio e composizione per canale, fatti verificati nel testo e azioni di seguito coerenti con l’obiettivo. I provider ricevono le stesse indicazioni. Kilo riceve il profilo generico del settore, senza l’invito all’azione personalizzato dell’azienda. Nei piani con risparmio, il Laboratorio aggiunge la riga degli importi dopo aver rivalidato il listino.
 
+Il brief rapido parte da offerta, obiettivo e canale. L’obiettivo predefinito viene dal settore e si conserva al passaggio al Laboratorio anche senza listino. L’obiettivo libero dei piani precedenti si riapre come personalizzato. Mantieni motori, modelli e istruzioni facoltative nelle sezioni apribili e il motore attivo visibile nel riepilogo.
+
 
 I profili di settore sono in `business-workspace.mjs`. Risolvi il profilo dall’impostazione esplicita, poi dalla descrizione del settore per le aziende precedenti. Mantieni il profilo associato alla nuova campagna lato server. I dati dei campi di settore entrano nel testo quando sono inseriti nel brief dell’Assistente e rivisti nel Laboratorio. La pagina pubblica legge il testo approvato e la configurazione del modulo, senza leggere direttamente i campi di lavoro.
 
