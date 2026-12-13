@@ -96,7 +96,7 @@ await context.route('**/laboratorio/api/**',async route=>{
   else if(path==='aziende/'+id+'/fonti/analizza'){
     assert.equal(body.url,'https://linktr.ee/studio55-qa');
     json={url:body.url,title:'Profilo QA',summary:'Una giornata sulla Riviera',headings:[],
-      links:[{url:'https://casaemare.it/menu',label:'Sito e menu QA'}],layout:'editorial',background:'#214455'};
+      links:[{url:'https://casaemare.it/menu',label:'Sito e menu QA'}],layout:'editorial',background:'#214455',ideas:['Testa una storia con il menu']};
   }
   else if(path==='aziende/'+id+'/fonti'){
     assert.equal(body.version,company.updatedAt);
@@ -424,7 +424,8 @@ try {
   await page.getByRole('button',{name:'Analizza pagina',exact:true}).click();
   await page.getByRole('heading',{name:'Profilo QA',exact:true}).waitFor();
   await page.getByRole('button',{name:'Aggiungi estratto agli spunti',exact:true}).click();
-  await page.getByRole('button',{name:'Usa composizione e colore rilevati',exact:true}).click();
+  await page.getByRole('button',{name:'Usa lo stile suggerito',exact:true}).click();
+  await page.getByRole('button',{name:'Aggiungi idee agli spunti',exact:true}).click();
   const candidate=page.locator('#source-preview .record').filter({hasText:'Sito e menu QA'});
   await candidate.getByRole('button',{name:'Aggiungi',exact:true}).click();
   await page.getByLabel('Direzione fotografica',{exact:true}).fill('Ombrelloni color ambra, luce mattutina');
@@ -432,6 +433,7 @@ try {
   await page.getByText('Fonti e ispirazione salvate.',{exact:true}).waitFor();
   assert.equal(company.inspiration.links[0].url,'https://casaemare.it/menu');
   assert.equal(company.inspiration.layout,'editorial');
+  assert.match(company.inspiration.brief,/storia con il menu/);
   await gotoPanel('Listino e offerte');
   await page.getByRole('button',{name:'Crea campagna con AI',exact:true}).click();
   await page.getByText('Giornata in spiaggia · Listino',{exact:false}).waitFor();

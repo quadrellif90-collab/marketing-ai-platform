@@ -520,6 +520,7 @@ test('brand sources discover public references without treating markup or creden
   const data=extractSource(html,new URL('https://casaemare.it'));
   assert.equal(data.title,'Casa & Mare');
   assert.equal(data.background,'#e98630');
+  assert.ok(data.ideas.some(idea=>idea.includes('tavolo')));
   assert.deepEqual(data.links.map(item=>item.label),['Menu','Instagram']);
   assert.doesNotMatch(JSON.stringify(data),/non importare/);
   const links=source.config({links:[...data.links,data.links[0]],layout:'editorial',visual:'Luce naturale',unknown:'ignored'});

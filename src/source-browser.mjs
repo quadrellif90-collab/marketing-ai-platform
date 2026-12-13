@@ -50,11 +50,20 @@ export function sourceBrowser({get,el,bind,button,api,workspace,manages,online,s
       addNotes('brief',[data.title,data.summary,...data.headings].filter(Boolean).join(' · '));
       status.textContent='Estratto copiato. Rileggilo prima di salvare.';
     });
-    if(data.layout||data.background)button(actions,'Usa composizione e colore rilevati',()=>{
+    if(data.layout||data.background)button(actions,'Usa lo stile suggerito',()=>{
       if(data.layout)form.elements.layout.value=data.layout;
       if(data.background)form.elements.background.value=data.background;
       status.textContent='Stile proposto. Controlla i valori prima di salvare.';
     });
+    if(data.ideas?.length){
+      el('h3','Idee per la campagna',preview);
+      const ideas=el('ul',undefined,preview);
+      for(const idea of data.ideas)el('li',idea,ideas);
+      button(preview,'Aggiungi idee agli spunti',()=>{
+        addNotes('brief',data.ideas.join(' '));
+        status.textContent='Idee aggiunte. Controllale prima di salvare.';
+      });
+    }
     if(data.links.length)el('h3','Collegamenti trovati',preview);
     for(const entry of data.links){
       const row=el('div',undefined,preview);row.className='record';

@@ -93,9 +93,22 @@ export function extractSource(html,url) {
     }catch{ /* Ignore invalid targets. */ }
   }
   const tint=plain(meta.get('theme-color'),12);
-  return {url:url.href,title,summary,headings,links,
-    ...( /^#[a-f\d]{6}$/i.test(tint)?{background:tint}:{}),
-    layout:linktree?'editorial':meta.has('og:image')?'cover':headings.length?'editorial':''};
+  const product=meta.get('og:type')==='product'||/"@type"\s*:\s*"Product"/i.test(html);
+  const layout=product?'product':linktree?'editorial':meta.has('og:image')?'cover':headings.length?'editorial':'';
+  const labels=[title,...headings,...links.map(link=>link.label)].join(' ');
+  const destinations=links.map(link=>new URL(link.url).hostname);
+  const prompts=[
+    [/(prenot|booking|appuntament)/i.test(labels),'Storia con un solo invito a verificare disponibilità e prenotare.'],
+    [destinations.includes('wa.me')||/whatsapp/i.test(labels),'Post con un invito alla conversazione su WhatsApp e una domanda iniziale utile.'],
+    [/(dove siamo|come arrivare|indicazioni|maps)/i.test(labels),'Storia «Come arrivare» con indicazioni confermate dall’azienda.'],
+    [/(men[uù]|piatt[io]|ristorante)/i.test(labels),'Carosello che presenta la proposta del menu e invita a chiedere un tavolo.'],
+    [product||/(catalogo|negozio|prodotto|shop)/i.test(labels),'Vetrina con foto autorizzata, caratteristiche verificate e modalità di acquisto.'],
+    [/(recension|review)/i.test(labels),'Sezione che invita a consultare le recensioni originali presso la fonte.']
+  ];
+  const ideas=prompts.filter(([found])=>found).slice(0,4).map(([,idea])=>idea);
+  if(!ideas.length&&headings.length)ideas.push('Carosello che presenta i servizi descritti dalla pagina e invita a chiedere informazioni.');
+  return {url:url.href,title,summary,headings,links,layout,ideas,
+    ...(/^#[a-f\d]{6}$/i.test(tint)?{background:tint}:{})};
 }
 
 export async function inspectPublicSource(value) {
