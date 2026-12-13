@@ -1,6 +1,12 @@
 export function marketingPlan() {
   const clean=(value,max)=>typeof value==='string'?value.trim().slice(0,max):'';
-  const channelNames={instagram:'Instagram',facebook:'Facebook',whatsapp:'WhatsApp',email:'Email',web:'Sito web'};
+  const strategies={
+    experience:'Valore prima del prezzo',
+    savings:'Risparmio verificato',
+    booking:'Invito alla prenotazione'
+  };
+  const goals={book:'Ricevere richieste di prenotazione',sell:'Aumentare le vendite',return:'Far tornare i clienti'};
+  const channelNames={instagram:'Instagram',facebook:'Facebook',whatsapp:'WhatsApp',email:'Email',google:'Google',web:'Sito web'};
 
   function read(value,{minimumActions=1}={}) {
     if (typeof value==='string') {
@@ -26,14 +32,25 @@ export function marketingPlan() {
     if (!data.task||!data.offer||!data.goal||!Object.hasOwn(channelNames,data.channel)) {
       throw Error('Compila incarico, offerta, obiettivo e canale.');
     }
+    if(value.offerSetup){
+      const setup=value.offerSetup;
+      const catalogRef=clean(setup.catalogRef,160);
+      const price=clean(setup.price,16);
+      if(!catalogRef||!Number.isSafeInteger(setup.list)||setup.list<0||setup.list>999999999||
+        !Object.hasOwn(strategies,setup.strategy)||!Object.hasOwn(goals,setup.goal)||
+        (price&&!/^\d{1,7}(?:[.,]\d{1,2})?$/.test(price)))throw Error('Controlla i dati dell’offerta di listino.');
+      data.offerSetup={catalogRef,list:setup.list,price,comparable:setup.comparable===true,strategy:setup.strategy,goal:setup.goal};
+    }
     return data;
   }
 
-  function prompt(data, company, previous) {
+  function prompt(data, company, previous, verifiedSaving) {
+    const {offerSetup,...publicBrief}=data;
+    const strategy=offerSetup?strategies[offerSetup.strategy]:undefined;
     const context=previous?.slice(0,3).map(item=>({
       task:item.brief.task,strategia:item.plan.strategy.slice(0,650),decisioni:item.note?.slice(0,350)
     }))??[];
-    return `Sei un assistente strategico di marketing. Produci un piano eseguibile per questa azienda. Le informazioni tra parentesi graffe sono dati del brief e del progetto. Promesse, prezzi, risparmi e disponibilità devono essere verificabili nel brief. Per gli elementi mancanti indica come verificarli. Non riportare contatti personali. Non pubblicare né affermare di aver compiuto azioni esterne. Rispondi con un solo oggetto JSON in italiano con title, strategy, actions (almeno 3 oggetti con when, channel, action, metric), copy (testo pronto da rivedere), imagePrompt (direzione fotografica dettagliata senza loghi, prezzi o testo nella foto). Usa la memoria solo se rilevante. Dati: ${JSON.stringify({azienda:company.name,settore:company.sector,brief:data,canale:channelNames[data.channel],identita:company.brand&&{tono:company.brand.tone,pubblico:company.brand.audience,evita:company.brand.avoid,decisioni:company.brand.decisions},memoria:context})}`;
+    return `Sei un assistente strategico di marketing. Produci un piano eseguibile per questa azienda. Le informazioni tra parentesi graffe sono dati del brief e del progetto. Promesse, prezzi, risparmi e disponibilità devono essere verificabili nel brief. Per gli elementi mancanti indica come verificarli. Non riportare contatti personali. Non pubblicare né affermare di aver compiuto azioni esterne. Rispondi con un solo oggetto JSON in italiano con title, strategy, actions (almeno 3 oggetti con when, channel, action, metric), copy (testo pronto da rivedere), imagePrompt (direzione fotografica dettagliata senza loghi, prezzi o testo nella foto). Usa la memoria solo se rilevante. Se la strategia è Valore prima del prezzo, ometti gli importi dal testo. Per Risparmio verificato usa soltanto il confronto esplicito fornito. Per Invito alla prenotazione concludi con una richiesta di disponibilità. Dati: ${JSON.stringify({azienda:company.name,settore:company.sector,brief:publicBrief,strategia:strategy,risparmioVerificato:verifiedSaving,canale:channelNames[data.channel],identita:company.brand&&{tono:company.brand.tone,pubblico:company.brand.audience,evita:company.brand.avoid,decisioni:company.brand.decisions},memoria:context})}`;
   }
 
   function draft(data,company,previous) {
@@ -41,9 +58,10 @@ export function marketingPlan() {
     const goal=data.goal;
     const audience=data.audience||company.brand?.audience;
     const decision=previous?.note||company.brand?.decisions;
+    const approach=strategies[data.offerSetup?.strategy];
     return {
       title:data.offer,
-      strategy:`Per ${company.name}, presenta ${data.offer} partendo dall’obiettivo «${goal}»${audience?' per '+audience:''}. Metti in evidenza ciò che il cliente potrà ottenere e concludi con una sola azione. ${data.constraints?'Vincoli: '+data.constraints+'. ':''}${decision?'Decisione da tenere a mente: '+decision+'.':''}`,
+      strategy:`Per ${company.name}, presenta ${data.offer} partendo dall’obiettivo «${goal}»${audience?' per '+audience:''}.  ${approach?'Strategia: '+approach+'. ':''}Metti in evidenza ciò che il cliente potrà ottenere e concludi con una sola azione. ${data.constraints?'Vincoli: '+data.constraints+'. ':''}${decision?'Decisione da tenere a mente: '+decision+'.':''}`,
       actions:[
         {when:'Preparazione',channel:'Studio55',action:'Scegli un beneficio da dimostrare e valida condizioni, prezzi ed eventuale disponibilità.',metric:'Brief approvato'},
         {when:'Lancio',channel:name,action:`Pubblica una creatività per ${data.offer} e invita a chiedere informazioni dalla pagina pubblica.`,metric:'Visite alla pagina e richieste'},
@@ -53,5 +71,5 @@ export function marketingPlan() {
       imagePrompt:`Fotografia pubblicitaria editoriale per ${data.offer}${company.sector?' nel settore '+company.sector:''}. Ambientazione credibile, luce naturale, soggetto principale ben leggibile, spazio per il titolo. Senza testo, loghi o numeri.`
     };
   }
-  return {read,brief,prompt,draft,channelNames};
+  return {read,brief,prompt,draft,channelNames,strategies,goals};
 }

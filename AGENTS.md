@@ -74,3 +74,6 @@ La checklist di lancio al momento dell’invio unisce i controlli aziendali ai c
 
 
 Il backup portabile del Laboratorio usa `workspace-backup.mjs` e Web Crypto sul dispositivo. Mantieni anteprima della destinazione, ID ripetibili per il ripristino, salvataggio in bozza e versioni Appwrite per listino e archivio. Il perimetro è listino, campagne con JPEG, voci editoriali, identità visiva e configurazione aziendale. Applica la configurazione selezionata in un’unica transazione e proteggi le sezioni già impostate. Le procedure amministrative per recuperare l’intero progetto sono separate.
+
+
+Da Listino e offerte, «Crea campagna con AI» salva nel brief la fonte con nome e importo, l’obiettivo e la strategia. Rivalida la fonte prima della generazione e del passaggio al Laboratorio. Mantieni i riferimenti interni fuori dal prompt e usa soltanto importi verificati per la strategia risparmio. La foto e il piano confluiscono in una nuova bozza, mentre il rilascio passa dall’anteprima ordinaria.

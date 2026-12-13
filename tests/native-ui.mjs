@@ -28,6 +28,7 @@ const company={id,name:'Spiaggia 55 Bellaria',sector:'Turismo',role:'owner',upda
   catalog:[{name:'Giornata in spiaggia',price:32000}],archive:{}};
 const second={...company,id:'studio-retail',name:'Negozio pilota',sector:'Commercio',catalog:[],role:'editor'};
 const reviews=new Map();
+const assistantPlans=new Map();
 const recovered=new Map();
 const campaigns=new Map();
 let queuePhoto=null;
@@ -92,7 +93,11 @@ await context.route('**/laboratorio/api/**',async route=>{
     }
   }
   else if(path==='aziende/'+id)json=company;
-  else if(path==='aziende/'+id+'/assistente')json=[];
+  else if(path==='aziende/'+id+'/assistente')json=[...assistantPlans.values()];
+  else if(path.startsWith('aziende/'+id+'/assistente/')){
+    assert.equal(method,'PUT');
+    json=body;assistantPlans.set(body.id,body);
+  }
   else if(path==='aziende/'+id+'/immagine-ai')json=queuePhoto;
   else if(path==='aziende/'+id+'/identita') {
     assert.equal(body.version,company.updatedAt);
@@ -400,6 +405,46 @@ try {
   await launchPreview.getByRole('button',{name:'Conferma pubblicazione'}).click();
   await page.getByText('Pagina pubblicata.',{exact:true}).waitFor();
   assert.ok([...campaigns.values()].some(item=>item.input.offer==='Offerta stagione QA'&&item.status==='published'));
+  await noOverflow();
+  queuePhoto=null;
+  await gotoPanel('Listino e offerte');
+  await page.getByRole('button',{name:'Crea campagna con AI',exact:true}).click();
+  await page.getByText('Giornata in spiaggia · Listino',{exact:false}).waitFor();
+  await page.getByRole('button',{name:'Bozza guidata',exact:true}).click();
+  await page.locator('#assistant-offer-price').fill('279');
+  await page.locator('#assistant-offer-strategy').selectOption('savings');
+  await page.locator('#assistant-brief button[value="plan"]').click();
+  await page.getByText(/imposta un prezzo inferiore al listino/).waitFor();
+  await page.locator('#assistant-offer-comparable').check();
+  await page.locator('#assistant-brief button[value="plan"]').click();
+  await page.getByText('Piano salvato nella memoria dell’azienda.').waitFor();
+  assert.equal([...assistantPlans.values()].at(-1).brief.offerSetup.list,32000);
+  assert.equal([...assistantPlans.values()].at(-1).brief.offerSetup.price,'279');
+  await page.locator('#assistant-photo-settings').evaluate(element=>{element.open=true;});
+  await page.locator('#assistant-image-provider').selectOption('stable');
+  let providerCalls=0;
+  const jpeg=await page.evaluate(()=>document.createElement('canvas').toDataURL('image/jpeg').split(',')[1]);
+  await context.route('http://127.0.0.1:7860/sdapi/v1/txt2img',async route=>{
+    providerCalls++;
+    assert.match(route.request().postDataJSON().prompt,/Giornata in spiaggia/);
+    await route.fulfill({json:{images:[jpeg]},headers:{'access-control-allow-origin':'*'}});
+  });
+  await page.getByRole('button',{name:'Genera immagine',exact:true}).click();
+  await page.getByText('Immagine pronta per la revisione.').waitFor();
+  assert.equal(providerCalls,1);
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Apri nel laboratorio campagne',exact:true}).click();
+  await page.getByText(/Campagna pronta da rivedere/).waitFor();
+  assert.equal(await page.locator('#brief [name=list]').inputValue(),'320');
+  assert.equal(await page.locator('#brief [name=price]').inputValue(),'279');
+  assert.equal(await page.locator('#brief [name=comparable]').isChecked(),true);
+  assert.match(await page.locator('#headline').inputValue(),/Risparmia 41/);
+  assert.equal(await page.locator('#booking').isChecked(),true);
+  await page.getByRole('button',{name:'Salva bozza',exact:true}).click();
+  await page.getByText('Bozza salvata.',{exact:true}).waitFor();
+  const linked=[...campaigns.values()].find(campaign=>campaign.title.startsWith('Risparmia 41'));
+  assert.equal(linked.input.catalogRef,'Giornata in spiaggia');
+  assert.ok(linked.image.startsWith('/9j/'));
   await noOverflow();
   company.archive={tasks:[{id:'done-qa',title:'Controllo eseguito',body:'Prova',completed:true}]};
   await gotoPanel('Impostazioni');

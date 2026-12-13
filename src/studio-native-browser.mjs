@@ -588,6 +588,13 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
         if (!brief.elements.price.value) brief.elements.price.value=asInput(item.price);
         showPanel('builder');
       });
+      if(business.editors.includes(studio.role))button(actions,'Crea campagna con AI',async()=>{
+        const company=studio.id;
+        showPanel('assistant');await ai.load().catch(()=>{});
+        if(studio?.id!==company)return;
+        await assistant.load();
+        if(studio?.id===company)assistant.startOffer(item);
+      });
       if (!offline && studio.role!=='viewer') button(actions,'Rimuovi',async()=>{
         if (!confirm('Rimuovere questa voce dal listino?'))return;
         await updateCatalog(catalog.filter((_,position)=>position!==index));
@@ -1057,30 +1064,60 @@ export function nativeBrowser(offerEngine,drawCreative,offlineStudio,marketingBr
       if(active&&brief.elements.offer.value.trim())generate();
     }
   });
+  function campaignOffer(data,rates=catalog) {
+    const setup=data.offerSetup;
+    const fields={offer:data.offer,audience:data.audience.slice(0,120),channel:data.channel};
+    if(!setup)return fields;
+    if(!rates.some(item=>item.name===setup.catalogRef&&item.price===setup.list))
+      throw Error('La voce di listino è cambiata. Selezionala di nuovo prima di usare questa offerta.');
+    return {...fields,catalogRef:setup.catalogRef,list:asInput(setup.list),price:setup.price,
+      comparable:setup.comparable,goal:setup.goal};
+  }
+  async function resolveOffer(data) {
+    const company=studio;
+    const rates=data.offerSetup&&!offlineSnapshot()?(await api('aziende/'+company.id)).catalog??[]:catalog;
+    if(studio?.id!==company.id)throw Error('L’azienda aperta è cambiata.');
+    const fields=campaignOffer(data,rates);
+    const result=engine.build({...fields,brand:company.name});
+    if(data.offerSetup?.strategy==='savings'&&result.saving===null)
+      throw Error('Per mostrare il risparmio, imposta un prezzo inferiore al listino e conferma che l’offerta è comparabile.');
+    return result;
+  }
+  async function applyAssistantCampaign(plan,data,photo) {
+    await resolveOffer(data);
+    const fields=campaignOffer(data);
+    if((active||studio.opened)&&!confirm('Aprire una nuova bozza? Salva prima eventuali modifiche alla campagna aperta.'))return;
+    const setup=data.offerSetup;
+    studio.opened=null;reset();
+    for(const [key,value] of Object.entries(fields)){
+      if(key==='comparable')brief.elements.comparable.checked=value;
+      else if(key==='catalogRef')rateSource(value);
+      else brief.elements[key].value=value;
+    }
+    if(setup){
+      studio.selectedMode=setup.strategy;
+      get('booking').checked=setup.goal==='book';
+    }
+    showPanel('builder');generate();
+    if(setup?.strategy!=='savings')get('headline').value=plan.title;
+    get('copy').value=setup?.strategy==='savings'?active.body+'\n\n'+plan.copy:plan.copy;
+    if(photo)await photoFrom(photo);
+    renderCanvas(get('art'),{...active,...edited()});
+    get('preview-title').focus();
+    notice('Campagna pronta da rivedere. Salva la bozza quando hai verificato testo e grafica.');
+  }
   const assistant=marketingBrowser({get,el,bind,notice,api,workspace:()=>studio,isOffline:offlineSnapshot,file,planner,imageProviders,
-    ai:()=>ai.snapshot(),generateLocalAI,allowed:kind=>settings().services.includes(kind),
-    owner:()=>account?.id,
+    ai:()=>ai.snapshot(),generateLocalAI,allowed:kind=>settings().services.includes(kind),offerEngine:engine,resolveOffer,
+    owner:()=>account?.id,applyCampaign:applyAssistantCampaign,
     async attachPhoto(photo,entry){
       if(entry){
-        studio.opened=null;reset();
-        brief.elements.offer.value=entry.brief.offer;brief.elements.audience.value=entry.brief.audience;
-        brief.elements.channel.value=entry.brief.channel;
-        generate();
+        await applyAssistantCampaign({...entry.plan,copy:get('assistant-copy').value},entry.brief,photo);
+        return;
       }
       showPanel('builder');
       await photoFrom(photo);
       if(active)renderCanvas(get('art'),{...active,...edited()});
       notice(active?'Foto inserita. Salva la bozza per conservarla.':'Foto pronta. Compila l’offerta per usarla nella grafica.');
-    },
-    async applyCampaign(plan,data,photo){
-      studio.opened=null;reset();
-      brief.elements.offer.value=data.offer;
-      brief.elements.audience.value=data.audience;
-      brief.elements.channel.value=data.channel;
-      showPanel('builder');generate();
-      get('headline').value=plan.title;get('copy').value=plan.copy;
-      if(photo)await photoFrom(photo);
-      renderCanvas(get('art'),{...active,...edited()});
     }
   });
   const ai=aiBrowser({get,api,bind,notice,account:()=>account,isOffline:offlineSnapshot,onChange(state){

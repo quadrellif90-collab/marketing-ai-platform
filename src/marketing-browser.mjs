@@ -1,4 +1,4 @@
-export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,attachPhoto,owner,file,planner,imageProviders,ai,generateLocalAI,allowed}) {
+export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,applyCampaign,attachPhoto,owner,file,planner,imageProviders,ai,generateLocalAI,allowed,offerEngine,resolveOffer}) {
   const form=get('assistant-brief');
   const provider=get('assistant-provider');
   const model=get('assistant-model');
@@ -8,7 +8,40 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   const photo=get('assistant-photo');
   const imageProvider=get('assistant-image-provider');
   const imageStatus=get('assistant-photo-status');
-  let activeWorkspace, current, pending, image, photoBlob, photoRun, records=[], selected, photoJob;
+  let activeWorkspace, current, pending, image, photoBlob, photoRun, records=[], selected, photoJob, offerSetup;
+  const strategyField=get('assistant-offer-strategy');
+  const priceField=get('assistant-offer-price');
+  const goalField=get('assistant-offer-goal');
+  const comparableField=get('assistant-offer-comparable');
+  for(const [key,label] of Object.entries(planner.strategies))el('option',label,strategyField).value=key;
+  for(const [key,label] of Object.entries(planner.goals))el('option',label,goalField).value=key;
+  function showOffer(setup) {
+    offerSetup=setup;
+    get('assistant-offer-setup').hidden=!setup;
+    get('assistant-custom-goal').hidden=Boolean(setup);
+    form.elements.goal.required=!setup;
+    if(!setup)return;
+    get('assistant-offer-source').textContent=setup.catalogRef+' · Listino '+offerEngine.euro(setup.list);
+    strategyField.value=setup.strategy;goalField.value=setup.goal;
+    priceField.value=setup.price;
+    comparableField.checked=setup.comparable;
+  }
+  bind(get('assistant-offer-unlink'),'click',()=>showOffer(null));
+  function startOffer(rate) {
+    if(pending)throw Error('Salva o esporta prima il piano in lavorazione.');
+    if(photoRun)throw Error('C’è già un’immagine in lavorazione. Puoi riprendere la generazione nell’Assistente.');
+    form.reset();applyPreferences(ai().preferences);
+    selected=null;
+    current=null;
+    get('assistant-result').hidden=true;
+    clearImage();
+    form.elements.task.value='Prepara una campagna con un testo, una foto e un link per raccogliere richieste.';
+    form.elements.offer.value=rate.name.slice(0,120);
+    form.elements.goal.value=planner.goals.book;
+    form.elements.audience.value=workspace().brand?.audience??'';
+    showOffer({catalogRef:rate.name,list:rate.price,price:String(rate.price/100),comparable:false,strategy:'experience',goal:'book'});
+    form.elements.task.focus();
+  }
   const canEdit=()=>['owner','admin','editor'].includes(workspace()?.role);
   function actions() {
     get('assistant-photo-generate').hidden=!canEdit();
@@ -54,7 +87,8 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
       bind(item,'click',()=>{
         if(pending)throw Error('Salva o esporta prima il piano in lavorazione.');
         selected=entry;
-        for(const [name,value] of Object.entries(entry.brief)) form.elements[name].value=value;
+        for(const [name,value] of Object.entries(entry.brief)) if(form.elements[name])form.elements[name].value=value;
+        showOffer(entry.brief.offerSetup);
         form.elements.note.value=entry.note??'';
         show(entry);
         notice('Piano ripreso. Modifica il brief per creare la prossima iterazione.');
@@ -78,7 +112,7 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
       activeWorkspace=id;photoJob=null;get('assistant-photo-forget').hidden=true;records=[];selected=null;current=null;pending=null;clearImage();form.reset();
       applyPreferences(ai().preferences);
       get('assistant-result').hidden=true;get('assistant-save').hidden=true;
-      renderHistory();
+      renderHistory();showOffer(null);
     }
     get('assistant-more').hidden=true;
     get('assistant-status').textContent=isOffline()?'Offline. I piani nuovi si possono esportare. La memoria aziendale richiede una connessione.':'';
@@ -186,12 +220,21 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     if(withPhoto&&(photoRun||queuedPhoto(company.id)&&!queuedPhoto(company.id).image))throw Error('C’è già un’immagine in lavorazione per questa azienda.');
     const settings=withPhoto?photoConfig():null;
     const raw=Object.fromEntries(new FormData(form));
+    if(offerSetup){
+      raw.goal=planner.goals[goalField.value];
+      raw.offerSetup={...offerSetup,goal:goalField.value,price:priceField.value,comparable:comparableField.checked,strategy:strategyField.value};
+    }
     const data=planner.brief(raw);
+    const offer=data.offerSetup?await resolveOffer(data):null;
+    if(workspace()?.id!==company.id)return;
+    const verifiedSaving=data.offerSetup?.strategy==='savings'?{
+      prezzo:offerEngine.euro(offer.price),listino:offerEngine.euro(offer.list),risparmio:offerEngine.euro(offer.saving)
+    }:undefined;
     const kind=provider.value;
     if(!allowed(kind))throw Error('Motore AI disabilitato per questa azienda.');
     const selectedModel=model.value.trim();
     const previous=selected?[selected,...records.filter(item=>item.id!==selected.id)]:records;
-    const context=kind==='kilo'?planner.prompt(data,{sector:company.sector},[]):planner.prompt(data,company,previous);
+    const context=kind==='kilo'?planner.prompt(data,{sector:company.sector},[],verifiedSaving):planner.prompt(data,company,previous,verifiedSaving);
     let response,plan;
     const fallback=get('assistant-fallback');fallback.hidden=true;
     try {
@@ -391,7 +434,8 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
   });
   bind(get('assistant-use'),'click',async()=>{
     if(!current)return;
+    if(!canEdit())throw Error('Permessi insufficienti.');
     await applyCampaign({...current.plan,copy:get('assistant-copy').value},current.brief,photoBlob);
   });
-  return {load,applyPreferences};
+  return {load,applyPreferences,startOffer};
 }

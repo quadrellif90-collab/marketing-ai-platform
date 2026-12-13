@@ -451,3 +451,18 @@ test('backup settings are filtered, atomically added by managers and preserve co
   assert.equal((await put('v2',{business:{...config.business,sector:'beach'}})).status,409);
   assert.equal(writes,1);
 });
+
+test('assistant list pricing persists without sharing the catalog snapshot in prompts',()=>{
+  const planner=marketingPlan();
+  const raw={task:'Crea una campagna',offer:'Postazione prova',goal:'Prenotazioni',channel:'google',
+    offerSetup:{catalogRef:'Voce interna QA',list:32000,price:'279',comparable:true,strategy:'experience',goal:'book'}};
+  const brief=planner.brief(raw);
+  assert.deepEqual(planner.brief(JSON.parse(JSON.stringify(brief))),brief);
+  assert.throws(()=>planner.brief({...raw,offerSetup:{...raw.offerSetup,price:'279,999'}}),/Controlla i dati/);
+  const prompt=planner.prompt(brief,{name:'Studio'},[]);
+  assert.doesNotMatch(prompt,/Voce interna QA|32000|279/);
+  assert.match(prompt,/Valore prima del prezzo/);
+  const withSaving=planner.prompt({...brief,offerSetup:{...brief.offerSetup,strategy:'savings'}},{name:'Studio'},[],
+    {risparmio:'41 euro'});
+  assert.match(withSaving,/"risparmio":"41 euro"/);
+});

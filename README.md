@@ -15,6 +15,8 @@ Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la p
 
 ### Campagne, identità e richieste
 
+Da **Listino e offerte → Crea campagna con AI**, scegli una voce, un obiettivo e una strategia. Puoi mettere in evidenza il valore, il risparmio verificato o la prenotazione. Inserisci il prezzo obiettivo, conferma la comparabilità se usi il risparmio e prepara piano e foto con i motori configurati. **Apri nel laboratorio campagne** trasferisce testo, foto e dati di listino in una nuova bozza da rivedere. Da lì puoi scaricare il kit, salvare, sottoporre a revisione e pubblicare.
+
 Apri **Oggi → Nuova campagna**. Scegli un obiettivo, usa una voce del listino e verifica prezzo, condizioni e date. Il flusso passa all’anteprima con varianti esperienza, risparmio verificato e prezzo del pacchetto quando l’offerta è comparabile. Scarica post e storia o copia il messaggio WhatsApp. Dopo la pubblicazione puoi copiare il link. Le finestre di visibilità usano date inclusive in UTC.
 
 Con **Anteprima e pubblica** controlli la grafica, il testo, il prezzo, la visibilità e il modulo prima di confermare. In **Campagne** puoi cercare per titolo, filtrare per stato e usare **Duplica in bozza** per riutilizzare i contenuti. La copia riceve un nuovo collegamento al salvataggio e riparte senza le date della campagna di partenza.

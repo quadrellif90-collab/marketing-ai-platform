@@ -114,3 +114,8 @@ Esteso il backup cifrato a logo, foto autorizzata, tono, settore, campi delle of
 
 
 La revisione `bc49ca1` è online su Appwrite Free, deployment `6b1d7ca6ea75c650d225`. Passano 39 test Node e la suite Chromium. In HTTPS a 390 px, esportazione e ripristino tra aziende sintetiche hanno conservato JPEG, tono, regole AI, modelli e contenuti. Verificati recupero delle sole impostazioni, protezione da sovrascrittura e ripetizione del ripristino senza duplicati. La pagina pubblica reale di Spiaggia 55 risponde con HTTP 200. I dati QA sono stati rimossi. Il PC Windows era offline. Restano il collaudo con un file reale del titolare e il ripristino amministrativo.
+
+
+## 13 dicembre 2026 · Dal listino alla campagna con l’Assistente
+
+L’avvio dal listino prepara il brief con obiettivo, canale e strategia. Il confronto richiede prezzo inferiore e comparabilità dichiarata. L’Assistente conserva i dati strutturati e passa testo, immagine e fonte al Laboratorio. La pubblicazione conserva i controlli esistenti. Il collaudo con l’offerta commerciale effettiva del titolare resta distinto dalle prove sintetiche.
