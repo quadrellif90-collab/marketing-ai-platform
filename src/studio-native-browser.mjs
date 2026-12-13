@@ -134,6 +134,8 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   });
   let logoBitmap, brandPhoto, brandVersion=0;
   let sourceJPEG='',artEdited=false;
+  let previewFormat='feed';
+  const savedFormat=get('format');
   const artLayout=get('art-layout'),artX=get('art-x'),artY=get('art-y');
   const artFit=get('art-fit'),artHeadline=get('art-headline');
   function artSettings() {
@@ -226,7 +228,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     picture?.close();picture=null;savedPicture?.bitmap.close();savedPicture=null;sourceJPEG='';artEdited=false;
     artLayout.value=inspiredLayout();artX.value='50';artY.value='50';artFit.value='auto';artHeadline.value='';showCrop();
     get('blank').textContent='Compila l’offerta per vedere tre modi di presentarla.';
-    brief.reset();if(studio){studio.selectedMode=null;brief.elements.goal.value=sector().profile.goal;}get('format').value='feed';get('photo').value='';get('headline').value='';get('copy').value='';
+    brief.reset();if(studio){studio.selectedMode=null;brief.elements.goal.value=sector().profile.goal;}savedFormat.value='feed';setPreviewFormat('feed');get('photo').value='';get('headline').value='';get('copy').value='';
     get('booking').checked=false;get('compare-campaign').checked=false;get('compare-links').hidden=true;get('recipe-checks').textContent='';get('output').hidden=true;get('blank').hidden=false;
     get('offer-rate-search').value='';get('offer-rate').value='';
     get('metrics').textContent='';get('visit-campaign').hidden=true;get('copy-campaign-link').hidden=true;get('campaign-sharing').hidden=true;get('campaign-sharing').open=false;get('campaign-requests').hidden=true;
@@ -247,7 +249,18 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     return !artEdited&&savedPicture?.mode===variant.id&&savedPicture.title===variant.headline&&
       (savedPicture.format===format||!savedPicture.format&&!picture);
   }
-  function renderCanvas(canvas=get('art'),variant=active,format=get('format').value) {
+  function setPreviewFormat(format,redraw=true){
+    previewFormat=format;
+    const story=format==='story';
+    get('preview-post').setAttribute('aria-pressed',String(!story));
+    get('preview-story').setAttribute('aria-pressed',String(story));
+    const views=Object.fromEntries(Array.from(savedFormat.options,option=>[option.value,option.textContent]));
+    get('preview-format-note').textContent=(format===savedFormat.value?'':'Anteprima '+views[format]+' · ')+
+      'Formato da salvare · '+views[savedFormat.value];
+    if(redraw&&active)renderCanvas(get('art'),{...active,...edited()});
+  }
+  const postFormat=()=>savedFormat.value==='story'?'feed':savedFormat.value;
+  function renderCanvas(canvas=get('art'),variant=active,format=previewFormat) {
     if (!variant) return;
     const [width,height]=sizes[format];
     if(frozenArtwork(variant,format)){
@@ -303,8 +316,12 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     }
     const selected=result.variants.find(variant=>variant.id===studio.selectedMode)??result.variants[0];
     select(selected.id);
+    get('edit-quick-brief').hidden=false;
+    get('publish').hidden=!canPublishCampaign();
+    get('save').hidden=!business.editors.includes(studio.role);
+    get('send-for-review').hidden=get('save').hidden;
     if(quick){
-      brief.hidden=true;get('edit-quick-brief').hidden=false;
+      brief.hidden=true;
       get('preview-title').focus();
     }
     paintLaunch();
@@ -367,17 +384,21 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   }
   const review=get('publish-review');
   let reviewed,saving=false;
+  const canPublishCampaign=()=>settings().ownerPublishes?studio?.role==='owner':business.managers.includes(studio?.role);
   function showReview(intent='publish') {
     const submission=intent==='submit';
+    const canPublish=canPublishCampaign();
+    const previewOnly=intent==='public'&&(!canPublish||offlineSnapshot());
     if(submission){
       if(!business.editors.includes(studio?.role))throw Error('Permessi insufficienti.');
       if(studio.opened?.status==='published')throw Error('Duplica la campagna pubblicata prima di inviare una nuova versione.');
-    }else if(!(settings().ownerPublishes?studio?.role==='owner':business.managers.includes(studio?.role)))
+    }else if(!previewOnly&&!canPublish)
       throw Error('La pubblicazione richiede un ruolo autorizzato.');
-    if(offlineSnapshot())throw Error('Serve una connessione.');
-    const draft=prepareSave(submission?'draft':'published');
+    if(!previewOnly&&offlineSnapshot())throw Error('Serve una connessione.');
+    const draft=prepareSave(submission||previewOnly?'draft':'published');
     draft.intent=intent;
     const {payload,offer}=draft;
+    get('review-brand').textContent=payload.input.brand;
     get('review-title').textContent=payload.title;
     get('review-copy').textContent=payload.copy;
     get('review-image').src='data:image/jpeg;base64,'+payload.image;
@@ -400,12 +421,14 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     for(const item of draft.launchList)el('li',item.label+(item.ready?' · completato':' · da completare'),checks);
     const missing=draft.launchList.some(item=>!item.ready);
     get('review-confirm').textContent=submission?'Conferma invio in approvazione':'Conferma pubblicazione';
-    get('review-confirm').disabled=missing;
+    get('review-confirm').hidden=previewOnly;
+    get('review-confirm').disabled=missing||previewOnly;
     get('review-note-field').hidden=!submission;
     get('review-note').value='';
     get('publish-review-title').textContent=submission?'Anteprima per l’approvatore':'Anteprima pubblica';
-    get('review-status').textContent=missing?'Torna alle modifiche e completa i controlli di lancio.':'';
-    reviewed=draft;review.showModal();get('publish-review-title').focus();
+    get('review-status').textContent=previewOnly?'Anteprima della bozza. Per pubblicare serve una connessione e un ruolo autorizzato.':
+      missing?'Torna alle modifiche e completa i controlli di lancio.':'';
+    reviewed=previewOnly?null:draft;review.showModal();get('publish-review-title').focus();
   }
   async function save(status,draft) {
     if(saving)throw Error('Salvataggio già in corso.');
@@ -495,12 +518,12 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     showPanel('builder');
     generate();studio.selectedMode=null;
     get('headline').value=data.title;get('copy').value=data.copy;get('booking').checked=data.booking;get('compare-campaign').checked=Boolean(data.compare);
-    renderCanvas(get('art'),{...active,...edited()});
     if(data.creative){
       const art=graphics.normalize(data.creative);
-      get('format').value=art.format;artLayout.value=art.layout;artX.value=String(art.x);artY.value=String(art.y);
+      savedFormat.value=art.format;setPreviewFormat(art.format,false);artLayout.value=art.layout;artX.value=String(art.x);artY.value=String(art.y);
       sourceJPEG=art.source??'';artFit.value=art.fit??'auto';artHeadline.value=art.headline??'';
     }
+    renderCanvas(get('art'),{...active,...edited()});
     if(data.image||sourceJPEG) {
       const generation=photoVersion;
       const [bitmap,source]=await Promise.all([data.image?decodeImage(data.image):null,sourceJPEG?decodeImage(sourceJPEG):null]);
@@ -1277,7 +1300,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       mode:active?.id,format:get('format').value,booking:get('booking').checked}),
     applyRecipe(recipe){
       for(const key of ['goal','channel'])brief.elements[key].value=recipe[key];
-      get('format').value=recipe.format;get('booking').checked=recipe.booking;artEdited=true;
+      savedFormat.value=recipe.format;setPreviewFormat(recipe.format,false);get('booking').checked=recipe.booking;artEdited=true;
       studio.selectedMode=recipe.mode;recipeChecks=recipe.checks;invalidateLaunch();
       if(active&&brief.elements.offer.value.trim())generate();
     }
@@ -1385,7 +1408,10 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(fields.startsDate&&fields.endsDate&&fields.startsDate>fields.endsDate)throw Error('La fine della pubblicazione precede l’inizio.');
     revisions=new Map();generate();
   });
-  get('format').addEventListener('change',()=>active&&renderCanvas(get('art'),{...active,...edited()}));
+  savedFormat.addEventListener('change',()=>setPreviewFormat(savedFormat.value));
+  bind(get('preview-post'),'click',()=>setPreviewFormat(postFormat()));
+  bind(get('preview-story'),'click',()=>setPreviewFormat('story'));
+  bind(get('preview-public'),'click',()=>showReview('public'));
   bind(get('art-refresh'),'click',()=>{invalidateLaunch();updateArt();});
   for(const field of [artLayout,artX,artY,artFit,artHeadline,get('booking')])field.addEventListener('input',()=>{invalidateLaunch();updateArt();});
   get('headline').addEventListener('input',()=>active&&renderCanvas(get('art'),{...active,...edited()}));
@@ -1394,7 +1420,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(photo&&(photo.size>12_000_000||!['image/jpeg','image/png','image/webp'].includes(photo.type)))throw Error('Scegli JPG, PNG o WebP fino a 12 MB.');
     await photoFrom(photo);
   });
-  bind(get('download'),'click',()=>download('studio55-'+active.id+'.jpg',canvasJPEG()));
+  bind(get('download'),'click',()=>download('studio55-'+active.id+'.jpg',canvasJPEG(postFormat())));
   const publicLink=channel=>{
     if(get('visit-campaign').hidden)return '';
     const url=new URL(get('visit-campaign').getAttribute('href'),
@@ -1441,6 +1467,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   bind(get('publish'),'click',()=>showReview());
   bind(get('review-confirm'),'click',async()=>{
     const draft=reviewed;
+    if(!draft)return;
     const submission=draft.intent==='submit';
     if(submission){draft.payload.submitReview=true;draft.payload.reviewNote=get('review-note').value;}
     get('review-status').textContent=submission?'Invio in approvazione…':'Pubblicazione in corso…';

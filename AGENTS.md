@@ -68,6 +68,8 @@ Kilo usa OAuth 2.1 con PKCE e il documento client pubblico su `/laboratorio/oaut
 
 Il click su Anteprima e pubblica prepara una singola copia del payload. La conferma invia gli stessi testo, grafica e opzioni mostrati nel dialogo. La duplicazione non riusa ID, versione o date della campagna di partenza.
 
+Post e Storia nel Laboratorio selezionano l’anteprima. Il controllo Formato da salvare determina il formato del JPEG nel payload e nella pagina pubblica. Il dialogo di anteprima pubblica è disponibile in sola lettura offline o con ruoli che non pubblicano. La conferma usa lo snapshot del dialogo e resta soggetta ai permessi server.
+
 I link campagna possono riportare il parametro canale con valori ammessi da booking-insights. Il modulo salva la provenienza dichiarata dal link. Mantieni note interne, email e date di contatto fuori da pagine pubbliche, prompt AI, copia offline e CSV aggregati.
 
 I ruoli Appwrite approver/operator sono limitati lato server prima delle sezioni interne. Le politiche aziendali sono nel workspace esistente. Mantieni le revisioni associate al fingerprint di contenuto, le richieste fuori da AI e copie offline e i modelli esportati privi di dati cliente. I confronti usano due varianti verificabili senza assegnazione casuale.

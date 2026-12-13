@@ -27,6 +27,8 @@ Apri **Oggi → Nuova campagna**. Scegli un obiettivo, usa una voce del listino 
 
 Nel Laboratorio, **Composizione e taglio** offre copertina fotografica, pagina editoriale e vetrina. Puoi scegliere un titolo breve per il JPG, visualizzare la foto intera oppure regolare il punto focale. Passa da post verticale a quadrato, storia o orizzontale e scarica il JPG. Usa **Ricomponi il JPG salvato** per applicare le nuove impostazioni a una bozza con foto sorgente disponibile. Le nuove bozze conservano separatamente la foto sorgente compressa e il JPG approvato. Puoi cambiare formato dopo aver riaperto la bozza. La foto può provenire da una generazione dell’Assistente, dalla tua azienda o da un caricamento.
 
+Su telefono la grafica viene prima dei campi di modifica quando c’è una proposta. **Post** e **Storia** cambiano l’anteprima. **Formato da salvare** controlla il JPG della bozza e della pagina pubblica. **Pagina pubblica** apre l’anteprima dello stesso contenuto che vedrà il cliente. La conferma è disponibile online solo a chi ha il permesso di pubblicare.
+
 Con **Anteprima e pubblica** controlli la grafica, il testo, il prezzo, la visibilità e il modulo prima di confermare. In **Campagne** puoi cercare per titolo, filtrare per stato e usare **Duplica in bozza** per riutilizzare i contenuti. La copia riceve un nuovo collegamento al salvataggio e riparte senza le date della campagna di partenza.
 
 Titolari e amministratori possono salvare tono, pubblico, colori, logo, foto autorizzata e decisioni nelle **Impostazioni → Identità aziendale**. In **Richieste** possono distinguere Nuova, Risposto, Confermata e Chiusa, e vedere i conteggi delle richieste caricate per campagna.

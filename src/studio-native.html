@@ -178,15 +178,24 @@
             </details>
             <button>Genera tre proposte</button>
           </form>
-          <section class="card flow" aria-labelledby="preview-title">
-            <div class="preview-head"><div><p class="eyebrow">Testo e immagine</p><h2 id="preview-title" tabindex="-1">Proposte</h2></div><output id="metrics"></output></div>
-            <button id="edit-quick-brief" type="button" class="quiet" hidden>Modifica i dati dell’offerta</button>
+          <section class="card flow lab-preview" aria-labelledby="preview-title">
+            <div class="preview-head"><h2 id="preview-title" tabindex="-1">Proposte</h2></div>
             <p id="blank">Compila l’offerta per vedere tre modi di presentarla.</p>
             <div id="output" hidden>
-              <div id="variants" class="variant-tabs" aria-label="Varianti"></div>
-              <div class="creative-frame"><canvas id="art" role="img" aria-label="Anteprima della grafica"></canvas></div>
+              <div class="lab-stage">
+                <div class="lab-views" role="group" aria-label="Anteprime della campagna">
+                  <button id="preview-post" type="button" class="quiet" aria-pressed="true">Post</button>
+                  <button id="preview-story" type="button" class="quiet" aria-pressed="false">Storia</button>
+                  <button id="preview-public" type="button" class="quiet" aria-haspopup="dialog">Pagina pubblica</button>
+                </div>
+                <div class="creative-frame"><canvas id="art" role="img" aria-label="Anteprima della grafica"></canvas></div>
+                <p id="preview-format-note" class="hint" aria-live="polite"></p>
+              </div>
+              <div class="actions lab-actions"><button id="save" type="button">Salva bozza</button><button id="publish" type="button" class="quiet">Anteprima e pubblica</button><button id="send-for-review" type="button" class="quiet">Invia in approvazione</button></div>
+              <div class="lab-variants"><h3>Varianti</h3><div id="variants" class="variant-tabs" aria-label="Varianti"></div><output id="metrics"></output></div>
+              <button id="edit-quick-brief" type="button" class="quiet" hidden>Modifica i dati dell’offerta</button>
               <div class="pair">
-                <label>Formato<select id="format"><option value="feed">Post verticale</option><option value="square">Quadrato</option><option value="story">Storia</option><option value="wide">Orizzontale</option></select></label>
+                <label>Formato da salvare<select id="format"><option value="feed">Post verticale</option><option value="square">Quadrato</option><option value="story">Storia</option><option value="wide">Orizzontale</option></select></label>
                 <label>Foto facoltativa<input id="photo" type="file" accept="image/jpeg,image/png,image/webp"></label>
               </div>
               <details id="art-direction">
@@ -219,7 +228,7 @@
               </fieldset>
               <div class="publish-box">
                 <label class="inline"><input id="compare-campaign" type="checkbox"> Confronta esperienza e risparmio con due link di prova</label>
-                <label class="inline"><input id="booking" type="checkbox"> Raccogli richieste dalla pagina</label><div class="actions"><button id="save" type="button">Salva bozza</button><button id="send-for-review" type="button" class="quiet">Invia in approvazione</button><button id="publish" type="button" class="quiet">Anteprima e pubblica</button><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><button id="copy-campaign-link" type="button" class="quiet" hidden>Copia link pubblico</button> <a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a> <button id="campaign-requests" type="button" class="quiet" hidden>Richieste della campagna</button>
+                <label class="inline"><input id="booking" type="checkbox"> Raccogli richieste dalla pagina</label><div class="actions"><button id="reset-brief" type="button" class="quiet">Nuova campagna</button></div><button id="copy-campaign-link" type="button" class="quiet" hidden>Copia link pubblico</button> <a id="visit-campaign" hidden target="_blank" rel="noopener">Apri pagina pubblica</a> <button id="campaign-requests" type="button" class="quiet" hidden>Richieste della campagna</button>
                 <details id="campaign-sharing" hidden><summary>Condividi per canale</summary>
                   <label>Canale del link<select id="share-channel"></select></label>
                   <div class="actions"><button id="copy-channel-link" type="button" class="quiet">Copia link del canale</button><button id="share-channel-link" type="button">Condividi link</button></div>
@@ -449,6 +458,7 @@
     <form method="dialog" class="flow">
       <header><h2 id="publish-review-title" tabindex="-1" autofocus>Anteprima pubblica</h2><p>Controlla i contenuti che saranno accessibili dal link della campagna.</p></header>
       <article class="publish-summary">
+        <p id="review-brand" class="eyebrow"></p>
         <h3 id="review-title"></h3>
         <img id="review-image" alt="Grafica della campagna">
         <p id="review-copy" class="campaign-copy"></p>
