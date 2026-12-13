@@ -714,6 +714,7 @@ test('poster distinguishes the verified discount and keeps long copy readable in
     }
     assert.equal(calls.filter(item=>item.value===amounts.saving).length,1);
     assert.equal(calls.filter(item=>item.value===amounts.price).length,1);
+    assert.ok(calls.some(item=>item.value.includes('con\u00a0tutta')));
     if(height===1920)assert.ok(calls.at(-1).y+calls.at(-1).size<height*.88);
   }
 });

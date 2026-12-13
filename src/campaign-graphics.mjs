@@ -63,10 +63,12 @@ export function campaignGraphics() {
       ctx.fillStyle=color;ctx.font=weight+' '+Math.round(size)+'px '+text;
       ctx.fillText(value,left,top,width);
     };
-    function wrapped(value,width) {
+    function wrapped(value,width,keepPhrases=false) {
       const lines=[];
       let line='';
-      for(const word of value.trim().split(/\s+/)){
+      const source=value.trim().replace(/\s+/g,' ');
+      const words=(keepPhrases?source.replace(/\b(a|al|da|dal|del|di|in|un|una|e|o|con) /gi,'$1\u00a0'):source).split(' ');
+      for(const word of words){
         const next=line?line+' '+word:word;
         if(line&&ctx.measureText(next).width>width){lines.push(line);line=word;}
         else line=next;
@@ -95,7 +97,7 @@ export function campaignGraphics() {
         ctx.drawImage(logo,left,top,logo.width*scale,logo.height*scale);
       }else label(brand,left,top,width,height*.68,color,750);
     }
-    function composition(left,top,width,height,{ink,highlight,position='middle',maxFont=.122,poster=false}={}) {
+    function composition(left,top,width,height,{ink,highlight,position='middle',maxFont=.122,poster=false,maxLines=Infinity}={}) {
       const rule=unit*.004;
       const small=unit*.031;
       const supporting=benefit?.trim();
@@ -110,8 +112,9 @@ export function campaignGraphics() {
       let lines=[];
       for(;size>=15;size=Math.floor(size*.91)){
         ctx.font='700 '+size+'px '+display;
-        lines=wrapped(title||brand,width);
-        if(lines.length*size*1.01<=height-topHeight-benefitHeight-priceHeight-footerHeight)break;
+        lines=wrapped(title||brand,width,poster);
+        if(lines.length<=maxLines&&lines.length*size*1.01<=height-topHeight-benefitHeight-priceHeight-footerHeight&&
+          (!poster||lines.every(line=>ctx.measureText(line).width<=width)))break;
       }
       const step=size*1.01;
       const block=topHeight+lines.length*step+benefitHeight+priceHeight+footerHeight;
@@ -186,7 +189,7 @@ export function campaignGraphics() {
         rect(accent,frame.left-unit*.016,frame.top,unit*.016,frame.height);
       }
       const start=image&&!split?frame.top+frame.height+unit*.039:safeTop+unit*.09;
-      composition(inset,start,textWidth,h-start-safeBottom,{ink,highlight:accent,maxFont:.131,poster:true});
+      composition(inset,start,textWidth,h-start-safeBottom,{ink,highlight:accent,maxFont:.131,poster:true,maxLines:split?3:Infinity});
       return;
     }
     if(style==='editorial'){
