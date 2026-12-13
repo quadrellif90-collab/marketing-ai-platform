@@ -705,7 +705,7 @@ try {
   const unlink=assistant.getByRole('button',{name:'Scollega il listino',exact:true});
   if(await unlink.isVisible())await unlink.click();
   await assistant.getByLabel('Offerta o progetto',{exact:true}).fill('Kit senza listino');
-  await assistant.getByLabel('Obiettivo della campagna',{exact:true}).selectOption('sell');
+  await assistant.locator('#assistant-offer-goal').selectOption('sell');
   await page.locator('#assistant-photo-settings summary').click();
   await assistant.getByRole('button',{name:'Bozza guidata',exact:true}).click();
   await page.locator('#assistant-photo-settings summary').click();

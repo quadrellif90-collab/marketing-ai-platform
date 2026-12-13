@@ -34,7 +34,7 @@ I due endpoint Cloudflare conservano dati locali distinti perché ciascun browse
 | Supabase | `aaqawcgyallmpecwavpw` (Studio55 Platform, Francoforte), sospeso dopo il porting |
 | Appwrite | Progetto `studio55` a Francoforte, piano Free, `studio55.fra.appwrite.run` |
 
-La revisione Appwrite attiva è `d521c53` (deployment `6b1ee499f385dfedda4c`). Il reindirizzamento Cloudflare usa la revisione `ce0b305` del relativo codice. Il Cron del Worker precedente è stato disattivato. Appwrite e l’organizzazione Supabase risultano sul piano Free. Per le risorse Cloudflare coinvolte non è stato attivato alcun servizio a pagamento. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
+La revisione Appwrite attiva è `3adcb7b` (deployment `6b1ef7fd51a6be022008`). Il reindirizzamento Cloudflare usa la revisione `ce0b305` del relativo codice. Il Cron del Worker precedente è stato disattivato. Appwrite e l’organizzazione Supabase risultano sul piano Free. Per le risorse Cloudflare coinvolte non è stato attivato alcun servizio a pagamento. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
 
 Il ruolo `profile-scoped` nelle membership Appwrite indica che l’accesso è limitato ai profili rappresentati dai ruoli derivati dall’ID del profilo. Le pagine pubbliche di sede si attivano per profilo e sono separate dalle pubblicazioni delle singole campagne. Nessuna tabella aggiuntiva. Una restrizione aggiorna immediatamente le richieste API. Il browser rimuove i record della copia locale quando carica l’azienda con i nuovi permessi e la copia cifrata è aperta. Le copie già esportate o i dispositivi scollegati richiedono gestione separata.
 

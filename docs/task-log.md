@@ -207,3 +207,7 @@ La bozza guidata usa indicazioni di lancio e fotografia per sei canali, apre con
 Applicata la direzione 2 rielaborata alla dashboard interna. In Oggi, Nuova campagna, Assistente e Listino precedono la bozza con anteprima e il collegamento al CRM delle richieste da assegnare. I riepiloghi e le bozze seguono i permessi e il profilo attivo. Offline appaiono soltanto bozze già copiate sul dispositivo. I passaggi di pannello ricominciano dall’inizio della vista.
 
 Su Appwrite Free è attivo `d521c53` (deployment `6b1ee499f385dfedda4c`). Passano 50 test Node e la suite Chromium. In produzione, su viewport iPhone, verificati la bozza riaperta con anteprima, il rientro a Oggi dall’inizio della pagina, la pubblicazione, il conteggio e l’apertura della richiesta nel CRM filtrato. Rimossi account e record sintetici. Il successivo collaudo con il titolare resta da eseguire su iPhone reale.
+
+## 13 dicembre 2026 · Brief rapido dell’Assistente
+
+Offerta, obiettivo e canale sono i campi principali. Motore attivo, dettagli di settore e istruzioni si aprono quando servono. L’obiettivo selezionato passa alla bozza anche senza listino. L’obiettivo libero dei piani precedenti resta accessibile. Pubblicato su Appwrite Free `3adcb7b`, deployment `6b1ef7fd51a6be022008`. In HTTPS sono passati il percorso balneare da listino con richiesta CRM e un piano senza listino con obiettivo Vendite, salvato e trasferito al Laboratorio. Rimossi account e dati sintetici. La prova in produzione ha usato la Bozza guidata in Chromium su viewport iPhone.
