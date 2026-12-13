@@ -145,3 +145,6 @@ La funzione Appwrite Free esegue `b1723f5` (deployment `6b1e5a5624f293f4073a`). 
 ## 13 dicembre 2026 · Fonti web e social
 
 Anteprima HTTPS pubblica per fonte, estrazione di titolo, descrizione, titoli di sezione, colore tema e collegamenti. Le impostazioni salvano le fonti scelte, gli spunti, la direzione fotografica e lo stile per azienda. Assistente e nuove grafiche usano gli spunti salvati. Il controllo dei collegamenti Spiaggia 55 ha verificato Linktree, schede pubbliche social e la destinazione Spiagge.it. Google ha limitato la lettura automatica di mappa e recensioni.
+
+
+La funzione Appwrite Free esegue `dad009d` (deployment `6b1e644cb3ab89c7d8a2`). In produzione, la funzione ha letto sei collegamenti del Linktree e aperto la destinazione Spiagge.it. Verificati suggerimenti dalle fonti, isolamento tra aziende, rifiuto degli indirizzi interni e protezione da scritture con versione obsoleta. Rimossi i dati sintetici. Nel workspace reale Spiaggia 55 Bellaria sono state salvate sette fonti, spunti, copertina fotografica, blu petrolio e accento arancione. La scrittura ha preservato tutti gli altri dati aziendali. La pagina pubblica reale risponde con HTTP 200. Passano 43 test Node e la suite Chromium. Il PC Windows era offline.
