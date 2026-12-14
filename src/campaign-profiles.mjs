@@ -56,7 +56,11 @@ export function campaignProfiles(sourceConfig) {
         const name=clean(rate?.name,160);
         if(!name||!Number.isSafeInteger(rate?.price)||rate.price<0||rate.price>999999999)
           throw Error('Una voce del profilo non è valida.');
-        return {name,price:rate.price};
+        const optionalDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value:undefined;
+        const conditions=clean(rate.conditions,500);
+        const validFrom=optionalDate(rate.validFrom),validUntil=optionalDate(rate.validUntil);
+        if(validFrom&&validUntil&&validFrom>validUntil)throw Error('Le date di una voce del profilo non sono valide.');
+        return {name,price:rate.price,...(conditions?{conditions}:{}),...(validFrom?{validFrom}:{}),...(validUntil?{validUntil}:{})};
       }):undefined;
       if(catalog&&catalog.length>120)throw Error('Il listino del profilo supporta fino a 120 voci.');
       const profile=normalize(item.id,{...item.brand,name:item.name,action:item.action,ownCatalog:Boolean(catalog)},{catalog});

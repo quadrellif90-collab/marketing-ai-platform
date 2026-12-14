@@ -12,7 +12,9 @@ export function workspaceBackup(sourceConfig,profileConfig) {
   function validate(data) {
     const valid=data&&safeId(data.workspaceId)&&text(data.name,80)&&data.name.trim()&&
       text(data.createdAt,24)&&Number.isFinite(Date.parse(data.createdAt))&&
-      block(data.catalog,1000,row=>row&&text(row.name,160)&&row.name.trim()&&Number.isSafeInteger(row.price)&&row.price>=0&&row.price<=999999999)&&
+      block(data.catalog,1000,row=>row&&text(row.name,160)&&row.name.trim()&&Number.isSafeInteger(row.price)&&row.price>=0&&row.price<=999999999&&
+        (row.conditions===undefined||text(row.conditions,500))&&
+        [row.validFrom,row.validUntil].every(value=>value===undefined||typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)))&&
       block(data.campaigns,500,row=>row&&safeId(row.id)&&text(row.title,120)&&row.title.trim()&&
         (!row.input||object(row.input))&&(!row.profileId||safeId(row.profileId))&&text(row.copy,20000)&&text(row.image,350000)&&
         (!row.image||/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(row.image)))&&
@@ -80,7 +82,7 @@ export function workspaceBackup(sourceConfig,profileConfig) {
         ...(company.inspiration?{inspiration:sourceConfig(company.inspiration)}:{}),
         ...(company.profiles?.length?{profiles:profileConfig(company.profiles)}:{})
       }}:{}),
-      catalog:(company.catalog??[]).map(({name,price})=>({name,price})),
+      catalog:(company.catalog??[]).map(({name,price,conditions,validFrom,validUntil})=>({name,price,conditions,validFrom,validUntil})),
       campaigns:campaigns.map(({id,title,input,copy,image,mode,legacy,booking,compare,launch,creative,profileId})=>({
         id,title,input,copy:copy??legacy?.body??'',image:image??'',mode,booking,compare,
         ...(creative?{creative}:{}),...(profileId?{profileId}:{}),

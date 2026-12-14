@@ -8,6 +8,8 @@ import { nativeStudio } from '../src/studio-native.mjs';
 import { marketingPlan } from '../src/marketing-plan.mjs';
 import { imageProviders } from '../src/image-providers.mjs';
 import { offlineStudio } from '../src/offline.mjs';
+import { catalogImport } from '../src/catalog-import.mjs';
+import { extractCatalogText } from '../src/public-source-reader.mjs';
 
 const origin='https://studio55.fra.appwrite.run';
 const env={APPWRITE_FUNCTION_API_ENDPOINT:'https://appwrite.example/v1',APPWRITE_FUNCTION_PROJECT_ID:'studio55'};
@@ -17,6 +19,30 @@ const request=(path,{method='GET',data,cookie,source=origin}={})=>nativeStudio(
     body:data===undefined?undefined:JSON.stringify(data)}),env,'runtime-key');
 
 const input={brand:'Spiaggia 55',offer:'Settimana al mare',price:'279',list:'320',cost:'190',floor:'270',margin:'30'};
+test('catalog import reads European prices and dates, validates AI evidence and merges without overwriting existing rates',()=>{
+  const reader=catalogImport();
+  const table=reader.csv('Voce;Prezzo;Dal;Al;Condizioni\r\n"Cabina; fronte mare";"1.250,90";14/06/2027;20/06/2027;"Su prenotazione\nminimo due notti"');
+  const [rate]=reader.fromTable(table,'Listino.csv');
+  assert.equal(rate.name,'Cabina; fronte mare');
+  assert.equal(rate.price,125090);
+  assert.equal(rate.validFrom,'2027-06-14');
+  assert.equal(rate.validUntil,'2027-06-20');
+  assert.equal(rate.conditions,'Su prenotazione minimo due notti');
+  assert.equal(reader.date('30/02/2027'),'');
+  assert.equal(reader.cents('USD 23'),null);
+  const text=extractCatalogText('<script>Falso €1</script><p>Lettino € 25.50</p><p>Solo feriali</p>');
+  const lines=reader.sourceLines(text);
+  assert.deepEqual(lines,['Lettino € 25.50','Solo feriali']);
+  assert.equal(reader.fromText(lines,'Sito')[0].price,2550);
+  const response={rows:[{line:1,name:'Lettino',amount:'€ 25.50',conditions:'Solo feriali'},
+    {line:1,name:'Lettino',amount:'€ 1'},{line:1,name:'Ombrellone',amount:'€ 25.50'}]};
+  const candidates=reader.fromAI(JSON.stringify(response),lines,'Sito');
+  assert.equal(candidates.length,1);
+  assert.equal(candidates[0].conditions,'Solo feriali');
+  const existing={name:rate.name,price:rate.price,conditions:'Condizioni esistenti'};
+  assert.deepEqual(reader.merge([existing],[rate,candidates[0]]),[existing,{name:'Lettino',price:2550,conditions:'Solo feriali'}]);
+  assert.throws(()=>reader.merge([],[{...rate,validUntil:'2027-01-01'}]),/date di validità/);
+});
 test('native offline access has a fixed deadline and old copies need revalidation',()=>{
   const {nativeExpiry,nativeAccessDays}=offlineStudio();
   const now=Date.parse('2026-12-14T10:00:00Z');

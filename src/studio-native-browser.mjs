@@ -1,4 +1,4 @@
-export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowser,planner,imageProviders,aiBrowser,generateLocalAI,insight,business,businessBrowser,workspaceBackup,sources,sourceBrowser,campaignProfiles) {
+export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowser,planner,imageProviders,aiBrowser,generateLocalAI,insight,business,businessBrowser,workspaceBackup,sources,sourceBrowser,campaignProfiles,catalogParser,catalogImportBrowser) {
   const root='/laboratorio/';
   const get=id=>document.getElementById(id);
   async function send(path,method='GET',data) {
@@ -788,12 +788,17 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       const entry=el('article',undefined,target);entry.className='record';
       const description=el('div',undefined,entry);
       el('strong',item.name,description);el('p',engine.euro(item.price),description);
+      const period=ratePeriod(item);
+      if(period)el('p',period,description);
+      if(item.conditions)el('p',item.conditions,description);
       const actions=el('div',undefined,entry);actions.className='actions';
       button(actions,'Usa nella campagna',()=>{
         if (studio.opened && confirm('Avviare una nuova campagna con questa voce?')) {studio.opened=null;reset();}
         if(studio.opened)return;
         brief.elements.offer.value=item.name;brief.elements.list.value=asInput(item.price);rateSource(item.name);
         if (!brief.elements.price.value) brief.elements.price.value=asInput(item.price);
+        if(period)brief.elements.period.value=period;
+        if(item.conditions)brief.elements.conditions.value=item.conditions;
         showPanel('builder');
       });
       if(business.editors.includes(studio.role))button(actions,'Crea campagna con AI',async()=>{
@@ -810,16 +815,38 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     }
     if(matches.length>100)el('p','Mostrate le prime 100 voci. Usa la ricerca per trovarne altre.',target);
   }
+  function ratePeriod(item) {
+    return [item.validFrom&&'Dal '+item.validFrom,item.validUntil&&'fino al '+item.validUntil].filter(Boolean).join(' ');
+  }
   async function updateCatalog(items) {
     const company=studio,profileId=activeProfile;
     const data=await api(path('/listino'),'PUT',{
-      ...(profileId?{profileId}:{}),catalog:items.map(({id,name,price})=>({id,name,price})),version:studio.updatedAt
+      ...(profileId?{profileId}:{}),catalog:items.map(({id,name,price,conditions,validFrom,validUntil})=>({id,name,price,conditions,validFrom,validUntil})),version:studio.updatedAt
     });
     if(studio!==company)return;
     Object.assign(studio,{updatedAt:data.updatedAt,catalog:data.catalog,profiles:data.profiles??studio.profiles});
     catalog=profiles.catalog(studio,activeProfile);offerRates();renderCatalog();
     if(vault)await snapshot();
   }
+  const catalogImporter=catalogImportBrowser({get,el,bind,parser:catalogParser,api,
+    target:()=>studio&&{company:studio.id,profile:activeProfile},
+    canEdit:()=>Boolean(studio&&business.editors.includes(studio.role)&&!offlineSnapshot()&&
+      (!studio.scoped||Array.isArray(profiles.find(studio,activeProfile)?.catalog))),
+    readCatalog:()=>catalog,saveCatalog:updateCatalog,
+    async runAI(target,prompt){
+      await ai.load();
+      if(studio?.id!==target.company||activeProfile!==target.profile)throw Error('L’azienda aperta è cambiata.');
+      const {preferences}=ai.snapshot();
+      const kind=preferences.textProvider;
+      if(kind==='template')throw Error('Seleziona un modello in Impostazioni AI per l’estrazione assistita.');
+      if(!settings().services.includes(kind))throw Error('Motore disabilitato per questa azienda.');
+      if(['ollama','lmstudio'].includes(kind))return generateLocalAI(kind,preferences[kind],prompt,true);
+      const data=await api('aziende/'+target.company+'/riscrivi','POST',{
+        profileId:target.profile||undefined,provider:kind,allowKilo:kind==='kilo',format:'catalog-import',
+        model:preferences[kind==='kilo'?'kiloModel':'onlineModel'],prompt});
+      return data.copy;
+    }
+  });
   let requestVersion=0, requestGroups=[], pinnedRequestCampaign=null,assignees=[],requestCursor;
   const requestFilters=['request-filter-campaign','request-filter-source','request-filter-state','request-filter-due','request-filter-unassigned'];
   function clearRequestFilters(){
@@ -1204,6 +1231,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     profilePicker.value=activeProfile;
     catalog=profiles.catalog(studio,activeProfile);
     get('catalog-form').hidden=studio.role==='viewer'||Boolean(studio.scoped&&!Array.isArray(profiles.find(studio,activeProfile)?.catalog));
+    catalogImporter.reset();
     offerRates();
   }
   bind(profilePicker,'change',async()=>{
@@ -1440,10 +1468,11 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     const setup=data.offerSetup;
     const fields={offer:data.offer,audience:data.audience.slice(0,120),channel:data.channel};
     if(!setup)return data.objective?{...fields,goal:data.objective}:fields;
-    if(!rates.some(item=>item.name===setup.catalogRef&&item.price===setup.list))
+    const rate=rates.find(item=>item.name===setup.catalogRef&&item.price===setup.list);
+    if(!rate)
       throw Error('La voce di listino è cambiata. Selezionala di nuovo prima di usare questa offerta.');
     return {...fields,catalogRef:setup.catalogRef,list:asInput(setup.list),price:setup.price,
-      comparable:setup.comparable,goal:setup.goal};
+      comparable:setup.comparable,goal:setup.goal,period:ratePeriod(rate),conditions:rate.conditions??''};
   }
   async function resolveOffer(data) {
     const company=studio;
@@ -1675,6 +1704,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     get('offline-password').value='';offline=true;studio=structuredClone(stored);activeProfile='';paintProfiles();catalog=studio.catalog??[];
     get('workspaces').replaceChildren(el('option',studio.name));visible(true);get('workspace-form').hidden=true;
     get('workspace-panels').hidden=false;get('catalog-form').hidden=true;get('members-menu').hidden=true;
+    catalogImporter.reset();
     reset();offerRates();renderToday();showPanel('today');watchOfflineAccess();await displayBrand();
     if(navigator.onLine)await synchronize();
   });

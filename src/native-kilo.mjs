@@ -79,7 +79,7 @@ export async function kiloConnection(request,section,profiles,body,json,bad) {
 }
 
 export async function rewriteKilo({model=kiloDefault,prompt,format,maxTokens,allowKilo},profiles,json,bad) {
-  const structured=format==='marketing-plan';
+  const structured=format==='marketing-plan'||format==='catalog-import';
   if(!freeKilo(model))return bad('Scegli un modello Kilo gratuito.');
   if(allowKilo!==true)return bad('Conferma l’invio del brief a Kilo Free.');
   if(typeof prompt!=='string'||!prompt.trim()||prompt.length>(structured?12000:4500))return bad('Controlla il brief.');

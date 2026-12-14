@@ -111,14 +111,21 @@ export function extractSource(html,url) {
     ...(/^#[a-f\d]{6}$/i.test(tint)?{background:tint}:{})};
 }
 
-export async function inspectPublicSource(value) {
+export function extractCatalogText(html) {
+  return html.replace(/<(script|style|template|noscript|nav|footer)\b[^>]*>[^]*?<\/\1>/gi,'')
+    .replace(/<\/(?:td|th)>/gi,' | ')
+    .split(/<\/?(?:tr|br|div|p|li|h[1-6]|section|article)\b[^>]*>/gi)
+    .map(line=>plain(line,650)).filter(Boolean).join('\n').slice(0,36000);
+}
+
+export async function inspectPublicSource(value,extract=extractSource) {
   let url=sources.publicURL(value);
   const signal=AbortSignal.timeout(8500);
   for(let redirects=0;redirects<4;redirects++){
     const results=await Promise.race([resolve4(url.hostname),new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))]);
     if(!results.length||results.some(address=>!publicIPv4(address)))throw Error('La fonte deve avere un indirizzo Internet pubblico.');
     const response=await getPage(url,results[0],signal);
-    if(!response.location)return extractSource(response.html,url);
+    if(!response.location)return extract(response.html,url);
     url=sources.publicURL(new URL(response.location,url).href);
   }
   throw Error('La fonte ha troppi reindirizzamenti. Usa il collegamento finale.');

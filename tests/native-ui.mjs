@@ -704,12 +704,16 @@ try {
   assert.deepEqual(membership.profileIds,[center]);
   await page.locator('#campaign-profile').selectOption(center);
   await gotoPanel('Listino e offerte');
-  const catalog=page.locator('#catalog-form');
-  await catalog.getByLabel('Voce',{exact:true}).fill('Offerta Centro QA');
-  await catalog.getByLabel('Prezzo (€)',{exact:true}).fill('42');
-  await catalog.getByRole('button',{name:'Aggiungi al listino'}).click();
+  await page.getByText('Importa listino e offerte',{exact:true}).click();
+  await page.getByLabel('File del listino',{exact:true}).setInputFiles({name:'centro.csv',mimeType:'text/csv',
+    buffer:Buffer.from('Voce;Prezzo;Dal;Al;Condizioni\nOfferta Centro QA;42;15/06/2027;19/06/2027;Solo feriali')});
+  await page.getByRole('button',{name:'Analizza la fonte',exact:true}).click();
+  await page.getByLabel('Includi Offerta Centro QA',{exact:true}).check();
+  assert.equal(company.profiles.find(item=>item.id===center).catalog.length,0);
+  await page.getByRole('button',{name:'Aggiungi le voci selezionate',exact:true}).click();
   await page.locator('#catalog-list').getByText('Offerta Centro QA',{exact:true}).waitFor();
   assert.equal(company.profiles.find(item=>item.id===center).catalog[0].price,4200);
+  assert.equal(company.profiles.find(item=>item.id===center).catalog[0].validFrom,'2027-06-15');
   assert.equal(company.catalog[0].price,32000);
   await page.getByRole('button',{name:'Crea campagna con AI',exact:true}).click();
   await page.locator('#assistant-offer-source').filter({hasText:'Offerta Centro QA'}).waitFor();
@@ -727,6 +731,8 @@ try {
   const draft=[...campaigns.values()].at(-1);
   assert.equal(draft.profileId,center);
   assert.equal(draft.input.brand,'Sede Centro');
+  assert.equal(draft.input.conditions,'Solo feriali');
+  assert.match(draft.input.period,/2027-06-15.*2027-06-19/);
   page.once('dialog',dialog=>dialog.accept());
   await page.locator('#campaign-profile').selectOption(shore);
   await gotoPanel('Campagne');

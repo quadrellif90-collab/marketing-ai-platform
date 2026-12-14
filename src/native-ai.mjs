@@ -130,7 +130,7 @@ export async function aiSettings(request,section,profiles,body,json,bad) {
 }
 
 export async function rewriteOnline({key,prompt,format,maxTokens,model=freeRouter},profiles,json,bad) {
-  const structured=format==='marketing-plan';
+  const structured=format==='marketing-plan'||format==='catalog-import';
   if(!freeModel(model))return bad('Scegli un modello OpenRouter gratuito.');
   if(typeof prompt!=='string' || !prompt.trim() || prompt.length>(structured?12000:4500))return bad('Controlla il brief.');
   const credential=key===undefined?(await profiles.get('openrouter'))?.key:key;

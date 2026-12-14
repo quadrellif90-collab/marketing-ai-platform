@@ -8,7 +8,7 @@ import { offerEngine } from './offer.mjs';
 import { campaignGraphics } from './campaign-graphics.mjs';
 import { brandSources } from './brand-sources.mjs';
 import { campaignProfiles } from './campaign-profiles.mjs';
-import { inspectPublicSource } from './public-source-reader.mjs';
+import { extractCatalogText, inspectPublicSource } from './public-source-reader.mjs';
 import { sourceBrowser } from './source-browser.mjs';
 import { offlineStudio } from './offline.mjs';
 import { nativeBrowser } from './studio-native-browser.mjs';
@@ -19,6 +19,9 @@ import { kiloClientDocument, rewriteKilo } from './native-kilo.mjs';
 import { aiProfiles, aiSettings, rewriteOnline } from './native-ai.mjs';
 import { workspaceBackup } from './workspace-backup.mjs';
 import { imageProviders } from './image-providers.mjs';
+import { catalogImport } from './catalog-import.mjs';
+import { catalogImportBrowser } from './catalog-import-browser.mjs';
+import { catalogReaderAsset } from './catalog-readers.mjs';
 
 const root='/laboratorio/';
 const insight=bookingInsights();
@@ -27,10 +30,11 @@ const sources=brandSources();
 const profiles=campaignProfiles(sources.config);
 const backup=workspaceBackup(sources.config,profiles.portable);
 const graphics=campaignGraphics();
+const catalogParser=catalogImport();
 const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
 const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
 const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
-const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},(${campaignGraphics.toString()})(),${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},${workspaceBackup.toString()},(${brandSources.toString()})(),${sourceBrowser.toString()},${campaignProfiles.toString()});`;
+const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},(${campaignGraphics.toString()})(),${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},${workspaceBackup.toString()},(${brandSources.toString()})(),${sourceBrowser.toString()},${campaignProfiles.toString()},(${catalogImport.toString()})(),${catalogImportBrowser.toString()});`;
 const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://aihorde.net http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860 http://127.0.0.1:8080; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const fingerprint=item=>createHash('sha256').update(JSON.stringify([
@@ -225,6 +229,10 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
     if (path==='/laboratorio') return Response.redirect(url.origin+root,308);
     if (!path.startsWith(root)) return null;
     if (request.method==='GET') {
+      if(path.startsWith(root+'lettori/')) {
+        const reader=await catalogReaderAsset(path.slice((root+'lettori/').length));
+        if(reader)return new Response(reader,{headers:{...sharedHeaders,'content-type':'application/javascript; charset=utf-8'}});
+      }
       const asset=assets(path,bindings.APP_REVISION||'local');
       if (asset) return asset;
     }
@@ -673,9 +681,19 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
         data.version,'L’azienda è cambiata. Verifica di nuovo il backup.');
       return json({...unpack(saved),role:access});
     }
-    if (part==='listino' && request.method==='PUT') {
+    if (part==='listino' && itemId==='leggi-fonte' && request.method==='POST') {
+      if(!business.editors.includes(access))return bad('Permessi insufficienti.',403);
+      const {url,profileId}=await body(4000);
+      if(!validProfile(profileId))return bad('Profilo non disponibile.',404);
+      if(scoped&&!profiles.catalogForWrite(info,profileId))return bad('Il listino condiviso è in sola lettura.',403);
+      const delay=retryAfter('catalog-source',account.$id,8,300);
+      if(delay)return throttled(delay);
+      try { return json(await inspectPublicSource(url,(html,source)=>({url:source.href,text:extractCatalogText(html)}))); }
+      catch { return bad('La pagina pubblica non è leggibile. Scarica il listino o incolla il testo.',422); }
+    }
+    if (part==='listino' && !itemId && request.method==='PUT') {
       if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
-      const data=await body(190000);
+      const data=await body(950000);
       if (!Array.isArray(data.catalog) || data.catalog.length>1000) return bad('Il listino supporta fino a 1000 voci.');
       const studio=unpack(workspace);
       let listProfile;
@@ -690,8 +708,12 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
           throw new NativeError(400,'Una voce del listino contiene un prezzo o un nome non valido.');
         }
         const name=clean(item.name,160);
-        const legacy=(listProfile?.catalog??studio.catalog??[]).find(previous=>previous.id===item.id && previous.name===name);
-        return legacy ? {...legacy,name,price:item.price} : {name,price:item.price};
+        const legacy=(listProfile?.catalog??studio.catalog??[]).find(previous=>previous.name===name&&
+          (item.id?previous.id===item.id:previous.price===item.price));
+        let details;
+        try {details=catalogParser.details(item);}
+        catch(error){throw new NativeError(400,error.message);}
+        return {...legacy,name,price:item.price,...details};
       });
       const current=JSON.parse(workspace.payload);
       const fields=listProfile?{profiles:current.profiles.map(item=>item.id===listProfile.id?{...item,catalog}:item)}:{catalog};

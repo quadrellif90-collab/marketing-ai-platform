@@ -45,6 +45,8 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     get('assistant-result').hidden=true;
     clearImage();
     form.elements.offer.value=rate.name.slice(0,120);
+    form.elements.constraints.value=[rate.validFrom&&'Valida dal '+rate.validFrom,rate.validUntil&&'Valida fino al '+rate.validUntil,
+      rate.conditions].filter(Boolean).join('\n').slice(0,650);
     const goal=sector().profile.goal;
     form.elements.audience.value=(workspace().brand?.audience??'').slice(0,180);
     paintFacts([]);
