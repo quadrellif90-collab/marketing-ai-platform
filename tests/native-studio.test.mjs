@@ -216,6 +216,64 @@ test('public profile index is opt-in and only lists active campaigns from its ow
   assert.equal((await request('sede/team/harbour?pagina=2')).status,404);
 });
 
+test('profile pages scan past other profiles and resume without skipping matching campaigns',async t=>{
+  const record=($id,payload)=>({$id,studio:'team',payload:JSON.stringify(payload)});
+  const site=record('team',{name:'Azienda',profiles:[{id:'harbour',name:'Porto',publicPage:true},{id:'centre',name:'Centro'}]});
+  const campaigns=[
+    ...Array.from({length:35},(_,i)=>record('other-'+i,{profileId:'centre',status:'published',title:'Altra sede'})),
+    ...Array.from({length:13},(_,i)=>record('mine-'+i,{profileId:'harbour',status:i===0?'draft':'published',title:'Offerta '+i,copy:'Testo'}))
+  ];
+  const requests=[
+    ...Array.from({length:50},(_,i)=>record('request-other-'+i,{profileId:'centre',status:'new'})),
+    record('request-mine',{profileId:'harbour',status:'new'})
+  ];
+  const plans=[
+    ...Array.from({length:20},(_,i)=>record('plan-other-'+i,{profileId:'centre'})),
+    record('plan-mine',{profileId:'harbour'})
+  ];
+  const read=[];
+  t.mock.method(globalThis,'fetch',(raw,options)=>{
+    const url=new URL(raw);
+    if(url.pathname.endsWith('/account'))return Response.json({$id:'member'});
+    if(url.pathname.endsWith('/memberships')){
+      assert.equal(options.headers['X-Appwrite-Session'],'member');
+      return Response.json({memberships:[{userId:'member',roles:['owner'],confirm:true}]});
+    }
+    if(url.pathname.endsWith('/studio-workspaces/rows/team'))return Response.json(site);
+    const table=url.pathname.split('/').at(-2);
+    const source={'studio-campaigns':campaigns,'studio-requests':requests,'studio-ai-tasks':plans}[table];
+    assert.ok(source);
+    const queries=url.searchParams.getAll('queries[]').map(JSON.parse);
+    assert.deepEqual(queries.find(item=>item.attribute==='studio')?.values,['team']);
+    const value=method=>queries.find(item=>item.method===method)?.values[0];
+    const cursor=value('cursorAfter');
+    const offset=cursor?source.findIndex(row=>row.$id===cursor)+1:value('offset')??0;
+    read.push({table,offset});
+    return Response.json({rows:source.slice(offset,offset+value('limit'))});
+  });
+  const api=async path=>(await request('api/aziende/team/'+path,{cookie:'member'})).json();
+  const browse='campagne?pagina=1&profilo=harbour';
+  const first=await api(browse);
+  assert.deepEqual(first,{items:[],next:'other-29'});
+  assert.equal(read.length,3);
+  const second=await api(browse+'&after='+first.next);
+  assert.deepEqual(second.items.map(item=>item.id),campaigns.slice(35,45).map(row=>row.$id));
+  assert.equal(second.next,'mine-9');
+  const third=await api(browse+'&after='+second.next);
+  assert.deepEqual(third.items.map(item=>item.id),['mine-10','mine-11','mine-12']);
+  assert.equal(third.next,null);
+  const today=await api('panoramica?oggi=1&profilo=harbour');
+  assert.equal(today.resume.id,'mine-0');
+  assert.equal(today.unassigned,1);
+  assert.equal(today.partial,false);
+  assert.deepEqual((await api('richieste?pagina=1&profilo=harbour')).items.map(item=>item.id),['request-mine']);
+  assert.deepEqual((await api('assistente?pagina=1&profilo=harbour')).items.map(item=>item.id),['plan-mine']);
+  campaigns.unshift(...Array.from({length:20},(_,i)=>record('public-other-'+i,{profileId:'centre',status:'published',title:'Altra sede'})));
+  const html=await(await request('sede/team/harbour')).text();
+  assert.match(html,/campagna\/mine-1"/);
+  assert.doesNotMatch(html,/Altra sede|campagna\/mine-0"/);
+});
+
 test('Appwrite profile assignments constrain private reads, writes and role changes',async t=>{
   const record=($id,payload)=>({$id,studio:'team',payload:JSON.stringify(payload)});
   const site={name:'Azienda',archive:{prompts:[{title:'Riservato'}]},catalog:[{name:'Listino comune',price:1200}],

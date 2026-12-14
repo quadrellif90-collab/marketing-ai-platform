@@ -104,3 +104,7 @@ Checklist del modello e dell’azienda, invio atomico dall’anteprima, secondo 
 Configurate sul piano Free le due regole Appwrite per autenticazione e moduli pubblici. Il rilascio nativo incorpora il commit nell’archivio, verifica i test e attende il build prima di attivarlo. La coda offline lascia procedere le bozze valide oltre quelle da controllare. Le varianti pubbliche mantengono il JPEG approvato. Restano scadenza delle copie locali, query indicizzate per sede e collaudo con utenti, telefoni e provider reali. Il ripristino amministrativo Appwrite e la decisione sulla visibilità GitHub restano aperti.
 
 L’export amministrativo offline aggiunge tabelle native, richieste, memoria AI e inventario di account e ruoli al percorso di recupero. Restano la configurazione della chiave di sola lettura, la destinazione reale della copia e il ripristino di prova in ambiente isolato.
+
+## 14 dicembre 2026 · Navigazione per sede
+
+Campagne, CRM, memoria AI e revisioni cercano i risultati autorizzati fino a tre lotti di righe per richiesta. Oggi distingue i riepiloghi di bozze e richieste quando sono parziali. La pagina pubblica di sede esamina 100 righe per pagina e conserva i parametri `pagina` e `canale`. I campi indicizzati per profilo, stato e pubblicazione restano da introdurre con una migrazione e una prova di carico.

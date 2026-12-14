@@ -154,7 +154,8 @@ export function marketingBrowser({get,el,bind,notice,api,workspace,isOffline,app
     get('assistant-status').textContent=isOffline()?'Offline. I piani nuovi si possono esportare. La memoria aziendale richiede una connessione.':'';
     if(isOffline())return;
     const params=new URLSearchParams();
-    if(company.scoped)params.set('pagina','1');
+    params.set('pagina','1');
+    params.set('profilo',company.profileId??'');
     if(more&&nextCursor)params.set('after',nextCursor);
     const data=await api('aziende/'+id+'/assistente'+(params.size?'?'+params:''));
     const {items,next}=Array.isArray(data)?{items:data,next:data.length===20?data.at(-1).id:null}:data;

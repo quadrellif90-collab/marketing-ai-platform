@@ -108,3 +108,5 @@ I profili di campagna vivono nel workspace Appwrite, con dati aziendali ereditat
 
 
 Per le rotte pubbliche riusa le due regole Firewall Appwrite già configurate per autenticazione e richieste. Mantieni i controlli in memoria come secondo livello. Applica la POST con consenso booleano nel browser e sul server. Dopo rifiuti permanenti della coda offline, conserva la modifica e passa alle bozze successive. Le varianti pubbliche riusano il JPEG approvato. I rilasci devono contenere il commit nell’archivio, attendere il build e verificare HTTPS.
+
+Nelle viste Appwrite per sede, applica permessi e filtri prima di contare le righe della pagina. Il cursore riparte dall’ultima riga consumata e la ricerca è limitata a tre lotti per chiamata. Mantieni il comportamento dei client legacy che ricevono un array. La pagina pubblica conserva `pagina` numerico e mostra soltanto le campagne attive del profilo.

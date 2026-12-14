@@ -542,7 +542,8 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     const list=get('campaigns');list.replaceChildren();
     const visible=campaigns.filter(item=>(!activeProfile||item.profileId===activeProfile)&&(!campaignStatus||item.status===campaignStatus)&&
       searchableTitle(item.title).includes(campaignTerm));
-    if(!visible.length)el('p',campaignStatus||campaignTerm?'Nessuna corrispondenza.':'Nessuna campagna salvata.',list);
+    if(!visible.length)el('p',!get('more-campaigns').hidden?'Carica altre campagne per continuare la ricerca.':
+      campaignStatus||campaignTerm?'Nessuna corrispondenza.':'Nessuna campagna salvata.',list);
     get('campaign-search-status').textContent=campaignStatus||campaignTerm
       ?visible.length+(visible.length===1?' risultato':' risultati')+(campaigns.length>=500?' nelle prime 500 campagne':''):'';
     get('clear-campaign-search').hidden=!campaignStatus&&!campaignTerm;
@@ -586,9 +587,9 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       get('more-campaigns').hidden=true;
     }
     else {
-      const filtered=Boolean(campaignStatus||campaignTerm||activeProfile);
-      const {items:batch,next}=filtered?{items:await allCampaigns(company)}:
-        await pageOf(company,'campagne',more?campaignCursor:null,10,studio.scoped);
+      const filtered=Boolean(campaignStatus||campaignTerm);
+      const {items:batch,next}=filtered?{items:await allCampaigns(company,500,activeProfile)}:
+        await pageOf(company,'campagne',more?campaignCursor:null,10,studio.scoped,activeProfile);
       if(studio?.id!==company || request!==historyVersion)return;
       campaigns=more ? [...campaigns,...batch] : batch;
       campaignCursor=next;
@@ -651,7 +652,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       api('aziende/'+company+'/panoramica?'+params).then(data=>{
         if(studio?.id!==company||!queue.isConnected)return;
         if(data.resume)showDraft(data.resume);
-        empty.textContent='Nessuna bozza recente.';
+        empty.textContent=(data.campaignsPartial??data.partial)?'Nessuna bozza nella parte esaminata. Consulta Campagne per continuare.':'Nessuna bozza recente.';
         empty.hidden=Boolean(data.resume);
         if(canManageRequests){
           const row=button(rows,'',async()=>{
@@ -661,7 +662,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
           row.className='today-row';
           const icon=el('span','▤',row);icon.className='today-thumb';icon.setAttribute('aria-hidden','true');
           const label=el('span',undefined,row);el('strong','Richieste da assegnare',label);
-          if(data.partial)el('small','Tra le richieste più recenti',label);
+          if(data.requestsPartial??data.partial)el('small','Tra le richieste più recenti',label);
           el('span',String(data.unassigned??0),row).className='today-count';
         }
       }).catch(()=>{if(queue.isConnected)empty.textContent='Riepilogo temporaneamente indisponibile.';});
@@ -845,7 +846,8 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       el('p',group.title+' · '+totals(group),campaignSummary);
     get('download-request-summary').disabled=!requestGroups.length;
     const target=get('requests');target.replaceChildren();
-    if(!visible.length)el('p',requests.length?'Nessuna richiesta corrisponde ai filtri.':'Nessuna richiesta ricevuta.',target);
+    if(!visible.length)el('p',requestCursor?'Carica altre richieste per continuare la ricerca.':
+      requests.length?'Nessuna richiesta corrisponde ai filtri.':'Nessuna richiesta ricevuta.',target);
     for(const item of visible) {
       const entry=el('article',undefined,target);entry.className='record request-record';
       const info=el('div',undefined,entry);
@@ -1174,12 +1176,12 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     visible(true);get('workspace-form').hidden=Boolean(id);
     await loadWorkspace(id);
   }
-  async function allCampaigns(workspace=studio.id,limit=500) {
+  async function allCampaigns(workspace=studio.id,limit=500,profileId='') {
     const all=[];
     const scoped=studio?.id===workspace&&studio.scoped;
     let next,pages=0;
     do {
-      const page=await pageOf(workspace,'campagne',next,10,scoped);
+      const page=await pageOf(workspace,'campagne',next,10,scoped,profileId);
       all.push(...page.items);next=page.next;pages++;
     } while(next && pages*10<limit);
     return all;

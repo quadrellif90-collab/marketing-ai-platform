@@ -228,3 +228,7 @@ Le regole Appwrite `studio55-auth-rate` e `studio55-booking-rate` usano le due r
 Aggiunto il comando di export amministrativo Appwrite con archivio autenticato e verifica locale, coperto da dati sintetici. Per il recupero live servono una destinazione protetta e una prova di ricostruzione di account e dati.
 
 Rilascio attivo `bb68298` (Appwrite `6b1fa4e5b281b9ae3fd1`). Passati 53 test Node, audit npm e suite Chromium, incluso il caso in cui una bozza offline rifiutata lascia sincronizzare la successiva. In HTTPS verificati revisione, service worker, dashboard, pagina Spiaggia 55 e API senza sessione. GitHub e ramo offline aggiornati. I log della funzione restano disattivati in attesa di verificare la redazione dei metadati di esecuzione.
+
+## 14 dicembre 2026 · Paginazione delle viste per sede
+
+I filtri Appwrite di Campagne, Richieste, Approvatore e Memoria AI contano i risultati effettivamente visibili. Il cursore conserva le righe utili rimaste in un lotto. I messaggi distinguono una vista vuota da una ricerca che può continuare. L’indice pubblico di sede conserva la navigazione numerica ed estende la finestra a 100 righe. Le verifiche sintetiche coprono una sede preceduta da record di un’altra sede, ripresa a metà lotto, richieste CRM, memoria AI e esclusione di bozze dalla vetrina.
