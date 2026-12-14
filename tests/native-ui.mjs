@@ -749,7 +749,9 @@ try {
   await page.getByRole('button',{name:'Attiva o sblocca la copia'}).click();
   await page.getByText('Copia offline cifrata pronta.').waitFor();
   await gotoPanel('Oggi');
+  page.once('dialog',dialog=>dialog.accept());
   await page.locator('#today').getByRole('button',{name:/Riprendi la bozza/}).click();
+  await page.locator('#copy').waitFor();
   blockedCampaign=offlineDraft.id;
   await context.setOffline(true);
   await page.locator('#copy').fill('Modifica con accesso revocato');

@@ -62,8 +62,8 @@ async function deploy(archive,revision){
     await wait(3000);
   }
   if((await api('')).deploymentId!==previous)throw Error('The active deployment changed while building.');
-  await api('/deployment','PATCH',{deploymentId:id});
   try {
+    await api('/deployment','PATCH',{deploymentId:id});
     const fetchStudio=path=>fetch(new URL(path,origin),{redirect:'error',signal:AbortSignal.timeout(8000)});
     let healthy=false;
     for(let i=0;i<15&&!healthy;i++){
@@ -74,9 +74,13 @@ async function deploy(archive,revision){
     const responses=await Promise.all([fetchStudio('/laboratorio/'),fetchStudio('/laboratorio/api/me'),fetchStudio(smokePath)]);
     if(!responses[0].ok||responses[1].status!==401||!responses[2].ok)throw Error('Studio55 HTTPS smoke checks failed.');
   } catch(error) {
-    if(previous&&(await api('')).deploymentId===id){
-      await api('/deployment','PATCH',{deploymentId:previous});
-      console.error('Restored the previous deployment '+previous);
+    try {
+      if(previous&&(await api('')).deploymentId===id){
+        await api('/deployment','PATCH',{deploymentId:previous});
+        console.error('Restored the previous deployment '+previous);
+      }
+    } catch(rollbackError){
+      throw new AggregateError([error,rollbackError],'Studio55 verification failed and rollback could not be confirmed.');
     }
     throw error;
   }
