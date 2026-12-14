@@ -91,11 +91,13 @@ La scadenza è applicata dall’app e usa l’orologio del dispositivo. Su un di
 | Servizio | Risorsa |
 | --- | --- |
 | GitHub | `quadrellif90-collab/marketing-ai-platform`, branch `main`, copia dei sorgenti |
-| Cloudflare | Alias `marketing-ai-platform` eliminato. Worker `studio55` con indirizzo e anteprime disattivati, conservato per la chiave del journal |
+| Cloudflare | Worker Studio55 `marketing-ai-platform` e `studio55` eliminati |
 | Supabase | `aaqawcgyallmpecwavpw`, archivio legacy. L’account collegato non dispone di accesso per verificare un dump o completare la cancellazione |
 | Appwrite | Progetto `studio55` a Francoforte, piano Free, `studio55.fra.appwrite.run` |
 
-La release Appwrite `v0.4.0` esegue il commit `1efa15d` (deployment `6b1fed6cd58da99761d8`). Il deployment `6b1fda8730f7479600b5` è pronto per il rollback. Entrambi i vecchi indirizzi Cloudflare restituiscono `404`; il Worker conservato non ha trigger pianificati. Appwrite resta sul piano Free. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
+La release Appwrite `v0.4.1` esegue il commit `1cebd7b` (deployment `6b1ff295861865f9b293`). Per il rollback è pronto `6b1fed6cd58da99761d8` (`v0.4.0`). I due vecchi indirizzi Cloudflare restituiscono `404`. Appwrite resta sul piano Free. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
+
+Il journal storico separato si trova sul PC del titolare in `%LOCALAPPDATA%\Studio55\Backup\Studio55-journal-2026-12-14.jsonl`. La chiave AES è protetta da DPAPI in `%LOCALAPPDATA%\Studio55\Keys\Studio55-journal-2026-12-14.dpapi`. Sullo stesso utente Windows, il replay ha autenticato 452 eventi e ricostruito la sequenza finale `518`. Conserva anche l’archivio Appwrite operativo. Il journal copre le entità marketing migrate e il dump completo Supabase include anche gli schemi e le risorse del progetto di origine. Per esportare e dismettere il progetto Supabase serve accesso amministrativo al progetto esatto.
 
 Il ruolo `profile-scoped` nelle membership Appwrite indica che l’accesso è limitato ai profili rappresentati dai ruoli derivati dall’ID del profilo. Le pagine pubbliche di sede si attivano per profilo e sono separate dalle pubblicazioni delle singole campagne. Nessuna tabella aggiuntiva. Una restrizione aggiorna immediatamente le richieste API. Il browser rimuove i record della copia locale quando carica l’azienda con i nuovi permessi e la copia cifrata è aperta. Le copie già esportate o i dispositivi scollegati richiedono gestione separata.
 
