@@ -258,3 +258,5 @@ Rilascio `d7b661c` attivo su Appwrite Free, deployment `6b1fcd570d627eef801a`. P
 ## 14 dicembre 2026 · Diagnostica e controllo dipendenze
 
 Il controllo privato verifica la raggiungibilità di Auth e la lettura TablesDB senza stampare righe. Le risposte 5xx e 429 espongono un riferimento e compilano una cronologia temporanea con categorie fisse. I test coprono assenza di token, guasto del database, protezione del payload e comportamento del controllo salute pubblico.
+
+Rilascio `d2fa763` attivo su Appwrite Free, deployment `6b1fda8730f7479600b5`. Passano 58 test Node, audit npm e suite Chromium. In HTTPS verificati dashboard, pagina Spiaggia 55, rifiuto della sessione assente e controllo privato senza token (`404`). Con il token, il comando ha confermato la revisione e lo stato `reachable` di Auth e TablesDB. Il segreto è configurato nella funzione esistente. La cronologia resta in memoria per istanza e i log nativi Appwrite restano disattivati.
