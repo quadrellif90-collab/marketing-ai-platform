@@ -738,7 +738,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
     }
     if (part==='richieste') {
       if (!business.operators.includes(access)) return bad('Permessi insufficienti.',403);
-      if (request.method==='GET') {
+      if (request.method==='GET' && !itemId) {
         const offset=url.searchParams.get('after');
         if (offset && !safeID(offset)) return bad('Pagina non valida.');
         const profileId=url.searchParams.get('profilo');
@@ -749,6 +749,11 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       if (!itemId) return bad('Richiesta non trovata.',404);
       const existing=await get('studio-requests',itemId);
       if (!existing || existing.studio!==id || !allowed(unpack(existing).profileId)) return bad('Richiesta non trovata.',404);
+      if (request.method==='GET') {
+        if (!manager) return bad('Esportazione riservata ai responsabili aziendali.',403);
+        const {campaign,name,email,note,source,date,consentEvidence}=unpack(existing);
+        return json({version:1,azienda:info.name,richiesta:{id:itemId,campaign,name,email,note,source,date,consentEvidence}});
+      }
       if (request.method==='DELETE') {
         if(!manager)return bad('Eliminazione riservata ai responsabili aziendali.',403);
         await system(row('studio-requests',itemId),{method:'DELETE'});

@@ -950,7 +950,13 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
         requests=requests.map(row=>row.id===updated.id?updated:row);
         renderInbox(company);notice('Richiesta aggiornata.');
       });
-      if(business.managers.includes(studio.role))button(actions,'Elimina',async()=>{
+      if(!business.managers.includes(studio.role))continue;
+      button(actions,'Esporta richiesta',async()=>{
+        const record=await api('aziende/'+company+'/richieste/'+item.id);
+        if(studio?.id!==company)return;
+        file('studio55-richiesta-'+item.id+'.json',JSON.stringify(record,null,2),'application/json');
+      });
+      button(actions,'Elimina',async()=>{
         if(!confirm('Eliminare questa richiesta e i dati di contatto?'))return;
         await api('aziende/'+company+'/richieste/'+item.id,'DELETE');
         if(studio?.id!==company)return;

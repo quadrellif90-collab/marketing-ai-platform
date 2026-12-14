@@ -173,6 +173,9 @@ await context.route('**/laboratorio/api/**',async route=>{
       campaigns.set(campaign,json);
     }
   } else if(path==='aziende/'+id+'/richieste')json=[booking,instagramBooking];
+  else if(path==='aziende/'+id+'/richieste/'+booking.id && method==='GET'){
+    json={version:1,azienda:company.name,richiesta:{id:booking.id,email:booking.email}};
+  }
   else if(path==='aziende/'+id+'/richieste/'+booking.id && method==='PATCH'){
     assert.equal(body.version,booking.updatedAt);
     const {version,...fields}=body;
@@ -407,6 +410,11 @@ try {
   await page.getByText('Richiesta aggiornata.').waitFor();
   assert.equal(booking.status,'replied');
   assert.equal(booking.internalNote,'Chiedere le date preferite');
+  const exportedRequest=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Esporta richiesta',exact:true}).click();
+  const personalFile=await exportedRequest;
+  assert.equal(personalFile.suggestedFilename(),'studio55-richiesta-request-1.json');
+  assert.equal(JSON.parse(await readFile(await personalFile.path(),'utf8')).richiesta.email,booking.email);
   await page.locator('#request-filter-due').check();
   await page.getByText(/Da ricontattare ·/).waitFor();
   await page.getByText('Risultati per canale e campagna',{exact:true}).click();

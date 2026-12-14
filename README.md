@@ -85,6 +85,8 @@ Su Windows x64, lo script [install-studio55-ai-windows.ps1](scripts/install-stud
 
 GitHub conserva i sorgenti e la cronologia. Il rilascio usa la funzione Appwrite esistente. Cloudflare mantiene i vecchi link e il recupero dal dispositivo. Il database precedente su Supabase è stato sospeso e resta disponibile per il recupero amministrativo.
 
+Per attivare un’azienda nel pilot commerciale, segui la [procedura di avvio e consegna](docs/pilot-commerciale.md). Nel CRM, titolari e amministratori possono esportare una singola richiesta in JSON dalla sua scheda e gestirne l’eliminazione.
+
 ## Sviluppo
 
 ### Riprendere da un PC o da un altro agente

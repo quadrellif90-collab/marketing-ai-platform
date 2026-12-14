@@ -130,3 +130,7 @@ Controllo privato di Auth e TablesDB con il token di monitor, riferimenti di inc
 ## 14 dicembre 2026 · Motore immagini sul PC del titolare
 
 Collaudata la generazione da Studio55 in Chrome su Windows con Stable Diffusion CPU e il preset ordinario di 512 × 512 e dodici passaggi. La foto è stata scaricata dal pulsante dell’Assistente e decodificata dal browser. Il collaudo ha usato una sessione e un’azienda sintetiche. Restano aperti il collaudo su iPhone con l’account del titolare e la sincronizzazione offline della memoria dell’assistente.
+
+## 14 dicembre 2026 · Preparazione del pilot commerciale
+
+L’estratto individuale dal CRM esporta in JSON i dati presentati con la richiesta e la prova dell’informativa, quando presente. Titolari e amministratori possono scaricarlo dalla scheda della richiesta. La procedura di avvio assistito copre ruoli, listino, prima campagna, verifica dei contatti e copie cifrate. La capacità sul piano Free va misurata durante i primi avvii. Il checkout automatico e la fatturazione in-app restano fuori dal pilot.

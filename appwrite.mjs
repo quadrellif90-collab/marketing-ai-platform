@@ -79,7 +79,7 @@ export default async function studio55({req,res}, bindings = process.env) {
     } else {
       result=studioHandoff(request,origin);
       if (!result && ['GET','HEAD'].includes(method)) {
-        if (url.pathname==='/health') result=Response.json({status:'ok',version:'0.3.0',revision:bindings.APP_REVISION??'local'},
+        if (url.pathname==='/health') result=Response.json({status:'ok',version:'0.4.0',revision:bindings.APP_REVISION??'local'},
           {headers:{'cache-control':'no-store'}});
         else result=offlineRecovery(url.pathname) ?? retiredServiceWorker(url.pathname) ??
           (/^\/icon-(192|512)\.png$/.test(url.pathname) ? pwaAsset(url.pathname) : null);

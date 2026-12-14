@@ -563,6 +563,16 @@ test('workspace separates operator and approver, invalidates a changed approval 
   assert.equal(form.status,201);
   assert.equal(created[0].variant,'savings');
   assert.equal(created[0].source,'whatsapp');
+  const requestId=[...rows.values()].find(record=>record.payload.includes('tenant-test@example.invalid')).$id;
+  const requestExport=team+'/richieste/'+requestId;
+  assert.equal((await call(requestExport,'operator')).status,403);
+  assert.equal((await call(other+'/richieste/'+requestId,'manager')).status,403);
+  const exported=await call(requestExport,'manager');
+  assert.equal(exported.status,200);
+  assert.match(exported.headers.get('cache-control'),/no-store/);
+  const {richiesta}=await exported.json();
+  assert.equal(richiesta.email,'tenant-test@example.invalid');
+  assert.deepEqual(Object.keys(richiesta).sort(),['campaign','date','email','id','name','note','source']);
   const originalVersion=html.match(/name="noticeVersion" value="([a-f0-9]{64})"/)[1];
   const company=await(await read(team,'manager')).json();
   const notice={text:'Gestiamo la richiesta <come da informativa>.',url:'https://example.invalid/privacy?a=1&b=2'};
