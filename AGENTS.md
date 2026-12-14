@@ -55,6 +55,8 @@ Il riepilogo Oggi riusa la panoramica Appwrite e i permessi di azienda e sede. L
 
 Il flusso ordinario usa GitHub per il sorgente, `npm run dev` su loopback per lo sviluppo e `npm run deploy:appwrite` per il rilascio dal PC. Usa `.env.local` ignorato da Git e credenziali Appwrite separate. La produzione non usa le variabili `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` o `STUDIO_PRIMARY_ORIGIN` nella funzione.
 
+Sul PC Windows del titolare, esegui rendering Stable Diffusion, test di backup cifrato e suite Chromium in sequenza se la memoria virtuale è limitata. Verifica prima i collegamenti Desktop Commander Remote e Studio55 già presenti sul Desktop. Conserva gli artefatti di collaudo fuori da Git.
+
 ## Memoria di lavoro
 
 Prima di un nuovo incarico leggi [il registro dei task](docs/task-log.md). Alla chiusura di ogni task aggiungi esito, verifiche, risorse toccate e ciò che resta da fare nello stesso commit o nel commit di consegna. Per l’assistente del prodotto, usa la tabella privata `studio-ai-tasks` e l’autorizzazione per Team. Tieni credenziali, notizie sui clienti e immagini fuori dal registro Git.

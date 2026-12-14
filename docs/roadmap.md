@@ -126,3 +126,7 @@ I moduli pubblici leggono il testo e l’eventuale link HTTPS configurati dall�
 ## 14 dicembre 2026 · Diagnostica Appwrite
 
 Controllo privato di Auth e TablesDB con il token di monitor, riferimenti di incidente e cronologia diagnostica in memoria limitata per istanza. Il rilascio può verificare le dipendenze dopo l’attivazione. Restano aperti la conservazione persistente, le notifiche e il collaudo con credenziali utente reali.
+
+## 14 dicembre 2026 · Motore immagini sul PC del titolare
+
+Collaudata la generazione da Studio55 in Chrome su Windows con Stable Diffusion CPU e il preset ordinario di 512 × 512 e dodici passaggi. La foto è stata scaricata dal pulsante dell’Assistente e decodificata dal browser. Il collaudo ha usato una sessione e un’azienda sintetiche. Restano aperti il collaudo su iPhone con l’account del titolare e la sincronizzazione offline della memoria dell’assistente.
