@@ -251,3 +251,5 @@ Il ripristino sintetico è stato ripetuto su Appwrite Cloud in un progetto tempo
 ## 14 dicembre 2026 · Informativa dei moduli pubblici
 
 Aggiunta configurazione per azienda riservata a titolari e amministratori. Il modulo ottiene la versione dal server. Se cambia prima dell’invio, la richiesta è rifiutata con un invito a ricaricare. Il CRM conserva e mostra il testo accettato, il link, la versione e la data. I record storici conservano i dati di consenso già disponibili. L’export amministrativo include la configurazione e la prova perché risiedono nei record di azienda e CRM.
+
+Rilascio `d7b661c` attivo su Appwrite Free, deployment `6b1fcd570d627eef801a`. Passati 57 test Node, audit npm e suite Chromium. In HTTPS un modulo di prova con versione precedente ha restituito `409` senza creare richieste. Con la versione aggiornata ha restituito `201` e nel CRM è stato verificato testo, link, versione e canale. Rimossi tutti i dati sintetici e verificati zero richieste residue e `404` sul permalink di prova. Il PC personale era offline al controllo del connettore. La copia effettiva fuori da Appwrite e le politiche di conservazione per azienda restano aperte.
