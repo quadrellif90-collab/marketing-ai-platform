@@ -260,3 +260,11 @@ Rilascio `d7b661c` attivo su Appwrite Free, deployment `6b1fcd570d627eef801a`. P
 Il controllo privato verifica la raggiungibilità di Auth e la lettura TablesDB senza stampare righe. Le risposte 5xx e 429 espongono un riferimento e compilano una cronologia temporanea con categorie fisse. I test coprono assenza di token, guasto del database, protezione del payload e comportamento del controllo salute pubblico.
 
 Rilascio `d2fa763` attivo su Appwrite Free, deployment `6b1fda8730f7479600b5`. Passano 58 test Node, audit npm e suite Chromium. In HTTPS verificati dashboard, pagina Spiaggia 55, rifiuto della sessione assente e controllo privato senza token (`404`). Con il token, il comando ha confermato la revisione e lo stato `reachable` di Auth e TablesDB. Il segreto è configurato nella funzione esistente. La cronologia resta in memoria per istanza e i log nativi Appwrite restano disattivati.
+
+## 14 dicembre 2026 · Ricollaudo operativo dal workspace Codex
+
+Su `5c57bc9` passano controllo sintattico, 58 test Node, audit npm, Chromium nativo e browser storico con servizi simulati. Il ripristino PostgreSQL ora esegue tutte e sette le suite SQL con `pgcrypto` nello schema Supabase `extensions`. Il dump sintetico cifrato, ripristinato in un secondo database isolato, conserva i conteggi `[3, 1, 2, 2, 1, 13]`.
+
+Su Appwrite `d2fa763`, Chromium in viewport mobile ha verificato registrazione, azienda e listino sintetici, piano, download della grafica, pubblicazione e ricezione della richiesta con versione dell’informativa. Rimossi account, azienda, campagna, due piani e richiesta sintetici, con conteggio residuo a zero per le righe operative. Verificate le pagine HTTPS, entrambi i redirect, il rifiuto della sessione assente e la PWA offline sulla build pubblicata con dati simulati.
+
+Stable Diffusion CPU del workspace ha risposto `200` al browser e Studio55 ha scaricato un JPG reale 256 × 256 con due passaggi, usando un preset ridotto soltanto nel collaudo. Il client di prova ha raggiunto il suo timeout con il preset ordinario di 512 × 512 e dodici passaggi. Lo script Windows supera il parser PowerShell. Desktop Commander segnala ancora il PC personale offline e i test di questa sessione non sono stati eseguiti sul Windows del titolare. Nessun aggiornamento della funzione Appwrite.
