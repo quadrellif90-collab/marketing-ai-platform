@@ -10,8 +10,8 @@
 | AI | Brief rapido con offerta, obiettivo e canale. Motore attivo visibile, impostazioni apribili. OpenRouter e Kilo Free, AI Horde, Ollama e motori locali con credenziali cifrate e policy per azienda. Gemini OAuth richiede un progetto Google Cloud e un client autorizzato. |
 | Offline | Bozze in copia cifrata e sincronizzazione con conservazione delle versioni in conflitto. Le richieste restano nel CRM online. |
 | Condivisione | Kit, copia testo, link e condivisione nativa. Le integrazioni di pubblicazione diretta Meta e LinkedIn appartengono alla versione storica e richiedono un’eventuale riattivazione dedicata. |
-| Infrastruttura | Appwrite è il primario. GitHub conserva i sorgenti. Cloudflare preserva i vecchi link e il recupero. Supabase è sospeso. |
-| Collaudi | Rilasci verificati su Appwrite e Chromium. Restano il pilot con collaboratori reali, il consenso con gli account provider effettivi e il ripristino amministrativo completo da copia separata. Il backup portabile Appwrite copre listino, campagne con grafiche, archivio editoriale, identità visiva, regole e modelli aziendali. |
+| Infrastruttura | Appwrite Free è l’unico host operativo. GitHub conserva i sorgenti e la release `v0.4.0`. I vecchi indirizzi Cloudflare sono disattivati. Restano da chiudere l’archivio Supabase e il Worker che custodisce la chiave del journal. |
+| Collaudi | Release `v0.4.0` verificata in HTTPS con dati sintetici. Backup dei dati operativi reali verificato sul PC e ripristinato su un server Appwrite simulato isolato. Restano un ripristino reale in un progetto Appwrite separato, l’uso con il titolare su iPhone e la prova con collaboratori e provider effettivi. |
 
 ## Cronologia della migrazione
 

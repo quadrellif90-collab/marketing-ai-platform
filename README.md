@@ -5,7 +5,7 @@
 Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bellaria. L’applicazione usa Appwrite Free a Francoforte per accesso, aziende, campagne e hosting.
 
 - [Apri Studio55](https://studio55.fra.appwrite.run/laboratorio/)
-- [Recupera le bozze dal vecchio indirizzo Studio55](https://studio55.quadrellif90.workers.dev/recupero-offline)
+- [Release ufficiali](https://github.com/quadrellif90-collab/marketing-ai-platform/releases)
 - [Campagne pubbliche di Spiaggia 55 Bellaria](https://studio55.fra.appwrite.run/laboratorio/p/spiaggia-55-bellaria)
 - [Istruzioni per gli agenti](AGENTS.md)
 - [Esercizio, collaudo e ripristino](docs/operations.md)
@@ -83,7 +83,7 @@ Per provare il collegamento AI e il modello selezionato, usa **Prova motore test
 
 Su Windows x64, lo script [install-studio55-ai-windows.ps1](scripts/install-studio55-ai-windows.ps1) prepara Stable Diffusion CPU con un modello locale, [OpenDesign](https://open-design.ai/) e Ollama. Verifica gli SHA256 prima di installare. Esegui lo script da PowerShell nella cartella del repository. L’opzione `-DownloadOnly` salva prima i pacchetti verificati. `-PullTextModel` scarica anche il modello locale Qwen3 4B per Ollama. Dopo l’installazione, apri `Avvia-Studio55-Immagini.cmd` dalla cartella `Studio55AI` in `%LOCALAPPDATA%`. Nell’Assistente scegli **Stable Diffusion locale**. OpenDesign è un’app separata per lavorare sulle creatività.
 
-GitHub conserva i sorgenti e la cronologia. Il rilascio usa la funzione Appwrite esistente. Cloudflare mantiene i vecchi link e il recupero dal dispositivo. Il database precedente su Supabase è stato sospeso e resta disponibile per il recupero amministrativo.
+GitHub conserva i sorgenti, la cronologia e le release. Appwrite è l’unico host operativo. I vecchi indirizzi Cloudflare sono disattivati. Consulta la guida operativa per lo stato degli archivi legacy.
 
 Per attivare un’azienda nel pilot commerciale, segui la [procedura di avvio e consegna](docs/pilot-commerciale.md). Nel CRM, titolari e amministratori possono esportare una singola richiesta in JSON dalla sua scheda e gestirne l’eliminazione.
 

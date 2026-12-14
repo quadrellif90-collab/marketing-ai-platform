@@ -6,7 +6,7 @@ Usa `https://studio55.fra.appwrite.run/laboratorio/` per gestire le aziende e le
 
 La migrazione di Spiaggia 55 Bellaria conserva gli UUID di account, azienda e campagne, l’email verificata, il ruolo titolare e la password bcrypt. Il confronto dei record in Appwrite ha verificato 30 campagne, 384 voci di listino, 32 attività, 4 contenuti e 1 prompt. Il dataset non conteneva file Storage, immagini creative o contatti. L’unica campagna registrata come pubblicata conserva le date originali. La pagina pubblica visibile dipende da quelle date. Il vecchio permalink usa `/laboratorio/p/spiaggia-55-bellaria` e conserva le ancore campagna.
 
-Per le modifiche offline del vecchio Studio, apri `/recupero-offline` all’indirizzo originale sullo stesso dispositivo e profilo browser. Usa la passphrase della copia per scaricare soltanto i record modificati in locale. Nello Studio nativo importa il file nell’azienda corrispondente e confronta le bozze o le voci editoriali recuperate con la copia online. La copia offline nativa ha la sua passphrase ed è legata all’origine Appwrite. La dismissione dell’host di recupero e del database legacy richiede conferma dell’accesso del titolare e verifica delle eventuali modifiche rimaste sui dispositivi.
+Per le modifiche offline del vecchio Studio usa un export già ottenuto dall’origine precedente e importalo nell’azienda corrispondente. Confronta le bozze o le voci editoriali con la copia online. Gli indirizzi Cloudflare erano origini distinte e sono disattivati dal 14 dicembre 2026. Eventuali bozze rimaste soltanto nella memoria del browser di un’origine storica richiedono un recupero dedicato. La copia offline nativa ha la sua passphrase ed è legata all’origine Appwrite.
 
 In **Impostazioni → Motori e collegamenti AI**, la configurazione personale usa OpenRouter OAuth con PKCE S256 o chiave API e il token facoltativo di AI Horde. Il modello impostato si applica al piano e al comando **Rielabora con l’AI**. Studio55 esegue soltanto richieste OpenRouter Free, soggette alle quote del provider. L’Assistente separa i motori testo e immagini. Il comando **Cerca modelli locali** interroga soltanto i servizi loopback sul dispositivo corrente. ChatGPT usa copia e incolla con l’account personale.
 
@@ -23,7 +23,7 @@ Rilascia con `npm run deploy:appwrite` da un checkout pulito. Per un caricamento
 
 Segui il [README](../README.md) per clonare il ramo `lavoro-offline`, configurare `.env.local` e avviare l’anteprima. Per il rilascio usa `npm run deploy:appwrite`; il comando indica l’ID Appwrite del deployment e il commit, poi `/health` conferma quale revisione è attiva. In una nuova macchina puoi clonare anche da un file Git bundle con `git clone -b lavoro-offline /percorso/Studio55.bundle Studio55`. Dopo un clone dal bundle assegna al remote `origin` l’URL del repository GitHub in modo da poter inviare i commit quando torni online.
 
-I due endpoint Cloudflare conservano dati locali distinti perché ciascun browser separa le origini. Finché rimangono modifiche offline da esportare, `/recupero-offline` è utile su entrambi gli indirizzi. Il progetto Supabase è un archivio amministrativo sospeso. Nel database Appwrite risiedono i dati operativi e il journal cifrato di migrazione. Conserva le copie dei dati fuori da Git.
+Nel database Appwrite risiedono i dati operativi e il journal cifrato di migrazione. Conserva le copie dei dati fuori da Git. Una copia dei dati operativi del 14 dicembre 2026 è stata decifrata e verificata sul PC Windows del titolare, in `%LOCALAPPDATA%\Studio55\Backup`, con passphrase protetta da DPAPI in `%LOCALAPPDATA%\Studio55\Keys`. DPAPI richiede l’utente Windows che ha protetto la passphrase. Per rendere il recupero indipendente dal PC, custodisci anche la passphrase e l’archivio in due destinazioni protette e distinte.
 
 ## Protezioni sulle rotte pubbliche
 
@@ -91,11 +91,11 @@ La scadenza è applicata dall’app e usa l’orologio del dispositivo. Su un di
 | Servizio | Risorsa |
 | --- | --- |
 | GitHub | `quadrellif90-collab/marketing-ai-platform`, branch `main`, copia dei sorgenti |
-| Cloudflare | Worker `studio55` e `marketing-ai-platform`, reindirizzamento e recupero locale |
-| Supabase | `aaqawcgyallmpecwavpw` (Studio55 Platform, Francoforte), sospeso dopo il porting |
+| Cloudflare | Alias `marketing-ai-platform` eliminato. Worker `studio55` con indirizzo e anteprime disattivati, conservato per la chiave del journal |
+| Supabase | `aaqawcgyallmpecwavpw`, archivio legacy. L’account collegato non dispone di accesso per verificare un dump o completare la cancellazione |
 | Appwrite | Progetto `studio55` a Francoforte, piano Free, `studio55.fra.appwrite.run` |
 
-La revisione Appwrite attiva è `d2fa763` (deployment `6b1fda8730f7479600b5`). Il precedente deployment `6b1fcd570d627eef801a` resta disponibile per il rollback. Il reindirizzamento Cloudflare usa la revisione `ce0b305` del relativo codice. Il Cron del Worker precedente è stato disattivato. Appwrite e l’organizzazione Supabase risultano sul piano Free. Per le risorse Cloudflare coinvolte non è stato attivato alcun servizio a pagamento. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
+La release Appwrite `v0.4.0` esegue il commit `1efa15d` (deployment `6b1fed6cd58da99761d8`). Il deployment `6b1fda8730f7479600b5` è pronto per il rollback. Entrambi i vecchi indirizzi Cloudflare restituiscono `404`; il Worker conservato non ha trigger pianificati. Appwrite resta sul piano Free. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
 
 Il ruolo `profile-scoped` nelle membership Appwrite indica che l’accesso è limitato ai profili rappresentati dai ruoli derivati dall’ID del profilo. Le pagine pubbliche di sede si attivano per profilo e sono separate dalle pubblicazioni delle singole campagne. Nessuna tabella aggiuntiva. Una restrizione aggiorna immediatamente le richieste API. Il browser rimuove i record della copia locale quando carica l’azienda con i nuovi permessi e la copia cifrata è aperta. Le copie già esportate o i dispositivi scollegati richiedono gestione separata.
 
