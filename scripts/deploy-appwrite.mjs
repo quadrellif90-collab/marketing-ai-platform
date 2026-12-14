@@ -5,12 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { packageAppwrite } from './package-appwrite.mjs';
+import { checkStudioReadiness } from './check-studio55.mjs';
 
 const archiveOnly=process.argv[2]==='--archive';
 if(archiveOnly && !process.argv[3])throw Error('Provide an output path for the .tar.gz archive.');
 const {
   APPWRITE_ENDPOINT, APPWRITE_PROJECT_ID, APPWRITE_FUNCTION_ID='studio55', APPWRITE_DEPLOY_KEY,
-  APPWRITE_STUDIO_ORIGIN, APPWRITE_SMOKE_PATH
+  APPWRITE_STUDIO_ORIGIN, APPWRITE_SMOKE_PATH, STUDIO55_MONITOR_TOKEN
 }=process.env;
 if (!archiveOnly && ![APPWRITE_ENDPOINT,APPWRITE_PROJECT_ID,APPWRITE_DEPLOY_KEY,APPWRITE_STUDIO_ORIGIN].every(Boolean)) {
   throw Error('Missing Appwrite deploy configuration');
@@ -73,6 +74,7 @@ async function deploy(archive,revision){
     if(!healthy)throw Error('The active HTTPS route did not report the expected revision.');
     const responses=await Promise.all([fetchStudio('/laboratorio/'),fetchStudio('/laboratorio/api/me'),fetchStudio(smokePath)]);
     if(!responses[0].ok||responses[1].status!==401||!responses[2].ok)throw Error('Studio55 HTTPS smoke checks failed.');
+    if(STUDIO55_MONITOR_TOKEN)await checkStudioReadiness(origin,STUDIO55_MONITOR_TOKEN,revision);
   } catch(error) {
     try {
       if(previous&&(await api('')).deploymentId===id){

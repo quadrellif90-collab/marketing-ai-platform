@@ -29,6 +29,18 @@ I due endpoint Cloudflare conservano dati locali distinti perché ciascun browse
 
 Appwrite Free include due regole Firewall. Studio55 le usa per i soli POST di autenticazione e richieste delle campagne, con limiti per IP nelle finestre di cinque minuti. Studio55 applica anche un limite locale a ogni istanza per email e campagna. Le soglie in memoria ripartono al riavvio. Dopo un cambio di traffico controlla i rifiuti ordinari e il consumo del piano.
 
+## Diagnostica della produzione
+
+`/health` espone revisione e disponibilità del processo. Il controllo privato `/_internal/readiness` verifica che Auth respinga correttamente una richiesta senza sessione e che la chiave runtime legga la tabella delle aziende. La query cerca un ID riservato e non restituisce righe al chiamante. Il controllo non equivale a un login reale o a una prova di scrittura. Senza la chiave del monitor, risponde `404` prima di interrogare Appwrite.
+
+Configura `STUDIO55_MONITOR_TOKEN` come segreto della funzione e nel gestore di segreti dell’operatore. Usa 32 byte casuali codificati Base64URL. Conserva lo stesso valore nei due ambienti, fuori da Git. Per ruotarlo aggiorna il segreto Appwrite e quello dell’operatore insieme. Il comando di rilascio usa il controllo privato dopo l’attivazione se il token è configurato sul PC.
+
+```sh
+node --env-file-if-exists=.env.local scripts/check-studio55.mjs
+```
+
+Il controllo mostra anche gli ultimi 32 errori di servizio o limiti applicati dalla singola istanza. Ogni voce contiene riferimento casuale, categoria della rotta, stato, revisione, durata e dipendenza, se rilevata. Il browser mostra i primi otto caratteri del riferimento con l’errore. La cronologia in memoria si azzera al riavvio e può variare tra istanze. I log nativi della funzione restano disattivati: i metadati Appwrite possono includere il percorso originale delle richieste, utilizzato anche dagli inviti e dal recupero password. Mancano ancora raccolta persistente e notifiche automatiche.
+
 ## Informativa dei moduli pubblici
 
 In **Impostazioni → Informativa dei moduli**, il titolare o un amministratore può inserire il testo mostrato prima dell’accettazione e un link HTTPS. Un’impostazione vuota mostra il testo base del modulo. L’aggiornamento si applica ai moduli pubblici attivi dell’azienda. Se il testo o il link cambiano tra apertura e invio, il modulo chiede di ricaricare la pagina. Nel CRM **Informativa accettata** mostra la versione e il contenuto trasmessi con la richiesta. Le richieste precedenti conservano soltanto i dati di consenso che erano già stati registrati.

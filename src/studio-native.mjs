@@ -114,7 +114,7 @@ class NativeError extends Error {
   constructor(status,message){super(message);this.status=status;}
 }
 
-function appwrite(bindings,runtime,session,jwt) {
+function appwrite(bindings,runtime,session,jwt,diagnostics) {
   const endpoint=bindings.APPWRITE_FUNCTION_API_ENDPOINT;
   const project=bindings.APPWRITE_FUNCTION_PROJECT_ID;
   if (!endpoint || !project) throw new NativeError(503,'Servizio Appwrite non disponibile.');
@@ -124,13 +124,21 @@ function appwrite(bindings,runtime,session,jwt) {
     if (admin) headers['X-Appwrite-Key']=runtime;
     else if (jwt) headers['X-Appwrite-JWT']=jwt;
     else if (session) headers['X-Appwrite-Session']=session;
-    const response=await fetch(endpoint.replace(/\/$/,'')+path,{method,headers,
-      body:data===undefined ? undefined : JSON.stringify(data),redirect:'error',signal:AbortSignal.timeout(8500)});
+    const dependency=path.startsWith('/tablesdb/')?'tables':/^\/(account|teams)\b/.test(path)?'auth':'other';
+    const fail=status=>diagnostics?.dependencyFailure(dependency,status);
+    let response;
+    try {
+      response=await fetch(endpoint.replace(/\/$/,'')+path,{method,headers,
+        body:data===undefined ? undefined : JSON.stringify(data),redirect:'error',signal:AbortSignal.timeout(8500)});
+    } catch (error) {
+      fail();
+      throw error;
+    }
     if (missing && response.status===404) return null;
     if (!response.ok) {
       const messages={400:'Controlla i dati inseriti.',401:'Accesso o credenziali non validi.',403:'Permessi insufficienti.',
         404:'Elemento non trovato.',409:'Dati già presenti o aggiornati altrove.',429:'Limite temporaneo raggiunto. Riprova più tardi.'};
-      if (!messages[response.status]) console.error('Studio55 Appwrite',method,response.status);
+      if(response.status>=500||response.status===429)fail(response.status);
       throw new NativeError(response.status,messages[response.status] || 'Servizio Appwrite temporaneamente non disponibile.');
     }
     return response.status===204 ? null : response.json();
@@ -206,11 +214,11 @@ function campaignInput(data,industry) {
     ...(data.compare===true?{compare:true}:{}),...(launch?{launch}:{}),...dates};
 }
 
-export async function nativeStudio(request,bindings,runtimeKey,jwt) {
+export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) {
   const url=new URL(request.url);
   const path=url.pathname;
   if (request.method==='HEAD' && (path===root.slice(0,-1) || path.startsWith(root))) {
-    const response=await nativeStudio(new Request(request.url,{headers:request.headers}),bindings,runtimeKey);
+    const response=await nativeStudio(new Request(request.url,{headers:request.headers}),bindings,runtimeKey,jwt,diagnostics);
     return new Response(null,{status:response.status,headers:response.headers});
   }
   try {
@@ -227,7 +235,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     if (!match && !action.length && !publicAlias && !publicProfile) return bad('Pagina non trovata.',404);
     if (request.method!=='GET' && request.headers.get('origin')!==url.origin) return bad('Origine non autorizzata.',403);
     const token=request.headers.get('cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookie+'='))?.slice(cookie.length+1);
-    const client=appwrite(bindings,runtimeKey,token && decodeURIComponent(token),jwt);
+    const client=appwrite(bindings,runtimeKey,token && decodeURIComponent(token),jwt,diagnostics);
     const system=(path,options={})=>client(path,{...options,admin:true});
     const get=async (table,id)=>system(row(table,id),{missing:true});
     const add=(table,id,data)=>system(row(table),{method:'POST',data:{rowId:id,data,permissions:[]}});
@@ -876,7 +884,6 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     return json(unpack(saved),existing ? 200 : 201);
   } catch (error) {
     if (error instanceof NativeError && error.status<500) return bad(error.message,error.status);
-    if (!(error instanceof NativeError)) console.error('Studio55 richiesta non completata', request.method);
     return bad('Servizio temporaneamente non disponibile. Riprova tra poco.',503);
   }
 }

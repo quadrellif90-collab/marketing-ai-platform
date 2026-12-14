@@ -9,6 +9,55 @@ const env={APPWRITE_STUDIO_ORIGIN:origin,STUDIO_PRIMARY_ORIGIN:'https://studio55
 const res={binary:(data,status,headers)=>({data,status,headers})};
 const request=(path,extra={})=>appwrite({req:{url:origin+path,method:'GET',headers:{},...extra},res},env);
 
+test('private readiness probes Auth and TablesDB without exposing backend data or raw incidents',async t=>{
+  const secret='M'.repeat(43),runtime='private-runtime-key';
+  const bindings={...env,APP_REVISION:'abc0123',STUDIO55_MONITOR_TOKEN:secret,
+    APPWRITE_FUNCTION_API_ENDPOINT:'https://appwrite.example/v1',APPWRITE_FUNCTION_PROJECT_ID:'studio55'};
+  const call=(path,token,method='GET')=>appwrite({res,req:{url:origin+path,method,headers:{
+    'x-appwrite-key':runtime,...(token?{'x-studio55-monitor-token':token}:{})
+  }}},bindings);
+  let outage=false;
+  const backend=t.mock.method(globalThis,'fetch',(raw,options)=>{
+    const url=new URL(raw);
+    if(url.pathname==='/v1/account'){
+      assert.equal(options.headers['X-Appwrite-Project'],'studio55');
+      assert.equal(options.headers['X-Appwrite-Key'],undefined);
+      return Response.json({type:'general_unauthorized_scope',message:'internal data'}, {status:401});
+    }
+    if(url.pathname.endsWith('/studio-workspaces/rows')){
+      assert.deepEqual(url.searchParams.getAll('queries[]').map(JSON.parse),[
+        {method:'equal',attribute:'$id',values:['studio55-readiness-probe']},
+        {method:'select',values:['$id']},
+        {method:'limit',values:[1]}
+      ]);
+      assert.equal(options.headers['X-Appwrite-Key'],runtime);
+      return outage?Response.json({error:'private appwrite payload'},{status:502}):Response.json({rows:[{$id:'test-private-record'}]});
+    }
+    assert.match(url.pathname,/studio-campaigns\/rows\/private-customer-id$/);
+    return Response.json({error:'private customer data'}, {status:502});
+  });
+  assert.equal((await call('/_internal/readiness')).status,404);
+  assert.equal((await call('/_internal/readiness','X'.repeat(43))).status,404);
+  assert.equal((await call('/_internal/readiness',secret,'HEAD')).status,404);
+  assert.equal(backend.mock.callCount(),0);
+  const broken=await call('/laboratorio/campagna/private-customer-id?email=private@example.invalid');
+  assert.equal(broken.status,503);
+  const correlation=broken.headers['x-studio55-incident'];
+  assert.match(correlation,/^[a-f0-9-]{36}$/);
+  const readiness=await call('/_internal/readiness',secret);
+  assert.equal(readiness.status,200);
+  const data=JSON.parse(readiness.data);
+  assert.deepEqual([data.status,data.revision,data.auth,data.tables],['ready','abc0123','reachable','reachable']);
+  const incident=data.recent.find(item=>item.id===correlation);
+  assert.deepEqual([incident.route,incident.status,incident.dependency,incident.upstreamStatus],['public-campaign',503,'tables',502]);
+  assert.doesNotMatch(readiness.data.toString(),/private|example|internal data/);
+  outage=true;
+  assert.equal((await call('/health')).status,200);
+  const unavailable=await call('/_internal/readiness',secret);
+  assert.equal(unavailable.status,503);
+  assert.equal(JSON.parse(unavailable.data).tables,'unavailable');
+});
+
 test('Appwrite administrative backup preserves tenant data and excludes account credentials',async()=>{
   const rows=Array.from({length:51},(_,index)=>({$id:'row-'+String(index).padStart(2,'0'),studio:'team',payload:'{"status":"new"}'}));
   const snapshot=await collectAppwrite(async path=>{

@@ -121,3 +121,8 @@ Il comando di ripristino autentica la copia cifrata, controlla lo schema e rifiu
 ## 14 dicembre 2026 · Informativa e richieste pubbliche
 
 I moduli pubblici leggono il testo e l’eventuale link HTTPS configurati dall’azienda. Nel CRM le richieste nuove includono la versione accettata, il testo, il link e la data quando il modulo ha trasmesso la versione. Un modulo aperto prima della modifica deve essere ricaricato. Restano da definire per ogni azienda il testo definitivo e il ciclo di conservazione, esportazione individuale e cancellazione dei dati.
+
+
+## 14 dicembre 2026 · Diagnostica Appwrite
+
+Controllo privato di Auth e TablesDB con il token di monitor, riferimenti di incidente e cronologia diagnostica in memoria limitata per istanza. Il rilascio può verificare le dipendenze dopo l’attivazione. Restano aperti la conservazione persistente, le notifiche e il collaudo con credenziali utente reali.

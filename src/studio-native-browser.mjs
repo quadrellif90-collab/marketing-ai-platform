@@ -5,7 +5,11 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     const response=await fetch(path,{method,headers:{'content-type':'application/json'},
       body:data===undefined ? undefined : JSON.stringify(data)});
     const result=await response.json().catch(()=>({}));
-    if (!response.ok) throw Object.assign(Error(result.error||'Servizio temporaneamente non disponibile.'),{status:response.status});
+    if (!response.ok) {
+      const incident=response.headers.get('x-studio55-incident');
+      const reference=/^[a-f0-9-]{36}$/.test(incident??'')?' Riferimento '+incident.slice(0,8)+'.':'';
+      throw Object.assign(Error((result.error||'Servizio temporaneamente non disponibile.')+reference),{status:response.status});
+    }
     return result;
   }
 

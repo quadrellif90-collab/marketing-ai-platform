@@ -6,6 +6,7 @@ import { nativeStudio } from './src/studio-native.mjs';
 import { offlineRecovery } from './src/recover-offline.mjs';
 import { nativeMcp } from './src/native-mcp.mjs';
 import { validSequence } from './src/replication.mjs';
+import { observeStudio, readinessPath, studioReadiness } from './src/studio-diagnostics.mjs';
 
 const bridge='/_internal/journal';
 const releaseRevision=await readFile(new URL('./studio55-revision.txt',import.meta.url),'utf8')
@@ -65,21 +66,31 @@ export default async function studio55({req,res}, bindings = process.env) {
     method,headers,
     body:method==='GET' || method==='HEAD' ? undefined : req.bodyBinary
   });
+  const diagnostics=observeStudio(url.pathname,bindings.APP_REVISION);
+  const runtimeKey=headers.get('x-appwrite-key');
   let result;
-  if (url.pathname===bridge || url.pathname.startsWith(bridge+'/')) {
-    result=await journal(request,bindings,headers.get('x-appwrite-key'));
-  } else if (url.pathname==='/mcp') {
-    result=await nativeMcp(request,(path,jwt)=>nativeStudio(new Request(origin+'/laboratorio/api/'+path),bindings,headers.get('x-appwrite-key'),jwt));
-  } else {
-    result=studioHandoff(request,origin);
-    if (!result && ['GET','HEAD'].includes(method)) {
-      if (url.pathname==='/health') result=Response.json({status:'ok',version:'0.3.0',revision:bindings.APP_REVISION??'local'},
-        {headers:{'cache-control':'no-store'}});
-      else result=offlineRecovery(url.pathname) ?? retiredServiceWorker(url.pathname) ??
-        (/^\/icon-(192|512)\.png$/.test(url.pathname) ? pwaAsset(url.pathname) : null);
+  try {
+    if(url.pathname===readinessPath){
+      result=await studioReadiness(request,bindings,runtimeKey);
+    }else if (url.pathname===bridge || url.pathname.startsWith(bridge+'/')) {
+      result=await journal(request,bindings,runtimeKey);
+    } else if (url.pathname==='/mcp') {
+      result=await nativeMcp(request,(path,jwt)=>nativeStudio(new Request(origin+'/laboratorio/api/'+path),bindings,runtimeKey,jwt,diagnostics));
+    } else {
+      result=studioHandoff(request,origin);
+      if (!result && ['GET','HEAD'].includes(method)) {
+        if (url.pathname==='/health') result=Response.json({status:'ok',version:'0.3.0',revision:bindings.APP_REVISION??'local'},
+          {headers:{'cache-control':'no-store'}});
+        else result=offlineRecovery(url.pathname) ?? retiredServiceWorker(url.pathname) ??
+          (/^\/icon-(192|512)\.png$/.test(url.pathname) ? pwaAsset(url.pathname) : null);
+      }
+      result??=await nativeStudio(request,bindings,runtimeKey,undefined,diagnostics);
+      result??=Response.json({error:'Pagina non trovata.'},{status:404,headers:{'cache-control':'no-store'}});
     }
-    result??=await nativeStudio(request,bindings,headers.get('x-appwrite-key'));
-    result??=Response.json({error:'Pagina non trovata.'},{status:404,headers:{'cache-control':'no-store'}});
+  } catch {
+    result=Response.json({error:'Servizio temporaneamente non disponibile. Riprova tra poco.'},
+      {status:503,headers:{'cache-control':'no-store'}});
   }
+  result=diagnostics.complete(result);
   return res.binary(method==='HEAD' ? Buffer.alloc(0) : Buffer.from(await result.arrayBuffer()),result.status,Object.fromEntries(result.headers));
 }
