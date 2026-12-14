@@ -112,7 +112,7 @@ export function extractSource(html,url) {
 }
 
 export function extractCatalogText(html) {
-  return html.replace(/<(script|style|template|noscript|nav|footer)\b[^>]*>[^]*?<\/\1>/gi,'')
+  return html.replace(/<(head|script|style|template|noscript|nav|footer)\b[^>]*>[^]*?<\/\1>/gi,'')
     .replace(/<\/(?:td|th)>/gi,' | ')
     .split(/<\/?(?:tr|br|div|p|li|h[1-6]|section|article)\b[^>]*>/gi)
     .map(line=>plain(line,650)).filter(Boolean).join('\n').slice(0,36000);

@@ -34,6 +34,7 @@ test('catalog import reads European prices and dates, validates AI evidence and 
   const lines=reader.sourceLines(text);
   assert.deepEqual(lines,['Lettino € 25.50','Solo feriali']);
   assert.equal(reader.fromText(lines,'Sito')[0].price,2550);
+  assert.deepEqual(reader.fromText(['Risparmia 7,00 € su Cabina','Listino comparabile 42 €','Prezzo totale 35 €'],'Sito').map(item=>item.price),[3500]);
   const response={rows:[{line:1,name:'Lettino',amount:'€ 25.50',conditions:'Solo feriali'},
     {line:1,name:'Lettino',amount:'€ 1'},{line:1,name:'Ombrellone',amount:'€ 25.50'}]};
   const candidates=reader.fromAI(JSON.stringify(response),lines,'Sito');

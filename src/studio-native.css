@@ -369,3 +369,5 @@
 .studio-app #art-direction {padding-block:.8rem;border-block-end:1px solid var(--line)}
 .studio-app #art-crop {margin-top:.7rem}
 .studio-app #art-crop input[type="range"] {padding:0;accent-color:var(--blue)}
+
+#catalog-import-results { overflow-wrap: anywhere; }

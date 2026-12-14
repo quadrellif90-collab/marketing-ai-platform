@@ -77,7 +77,9 @@ export function catalogImport() {
   }
 
   function withPrice(line) {
-    return [...line.matchAll(amountPattern)].map(match=>({amount:match[1]??match[2],token:match[0],index:match.index}));
+    return [...line.matchAll(amountPattern)].filter(match=>
+      !/\b(?:risparmi[ao]|sconto|listino comparabile|iva)\b[^\d|·]{0,20}$/i.test(line.slice(0,match.index))
+    ).map(match=>({amount:match[1]??match[2],token:match[0],index:match.index}));
   }
 
   function fromText(lines,label) {
