@@ -147,7 +147,7 @@ Esegui `bash scripts/backup.sh studio55.dump.age` con `pg_dump` 17, `age`, `SUPA
 
 Valida cifratura e catalogo con `age --decrypt --identity <chiave> <dump.age> | pg_restore --list`. Prova il restore su PostgreSQL isolato e registra data, tabelle, conteggi e anomalie. Un archivio cifrato senza prova di ripristino non soddisfa il collaudo dei backup.
 
-Ripeti il collaudo locale con `bash tests/backup-restore.sh`, Docker, `age` e `age-keygen`. Lo script applica tutte le migrazioni in un container PostgreSQL 17 senza rete, crea dati sintetici con i test SQL, esegue il comando di backup effettivo, ripristina in un secondo database e confronta i conteggi. Il container, l’archivio e la chiave del collaudo vengono rimossi al termine. Pianifica la prova contro il dump reale quando la destinazione autorizzata è disponibile.
+Ripeti il collaudo locale con `bash tests/backup-restore.sh`, Docker, `age` e `age-keygen`. Lo script prepara lo schema Supabase `extensions`, applica tutte le migrazioni in un container PostgreSQL 17 senza rete ed esegue le sette suite SQL. Poi crea i dati sintetici, esegue il backup cifrato, ripristina in un secondo database e confronta i conteggi. Il container, l’archivio e la chiave del collaudo vengono rimossi al termine. Pianifica la prova contro il dump reale quando la destinazione autorizzata è disponibile.
 
 ## Replica passiva Appwrite
 

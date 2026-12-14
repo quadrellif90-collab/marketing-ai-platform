@@ -110,7 +110,7 @@ Apri [Studio55 locale](http://127.0.0.1:3000/laboratorio/). L’anteprima della 
 
 Per il collegamento diretto alle API di un progetto Appwrite, copia `.env.example` in `.env.local` e configura endpoint, progetto e `APPWRITE_LOCAL_KEY`. Crea la chiave con gli scope `rows.read`, `rows.write` e `sessions.write`. La chiave resta sul PC. La PWA di produzione mantiene il suo flusso di bozze offline.
 
-Prima del rilascio, esegui `npm run check`, `npm test` e `npx playwright install chromium` seguito da `npm run test:e2e`. Dopo aver ottenuto le dipendenze, puoi ripetere i test offline. L’agente che riprende il progetto parte da `main` e legge [AGENTS.md](AGENTS.md).
+Prima del rilascio, esegui `npm run check` e `npm test`. Installa Chromium con `npx playwright install chromium`, avvia `npm run dev` e lancia `npm run test:native-ui` per Appwrite. `npm run test:e2e` verifica il percorso storico con servizi simulati. Con Docker, `age` e `age-keygen`, `bash tests/backup-restore.sh` esegue le suite PostgreSQL e prova il ripristino cifrato. Dopo aver ottenuto le dipendenze puoi ripetere questi test offline. L’agente che riprende il progetto parte da `main` e legge [AGENTS.md](AGENTS.md).
 
 ### Pubblicare direttamente su Appwrite
 

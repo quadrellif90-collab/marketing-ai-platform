@@ -27,6 +27,8 @@ source_db >/dev/null <<'SQL'
 create role anon;
 create role authenticated;
 create role service_role;
+create schema extensions;
+create extension pgcrypto with schema extensions;
 create schema auth;
 create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$
@@ -40,7 +42,10 @@ SQL
 for migration in "$root"/supabase/migrations/*.sql; do
   source_db < "$migration" >/dev/null
 done
-source_db < "$root/tests/onboarding.sql" >/dev/null
+for suite in "$root"/tests/*.sql; do
+  source_db < "$suite" >/dev/null
+  printf 'PostgreSQL 17 suite passed: %s\n' "$(basename "$suite")"
+done
 # This database is private to the disposable container. Keep its fixtures for the backup drill.
 sed '$s/^rollback;$/commit;/' "$root/tests/database.sql" | source_db >/dev/null
 
