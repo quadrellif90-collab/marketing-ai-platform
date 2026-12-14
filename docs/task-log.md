@@ -238,3 +238,5 @@ Pubblicato `f114a87` su Appwrite Free, deployment `6b1fa81fad22823dab2c`. Passat
 ## 14 dicembre 2026 · Verifica periodica delle copie offline
 
 Aggiunta una durata di sette giorni alla copia nativa cifrata. La verifica Appwrite ricalcola il permesso di consultare e modificare l’azienda. Le copie precedenti senza data si riattivano online con la passphrase esistente. Dopo una revoca o una restrizione di profilo vengono rimossi i dati di consultazione mentre la coda resta cifrata. Il controllo si applica al Laboratorio Appwrite. Una copia già esportata e un dispositivo scollegato seguono la propria durata e la protezione del dispositivo.
+
+Pubblicato `bdc11a7` su Appwrite Free, deployment `6b1faa36a9bb773e2995`. Passati 55 test Node, audit npm e suite Chromium. I test coprono riconnessione, recupero di una bozza in coda dopo la scadenza, associazione dell’invio all’account e rimozione dello snapshot dopo una restrizione del ruolo. In HTTPS verificati dashboard, pagina Spiaggia 55 e API senza sessione. In Chromium, il service worker della PWA pubblicata ha caricato lo Studio offline e ha applicato la scadenza su un account sintetico con API simulate.
