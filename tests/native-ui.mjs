@@ -38,6 +38,7 @@ const campaigns=new Map();
 let blockedCampaign;
 let membership={id:'member-qa',name:'Collaboratore QA',roles:['editor'],profileIds:null,confirm:true};
 let queuePhoto=null;
+let authenticated=true;
 const booking={id:'request-1',campaignId:'test-campaign',campaign:'Giornata in spiaggia',
   name:'Cliente test',email:'qa@example.invalid',status:'new',date:'2026-12-01',source:'whatsapp',updatedAt:'booking-v1',
   consentEvidence:{text:'Informativa mostrata al cliente QA',url:'https://example.invalid/privacy',
@@ -49,7 +50,10 @@ await context.route('**/laboratorio/api/**',async route=>{
   const method=request.method();
   const body=request.postDataJSON();
   let json;
-  if(path==='me')json=user;
+  if(path==='me'&&!authenticated)return route.fulfill({status:401,contentType:'application/json',body:'{}'});
+  if(path==='auth/register'||path==='auth/login'){authenticated=true;json={};}
+  else if(path==='auth/logout'){authenticated=false;json={};}
+  else if(path==='me')json=user;
   else if(path==='aziende')json=[company,second];
   else if(path==='aziende/'+second.id)json=second;
   else if(path==='aziende/'+second.id+'/campagne')json=[...recovered.values()];
@@ -825,6 +829,24 @@ try {
   await page.locator('#offline-password').fill('passphrase sintetica per test');
   await page.getByRole('button',{name:'Sblocca copia',exact:true}).click();
   await page.getByText('Nessuna azienda nella copia locale.',{exact:true}).waitFor();
+  await page.evaluate(()=>sessionStorage.removeItem('qa-offline-on-load'));
+  authenticated=false;
+  await page.reload();
+  await page.locator('#toggle-auth').click();
+  const auth=page.locator('#auth');
+  await auth.getByLabel('Email',{exact:true}).fill(user.email);
+  await auth.getByLabel('Password',{exact:true}).fill('password sintetica');
+  await page.locator('#auth-submit').click();
+  await page.getByRole('heading',{name:company.name,exact:true,level:1}).waitFor();
+  await page.locator('#leave').click();
+  await auth.getByRole('heading',{name:'Accedi a Studio55'}).waitFor();
+  assert.equal(await auth.getByLabel('Nome',{exact:true}).isVisible(),false);
+  await auth.getByLabel('Email',{exact:true}).fill(user.email);
+  await auth.getByLabel('Password',{exact:true}).fill('password sintetica');
+  const login=page.waitForResponse(response=>response.url().endsWith('/api/auth/login'));
+  await page.locator('#auth-submit').click();
+  assert.equal((await login).status(),200);
+  await page.getByRole('heading',{name:company.name,exact:true,level:1}).waitFor();
   assert.deepEqual(errors,[]);
   console.log('Studio55 UI: backup, mobile navigation, AI connections, campaign kit, offline conflicts, profile switching, public page settings and team assignments passed. '+artifacts);
 } finally {

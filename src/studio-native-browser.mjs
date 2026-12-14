@@ -1343,12 +1343,13 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     notice('Archivio importato. '+count+' campagne aggiunte come bozze, '+entries+' voci editoriali aggiunte.');
   }
 
-  bind(get('toggle-auth'),'click',()=>{
-    registering=!registering;get('registration-name').hidden=!registering;
+  function showRegistration(value){
+    registering=value;get('registration-name').hidden=!registering;
     get('auth').querySelector('h2').textContent=registering?'Crea account Studio55':'Accedi a Studio55';
     get('auth-submit').textContent=registering?'Crea account':'Accedi';get('toggle-auth').textContent=registering?'Ho già un account':'Crea account';
     get('auth').elements.password.autocomplete=registering?'new-password':'current-password';
-  });
+  }
+  bind(get('toggle-auth'),'click',()=>showRegistration(!registering));
   const authData=new URLSearchParams(location.search);
   const invite=Object.fromEntries(['teamId','membershipId','userId','secret'].map(key=>[key,authData.get(key)]));
   const recovering=Boolean(invite.secret && invite.userId && !invite.teamId);
@@ -1391,6 +1392,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   });
   bind(get('leave'),'click',async()=>{
     if(!offline)await api('auth/logout','POST',{});
+    showRegistration(false);
     workspaceVersion++;historyVersion++;requestVersion++;accessibleCompanies=[];studio=null;vault=null;account=null;offline=false;
     workspaceVerifiedAt=0;clearTimeout(offlineTimer);ai.reset();reset();visible(false);await displayBrand();
   });
