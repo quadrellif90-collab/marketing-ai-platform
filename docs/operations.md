@@ -95,7 +95,7 @@ La scadenza è applicata dall’app e usa l’orologio del dispositivo. Su un di
 | Supabase | `aaqawcgyallmpecwavpw`, archivio legacy. L’account collegato non dispone di accesso per verificare un dump o completare la cancellazione |
 | Appwrite | Progetto `studio55` a Francoforte, piano Free, `studio55.fra.appwrite.run` |
 
-La release Appwrite `v0.4.1` esegue il commit `1cebd7b` (deployment `6b1ff295861865f9b293`). Per il rollback è pronto `6b1fed6cd58da99761d8` (`v0.4.0`). I due vecchi indirizzi Cloudflare restituiscono `404`. Appwrite resta sul piano Free. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
+La release Appwrite `v0.5.0` esegue il commit `6e59eb7` (deployment `6b1ffbc827e2356a960c`). Per il rollback è pronto `6b1ff295861865f9b293` (`v0.4.1`). I due vecchi indirizzi Cloudflare restituiscono `404`. Appwrite resta sul piano Free. Le sezioni seguenti documentano lo stack storico e le procedure di recupero.
 
 Il journal storico separato si trova sul PC del titolare in `%LOCALAPPDATA%\Studio55\Backup\Studio55-journal-2026-12-14.jsonl`. La chiave AES è protetta da DPAPI in `%LOCALAPPDATA%\Studio55\Keys\Studio55-journal-2026-12-14.dpapi`. Sullo stesso utente Windows, il replay ha autenticato 452 eventi e ricostruito la sequenza finale `518`. Conserva anche l’archivio Appwrite operativo. Il journal copre le entità marketing migrate e il dump completo Supabase include anche gli schemi e le risorse del progetto di origine. Per esportare e dismettere il progetto Supabase serve accesso amministrativo al progetto esatto.
 
