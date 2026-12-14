@@ -3,6 +3,7 @@ export function offlineStudio(namespace = 'marketing-studio-offline') {
   const tables = ['campaigns','roadmap_tasks','catalog_items','content_assets','prompts'];
   const encoder = new TextEncoder();
   const decoder = new TextDecoder();
+  const nativeAccessDays = 7;
   let database;
 
   function open() {
@@ -160,5 +161,10 @@ export function offlineStudio(namespace = 'marketing-studio-offline') {
     return [row];
   }
 
-  return {get,tables,localRows,stage};
+  function nativeExpiry(verifiedAt,now=Date.now()) {
+    if(!Number.isSafeInteger(verifiedAt)||verifiedAt<=0||verifiedAt>now)return 0;
+    return verifiedAt+nativeAccessDays*86400000;
+  }
+
+  return {get,tables,localRows,stage,nativeExpiry,nativeAccessDays};
 }

@@ -42,6 +42,12 @@ node scripts/backup-appwrite.mjs verify /percorso-protetto/studio55.studio55-bac
 
 La verifica autentica l’archivio e controlla l’inventario. Per completare la prova di ripristino servono una destinazione isolata con lo schema nativo, la ricostruzione delle membership e la riattivazione degli account. Ripristina la titolarità con permessi equivalenti e verifica ID campagna, permalink, record CRM e richieste già assegnate. Il test locale copre paginazione, cifratura e integrità su dati sintetici. Restano da eseguire un export reale su destinazione separata e una prova di ripristino completa.
 
+## Validità delle copie offline Appwrite
+
+Dopo sette giorni dall’ultima verifica riuscita dell’azienda, Studio55 blocca l’apertura della copia. Per rinnovarla, accedi online con lo stesso account e sblocca la copia esistente in **Impostazioni → Uso offline**. Le bozze in coda restano cifrate. Il ritorno online verifica sessione e azienda prima della sincronizzazione. Se il ruolo è limitato a una sede, è un ruolo solo operativo o l’azienda è stata revocata, Studio55 rimuove lo snapshot consultabile interessato. Ogni scrittura in coda resta soggetta ai permessi Appwrite correnti.
+
+La scadenza è applicata dall’app e usa l’orologio del dispositivo. Su un dispositivo disconnesso il server può verificare una revoca solo alla riconnessione. Le esportazioni già scaricate vanno gestite separatamente. La procedura di recupero Cloudflare delle copie storiche resta disponibile.
+
 ## Ambienti e revisione
 
 | Servizio | Risorsa |

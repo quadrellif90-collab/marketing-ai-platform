@@ -817,6 +817,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     if (request.method!=='PUT') return bad('Metodo non consentito.',405);
     if (!['owner','admin','editor'].includes(access)) return bad('Permessi insufficienti.',403);
     const input=await body();
+    if(Object.hasOwn(input,'offlineActor')&&input.offlineActor!==account.$id)
+      return bad('Accedi con l’account della copia offline.',403);
     if ((current?.updatedAt??null)!==(input.version??null)) return bad('La campagna è cambiata. Riaprila prima di salvare.',409);
     if (input.status && !draftStatus.includes(input.status)) return bad('Stato non valido.');
     const status=input.status||'draft';

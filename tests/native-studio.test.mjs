@@ -7,6 +7,7 @@ import { offerEngine } from '../src/offer.mjs';
 import { nativeStudio } from '../src/studio-native.mjs';
 import { marketingPlan } from '../src/marketing-plan.mjs';
 import { imageProviders } from '../src/image-providers.mjs';
+import { offlineStudio } from '../src/offline.mjs';
 
 const origin='https://studio55.fra.appwrite.run';
 const env={APPWRITE_FUNCTION_API_ENDPOINT:'https://appwrite.example/v1',APPWRITE_FUNCTION_PROJECT_ID:'studio55'};
@@ -16,6 +17,16 @@ const request=(path,{method='GET',data,cookie,source=origin}={})=>nativeStudio(
     body:data===undefined?undefined:JSON.stringify(data)}),env,'runtime-key');
 
 const input={brand:'Spiaggia 55',offer:'Settimana al mare',price:'279',list:'320',cost:'190',floor:'270',margin:'30'};
+test('native offline access has a fixed deadline and old copies need revalidation',()=>{
+  const {nativeExpiry,nativeAccessDays}=offlineStudio();
+  const now=Date.parse('2026-12-14T10:00:00Z');
+  const deadline=now+7*86400000;
+  assert.equal(nativeAccessDays,7);
+  assert.equal(nativeExpiry(undefined,now),0);
+  assert.equal(nativeExpiry(now+1,now),0);
+  assert.equal(nativeExpiry(now,deadline-1),deadline);
+  assert.equal(nativeExpiry(now,deadline),deadline);
+});
 test('campaign variants use verified discounts and enforce floors and margins',()=>{
   const engine=offerEngine();
   const offer=engine.build({...input,comparable:true});
@@ -314,6 +325,7 @@ test('Appwrite profile assignments constrain private reads, writes and role chan
   assert.equal((await editor('campagne/other')).status,404);
   assert.equal((await editor('campagne/other','PUT',{profileId:'harbour'})).status,404);
   assert.equal((await editor('campagne/new','PUT',{profileId:'centre'})).status,404);
+  assert.equal((await editor('campagne/new','PUT',{profileId:'harbour',offlineActor:'owner'})).status,403);
   assert.equal((await editor('campagne/new','PUT',{})).status,404);
   assert.equal((await editor('listino','PUT',{catalog:[],profileId:'centre'})).status,404);
   assert.equal((await editor('archivio','PUT',{})).status,403);

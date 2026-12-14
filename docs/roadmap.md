@@ -108,3 +108,7 @@ L’export amministrativo offline aggiunge tabelle native, richieste, memoria AI
 ## 14 dicembre 2026 · Navigazione per sede
 
 Campagne, CRM, memoria AI e revisioni cercano i risultati autorizzati fino a tre lotti di righe per richiesta. Oggi distingue i riepiloghi di bozze e richieste quando sono parziali. La pagina pubblica di sede esamina 100 righe per pagina e conserva i parametri `pagina` e `canale`. I campi indicizzati per profilo, stato e pubblicazione restano da introdurre con una migrazione e una prova di carico.
+
+## 14 dicembre 2026 · Durata delle copie offline
+
+La copia Appwrite nativa richiede verifica dei permessi ogni sette giorni e la riapertura delle copie precedenti richiede un primo sblocco online. Lo snapshot viene rimosso quando la verifica rileva un accesso revocato o limitato alla sede. La coda cifrata resta recuperabile dopo il ritorno online, subordinata ai permessi effettivi. Restano il collaudo con iPhone e PC del titolare e il ripristino amministrativo Appwrite in ambiente isolato.
