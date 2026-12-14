@@ -232,3 +232,5 @@ Rilascio attivo `bb68298` (Appwrite `6b1fa4e5b281b9ae3fd1`). Passati 53 test Nod
 ## 14 dicembre 2026 · Paginazione delle viste per sede
 
 I filtri Appwrite di Campagne, Richieste, Approvatore e Memoria AI contano i risultati effettivamente visibili. Il cursore conserva le righe utili rimaste in un lotto. I messaggi distinguono una vista vuota da una ricerca che può continuare. L’indice pubblico di sede conserva la navigazione numerica ed estende la finestra a 100 righe. Le verifiche sintetiche coprono una sede preceduta da record di un’altra sede, ripresa a metà lotto, richieste CRM, memoria AI e esclusione di bozze dalla vetrina.
+
+Pubblicato `f114a87` su Appwrite Free, deployment `6b1fa81fad22823dab2c`. Passati 54 test Node, audit npm e suite Chromium. In HTTPS, una sede sintetica ha mostrato la propria campagna oltre 51 record più recenti di un altro profilo, mantenendo l’attribuzione del link. Rimossi i dati di prova e confermate zero righe residue. Verificati anche dashboard, service worker, accesso senza sessione e pagina reale Spiaggia 55. La paginazione resta limitata per chiamata fino alla migrazione degli indici.
