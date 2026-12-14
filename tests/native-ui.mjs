@@ -431,9 +431,9 @@ try {
   await gotoPanel('Portafoglio aziende');
   const secondCompany=page.locator('#portfolio-list article').filter({hasText:'Negozio pilota'});
   await secondCompany.getByRole('button',{name:'Apri azienda'}).click();
-  await page.getByRole('heading',{name:'Negozio pilota',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Negozio pilota',exact:true,level:1}).waitFor();
   await page.locator('#workspaces').selectOption(id);
-  await page.getByRole('heading',{name:'Spiaggia 55 Bellaria',exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Spiaggia 55 Bellaria',exact:true,level:1}).waitFor();
   await gotoPanel('Impostazioni');
   await page.getByText('Processi, settore e permessi AI',{exact:true}).click();
   await page.locator('#organization-form [name=sector]').selectOption('beach');
