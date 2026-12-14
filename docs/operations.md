@@ -40,7 +40,29 @@ node --env-file-if-exists=.env.local scripts/backup-appwrite.mjs export /percors
 node scripts/backup-appwrite.mjs verify /percorso-protetto/studio55.studio55-backup
 ```
 
-La verifica autentica l’archivio e controlla l’inventario. Per completare la prova di ripristino servono una destinazione isolata con lo schema nativo, la ricostruzione delle membership e la riattivazione degli account. Ripristina la titolarità con permessi equivalenti e verifica ID campagna, permalink, record CRM e richieste già assegnate. Il test locale copre paginazione, cifratura e integrità su dati sintetici. Restano da eseguire un export reale su destinazione separata e una prova di ripristino completa.
+La verifica autentica l’archivio e controlla l’inventario. Per una prova completa usa un progetto Appwrite isolato senza traffico utenti, con il database `studio55-mirror` e le tabelle private qui sotto. Riusa la risorsa di collaudo esistente se è vuota e disponibile. Il comando rifiuta il progetto d’origine e il progetto di produzione `studio55`. Mantieni il progetto isolato fino alla verifica di domini, permessi, credenziali email e percorsi pubblici.
+
+| Tabella | Colonna obbligatoria `payload` | Colonna obbligatoria `studio` | Sicurezza riga |
+| --- | --- | --- | --- |
+| `studio-workspaces` | longtext | — | Disattivata |
+| `studio-campaigns` | longtext | stringa 36 e indice key | Disattivata |
+| `studio-requests` | longtext | stringa 36 e indice key | Disattivata |
+| `studio-ai-tasks` | mediumtext | stringa 36 e indice key | Attivata |
+| `studio-ai-connections` | text | — | Disattivata |
+
+Le tabelle devono essere abilitate e senza permessi diretti a livello di tabella. Gli indici `studio` possono avere un nome diverso purché siano di tipo `key` e indicizzino la sola colonna `studio`. Aspetta che colonne e indici siano disponibili.
+
+Imposta `APPWRITE_RESTORE_ENDPOINT`, `APPWRITE_RESTORE_PROJECT_ID`, `APPWRITE_RESTORE_KEY` e `STUDIO55_BACKUP_PASSPHRASE` in una sessione o in un file protetto fuori dal repository. Per l’anteprima bastano `tables.read`, `rows.read`, `users.read` e `teams.read`. Al comando di ripristino aggiungi `rows.write`, `users.write` e `teams.write`. L’endpoint richiede HTTPS, con l’eccezione di un server di prova su loopback.
+
+```sh
+node --env-file=/percorso-protetto/ripristino.env scripts/restore-appwrite.mjs plan /percorso-protetto/studio55.studio55-backup
+node --env-file=/percorso-protetto/ripristino.env scripts/restore-appwrite.mjs restore /percorso-protetto/studio55.studio55-backup id-progetto-isolato
+```
+
+Il piano stampa conteggi senza scrivere. Il ripristino conserva ID, dati applicativi, permessi privati, titolarità e ruoli delle membership confermate. Appwrite rigenera i timestamp di sistema. Un tentativo ripetuto crea i record mancanti e si ferma se trova dati estranei o divergenti. Al termine il comando rilegge la destinazione. Gli account vengono creati senza password, bloccati e lasciati da verificare. Prima di riabilitarli, riconcilia l’identità e lo stato nell’archivio e avvia il recupero password con il titolare. Ricrea gli inviti pendenti e ricollega i provider AI sulla destinazione autorizzata. Il comando lascia fuori le connessioni AI per evitare di riutilizzare token attivi in due progetti.
+
+Resta da custodire una copia reale su una destinazione separata e provare il recupero amministrativo con i dati effettivi. GitHub conserva il sorgente e la procedura.
+
 
 ## Validità delle copie offline Appwrite
 

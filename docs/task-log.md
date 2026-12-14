@@ -240,3 +240,10 @@ Pubblicato `f114a87` su Appwrite Free, deployment `6b1fa81fad22823dab2c`. Passat
 Aggiunta una durata di sette giorni alla copia nativa cifrata. La verifica Appwrite ricalcola il permesso di consultare e modificare l’azienda. Le copie precedenti senza data si riattivano online con la passphrase esistente. Dopo una revoca o una restrizione di profilo vengono rimossi i dati di consultazione mentre la coda resta cifrata. Il controllo si applica al Laboratorio Appwrite. Una copia già esportata e un dispositivo scollegato seguono la propria durata e la protezione del dispositivo.
 
 Pubblicato `bdc11a7` su Appwrite Free, deployment `6b1faa36a9bb773e2995`. Passati 55 test Node, audit npm e suite Chromium. I test coprono riconnessione, recupero di una bozza in coda dopo la scadenza, associazione dell’invio all’account e rimozione dello snapshot dopo una restrizione del ruolo. In HTTPS verificati dashboard, pagina Spiaggia 55 e API senza sessione. In Chromium, il service worker della PWA pubblicata ha caricato lo Studio offline e ha applicato la scadenza su un account sintetico con API simulate.
+
+
+## 14 dicembre 2026 · Procedura di ripristino Appwrite
+
+Aggiunto il comando amministrativo `restore-appwrite.mjs`. Il collaudo locale con API simulate verifica la CLI, il recupero da archivio cifrato, la ripresa dopo errore nel mezzo, la ricostruzione delle membership e di un permalink, il blocco degli account e il rifiuto di una divergenza. Il comando non distribuisce codice alla funzione Appwrite di produzione.
+
+Il ripristino sintetico è stato ripetuto su Appwrite Cloud in un progetto temporaneo dell’organizzazione Free, tramite il connettore Appwrite. Verificati rilettura di account bloccati, membership e ruoli, alias, campagne, assegnazioni CRM e attività AI. L’archivio cifrato conserva gli elementi esclusi dalle scritture. La ripetizione ha prodotto zero scritture. Rimosso il progetto temporaneo e confermato che `studio55` è l’unico progetto nell’organizzazione Free. La verifica end-to-end della CLI è stata eseguita sul server HTTP di test. Passano 57 test Node, `npm run check` e audit npm. In produzione resta attivo `bdc11a7`.

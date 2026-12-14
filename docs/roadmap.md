@@ -112,3 +112,8 @@ Campagne, CRM, memoria AI e revisioni cercano i risultati autorizzati fino a tre
 ## 14 dicembre 2026 · Durata delle copie offline
 
 La copia Appwrite nativa richiede verifica dei permessi ogni sette giorni e la riapertura delle copie precedenti richiede un primo sblocco online. Lo snapshot viene rimosso quando la verifica rileva un accesso revocato o limitato alla sede. La coda cifrata resta recuperabile dopo il ritorno online, subordinata ai permessi effettivi. Restano il collaudo con iPhone e PC del titolare e il ripristino amministrativo Appwrite in ambiente isolato.
+
+
+## 14 dicembre 2026 · Ripristino amministrativo Appwrite
+
+Il comando di ripristino autentica la copia cifrata, controlla lo schema e rifiuta l’origine e la produzione. L’anteprima è in sola lettura. Il comando rilegge i record a fine operazione e può riprendere da un’interruzione senza sovrascrivere dati divergenti. Gli account richiedono riattivazione verificata. Restano da eseguire una copia reale verso la destinazione operativa e il collaudo con i dati effettivi.

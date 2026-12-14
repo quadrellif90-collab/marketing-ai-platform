@@ -4,13 +4,14 @@ import { execFileSync } from 'node:child_process';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const database='studio55-mirror';
-const tables=['studio-workspaces','studio-campaigns','studio-requests','studio-ai-tasks','studio-ai-connections'];
+export const database='studio55-mirror';
+export const tables=['studio-workspaces','studio-campaigns','studio-requests','studio-ai-tasks','studio-ai-connections'];
 const label=Buffer.from('STUDIO55-APPWRITE-BACKUP-1\n');
 const maxBytes=96*1024*1024;
 const headerBytes=32+12+16;
 const field=(row,keys)=>Object.fromEntries(keys.filter(key=>Object.hasOwn(row,key)).map(key=>[key,row[key]]));
-const rowPath=table=>'/tablesdb/'+database+'/tables/'+table+'/rows';
+export const tablePath=table=>'/tablesdb/'+database+'/tables/'+table;
+const rowPath=table=>tablePath(table)+'/rows';
 const normalized=values=>values.toSorted((a,b)=>a.$id.localeCompare(b.$id));
 
 async function list(call,path,key){
@@ -76,14 +77,18 @@ export function openAppwrite(bytes,passphrase){
   return snapshot;
 }
 
+export async function readAppwriteBackup(file,passphrase){
+  const info=await stat(file);
+  if(!info.isFile()||info.size>maxBytes+label.length+headerBytes)throw Error('Invalid Studio55 backup file.');
+  return openAppwrite(await readFile(file),passphrase);
+}
+
 async function main(){
   const [action,file]=process.argv.slice(2);
   const secret=process.env.STUDIO55_BACKUP_PASSPHRASE;
   if(!file||!['export','verify'].includes(action))throw Error('Usage: backup-appwrite.mjs export|verify /path/to/backup.studio55-backup');
   if(action==='verify'){
-    const info=await stat(file);
-    if(!info.isFile()||info.size>maxBytes+label.length+headerBytes)throw Error('Invalid Studio55 backup file.');
-    const snapshot=openAppwrite(await readFile(file),secret);
+    const snapshot=await readAppwriteBackup(file,secret);
     console.log(JSON.stringify({version:snapshot.version,date:snapshot.date,project:snapshot.project,
       rows:Object.fromEntries(tables.map(name=>[name,snapshot.data[name].length])),users:snapshot.users.length,teams:snapshot.teams.length}));
     return;
