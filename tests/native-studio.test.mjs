@@ -63,6 +63,17 @@ test('native Appwrite authentication keeps session secrets in a secure cookie',a
   assert.deepEqual(await result.json(),{});
 });
 
+test('native authentication throttles repeated attempts before calling Appwrite again',async t=>{
+  const outbound=t.mock.method(globalThis,'fetch',()=>new Response(null,{status:401}));
+  const attempt=email=>request('api/auth/login',{method:'POST',data:{email,password:'password test'}});
+  for(let i=0;i<8;i++)assert.equal((await attempt('retry@example.invalid')).status,401);
+  const limited=await attempt('RETRY@example.invalid');
+  assert.equal(limited.status,429);
+  assert.ok(Number(limited.headers.get('retry-after'))>0);
+  assert.equal(outbound.mock.callCount(),8);
+  assert.equal((await attempt('another@example.invalid')).status,401);
+});
+
 test('marketing plan validates output and reuses relevant task memory',()=>{
   const engine=marketingPlan();
   const brief=engine.brief({task:'Lancio',offer:'Weekend',goal:'Prenotazioni',channel:'email'});
@@ -362,10 +373,14 @@ test('campaign link attribution stays on the form and accepts only known channel
   const stored={studio:'co',payload:JSON.stringify({industry:'restaurant',input:{brand:'Test',offer:'Ingresso',custom:[{value:'Riservato QA'}]},title:'Ingresso',
     status:'published',booking:true,copy:'Testo dell’offerta'}),$id:'campaign-id'};
   const created=[];
+  const ids=new Set();
   t.mock.method(globalThis,'fetch',async(url,options)=>{
     if(url.endsWith('/studio-campaigns/rows/campaign-id'))return Response.json(stored);
     assert.ok(url.endsWith('/studio-requests/rows'));
-    created.push(JSON.parse(JSON.parse(options.body).data.payload));
+    const body=JSON.parse(options.body);
+    if(ids.has(body.rowId))return new Response(null,{status:409});
+    ids.add(body.rowId);
+    created.push(JSON.parse(body.data.payload));
     return Response.json({});
   });
   const publicPage=await request('campagna/campaign-id?canale=whatsapp');
@@ -377,10 +392,15 @@ test('campaign link attribution stays on the form and accepts only known channel
   const hostile=await request('campagna/campaign-id?canale=%3Cimg%3E');
   assert.doesNotMatch(await hostile.text(),/\?canale|<img>/);
   const data={name:'Cliente prova',email:'test@example.invalid',consent:true,source:'instagram'};
+  assert.equal((await request('campagna/campaign-id/richiesta?canale=whatsapp',{method:'POST',data:{...data,consent:'false'}})).status,400);
   assert.equal((await request('campagna/campaign-id/richiesta?canale=whatsapp',{method:'POST',data})).status,201);
   assert.equal(created[0].source,'whatsapp');
+  assert.equal((await request('campagna/campaign-id/richiesta?canale=whatsapp',{method:'POST',data})).status,201);
+  assert.equal(created.length,1);
   assert.equal((await request('campagna/campaign-id/richiesta?canale=altro',{method:'POST',data})).status,201);
   assert.equal(created[1].source,'direct');
+  assert.equal((await request('campagna/campaign-id/richiesta?canale=whatsapp',{method:'POST',data:{...data,note:'Secondo orario'}})).status,201);
+  assert.equal(created[2].note,'Secondo orario');
 });
 
 test('workspace separates operator and approver, invalidates a changed approval and attributes test variants',async t=>{
@@ -393,7 +413,7 @@ test('workspace separates operator and approver, invalidates a changed approval 
   }
   put('studio-workspaces',team,{name:'Stabilimento',catalog:[{name:'Riservato',price:32000}],business:{requireReview:true,separateApproval:true,requiredChecks:['price'],services:['template']}});
   put('studio-workspaces',other,{name:'Altra azienda'});
-  const data={input:{offer:'Feriale',brand:'Stabilimento',price:'279',list:'320',comparable:true},booking:true,compare:true,status:'draft',launch:{confirmed:['price']}};
+  const data={input:{offer:'Feriale',brand:'Stabilimento',price:'279',list:'320',comparable:true},image:'/9j/2Q==',booking:true,compare:true,status:'draft',launch:{confirmed:['price']}};
   const created=[];
   t.mock.method(globalThis,'fetch',async(address,options)=>{
     const url=new URL(address);
@@ -461,6 +481,7 @@ test('workspace separates operator and approver, invalidates a changed approval 
   const html=await variant.text();
   assert.match(html,/Risparmia 41/);
   assert.match(html,/canale=whatsapp&amp;variante=savings/);
+  assert.ok(html.includes('campagna/'+campaign+'/immagine.jpg'));
   const form=await request('campagna/'+campaign+'/richiesta?variante=savings&canale=whatsapp',{
     method:'POST',data:{name:'Cliente prova',email:'tenant-test@example.invalid',consent:true}
   });

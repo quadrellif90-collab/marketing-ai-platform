@@ -16,7 +16,7 @@ Il server MCP nativo è `POST https://studio55.fra.appwrite.run/mcp`. Usa un JWT
 
 Kilo usa il client OAuth pubblico documentato in [Kilo Gateway](https://kilo.ai/docs/gateway/oauth). I token restano cifrati nella stessa tabella dei collegamenti. La funzione usa una riga di blocco per account durante collegamento, rotazione e revoca. Registra il tentativo prima della rotazione e salva il nuovo valore prima di usarlo. Un esito incerto richiede un nuovo consenso. In caso di timeout dell’infrastruttura che lasci un blocco orfano, attendi oltre il timeout massimo della funzione e rimuovi esclusivamente la riga il cui ID è l’hash SHA-256 troncato a 36 caratteri di `studio55-ai:<account-id>:lock-kilo`. Controlla prima timestamp e account. Se il consenso è stato revocato nel portale Kilo, un nuovo collegamento sostituisce le credenziali locali.
 
-Rilascia con `node scripts/deploy-appwrite.mjs` oppure pubblica un archivio gzip di `appwrite.mjs`, `src/` e un `package.json` ESM sulla funzione esistente. Per un rollback seleziona il deployment precedente in Appwrite, poi verifica `/health`, autenticazione e pagine pubbliche. Il backup portabile in **Impostazioni** salva listino, campagne e archivio editoriale. Leggi la procedura qui sotto.
+Rilascia con `npm run deploy:appwrite` da un checkout pulito. Per un caricamento tramite Console, genera l’archivio verificato con `npm run deploy:appwrite -- --archive /percorso/studio55.tar.gz`, fuori dalla cartella Git. Carica sull’esistente funzione `studio55` con attivazione disabilitata. Attendi lo stato `ready`, annota il deployment corrente, attiva il nuovo e verifica `/health`, dashboard, rifiuto della sessione assente e una pagina pubblica reale. Se una verifica fallisce, riattiva il deployment precedente. Il comando con chiave di deploy esegue questi controlli in automatico. Configura l’origine della funzione in Appwrite prima del rilascio. Il backup portabile in **Impostazioni** salva listino, campagne e archivio editoriale. Leggi la procedura qui sotto.
 
 
 ### Sviluppo e rilascio sul PC
@@ -24,6 +24,23 @@ Rilascia con `node scripts/deploy-appwrite.mjs` oppure pubblica un archivio gzip
 Segui il [README](../README.md) per clonare il ramo `lavoro-offline`, configurare `.env.local` e avviare l’anteprima. Per il rilascio usa `npm run deploy:appwrite`; il comando indica l’ID Appwrite del deployment e il commit, poi `/health` conferma quale revisione è attiva. In una nuova macchina puoi clonare anche da un file Git bundle con `git clone -b lavoro-offline /percorso/Studio55.bundle Studio55`. Dopo un clone dal bundle assegna al remote `origin` l’URL del repository GitHub in modo da poter inviare i commit quando torni online.
 
 I due endpoint Cloudflare conservano dati locali distinti perché ciascun browser separa le origini. Finché rimangono modifiche offline da esportare, `/recupero-offline` è utile su entrambi gli indirizzi. Il progetto Supabase è un archivio amministrativo sospeso. Nel database Appwrite risiedono i dati operativi e il journal cifrato di migrazione. Conserva le copie dei dati fuori da Git.
+
+## Protezioni sulle rotte pubbliche
+
+Appwrite Free include due regole Firewall. Studio55 le usa per i soli POST di autenticazione e richieste delle campagne, con limiti per IP nelle finestre di cinque minuti. Studio55 applica anche un limite locale a ogni istanza per email e campagna. Le soglie in memoria ripartono al riavvio. Dopo un cambio di traffico controlla i rifiuti ordinari e il consumo del piano.
+
+## Export amministrativo Appwrite
+
+Lo script `scripts/backup-appwrite.mjs` cifra cinque tabelle native, incluse richieste e memoria AI, insieme a inventario degli account e membership. Le connessioni AI sono già cifrate nelle righe esportate. La chiave della cassaforte va conservata separatamente oppure si riconnettono i provider dopo il ripristino. Password, sessioni e segreti degli inviti sono esclusi. La funzione corrente salva i JPEG nelle righe campagna. Il bucket Storage indipendente e il journal storico seguono le proprie copie.
+
+Usa Node 24, una chiave dedicata con `rows.read`, `teams.read` e `users.read` e una passphrase di almeno 20 caratteri. Salva il file fuori dal checkout su un volume che supporta hard link. Per l’export scegli un periodo senza modifiche. Il controllo confronta due letture successive delle risorse e interrompe l’operazione se divergono. Imposta `APPWRITE_BACKUP_KEY` e `STUDIO55_BACKUP_PASSPHRASE` soltanto nella sessione o in un gestore dei segreti. La verifica stampa conteggi, evitando record e credenziali.
+
+```sh
+node --env-file-if-exists=.env.local scripts/backup-appwrite.mjs export /percorso-protetto/studio55.studio55-backup
+node scripts/backup-appwrite.mjs verify /percorso-protetto/studio55.studio55-backup
+```
+
+La verifica autentica l’archivio e controlla l’inventario. Per completare la prova di ripristino servono una destinazione isolata con lo schema nativo, la ricostruzione delle membership e la riattivazione degli account. Ripristina la titolarità con permessi equivalenti e verifica ID campagna, permalink, record CRM e richieste già assegnate. Il test locale copre paginazione, cifratura e integrità su dati sintetici. Restano da eseguire un export reale su destinazione separata e una prova di ripristino completa.
 
 ## Ambienti e revisione
 

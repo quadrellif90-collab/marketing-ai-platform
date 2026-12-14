@@ -89,7 +89,7 @@ GitHub conserva i sorgenti e la cronologia. Il rilascio usa la funzione Appwrite
 
 ### Riprendere da un PC o da un altro agente
 
-Da un computer con accesso al repository privato, clona il ramo di lavoro prima di scollegarti.
+Clona il ramo di lavoro prima di scollegarti. Il repository risulta pubblico. Conserva credenziali, clienti e copie dei dati fuori da Git.
 
 ```sh
 git clone --branch lavoro-offline https://github.com/quadrellif90-collab/marketing-ai-platform.git Studio55
@@ -114,6 +114,6 @@ Prima del rilascio, esegui `npm run check`, `npm test` e `npx playwright install
 
 ### Pubblicare direttamente su Appwrite
 
-Per il rilascio usa una chiave diversa in `APPWRITE_DEPLOY_KEY`, con scope `functions.read` e `functions.write`. Dalla copia locale allineata al commit da distribuire, esegui `npm run deploy:appwrite` e confronta la revisione con [health](https://studio55.fra.appwrite.run/health). GitHub conserva il sorgente. Il Cloud di Codex o ChatGPT è facoltativo per l’intero flusso.
+Per il rilascio usa una chiave diversa in `APPWRITE_DEPLOY_KEY`, con scope `functions.read` e `functions.write`. Da un checkout pulito, esegui `npm run deploy:appwrite`. Il comando verifica il codice, compila un archivio dal commit, attende il build Appwrite e verifica HTTPS dopo l’attivazione. Conserva [health](https://studio55.fra.appwrite.run/health) come riferimento per la revisione attiva. GitHub conserva il sorgente. Il Cloud di Codex o ChatGPT è facoltativo per l’intero flusso.
 
 Licenza proprietaria. Consulta [LICENSE](LICENSE).

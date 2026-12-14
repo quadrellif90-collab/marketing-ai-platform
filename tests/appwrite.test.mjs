@@ -1,12 +1,37 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import appwrite from '../appwrite.mjs';
+import { collectAppwrite, openAppwrite, sealAppwrite } from '../scripts/backup-appwrite.mjs';
 
 const origin='https://studio55.fra.appwrite.run';
 const env={APPWRITE_STUDIO_ORIGIN:origin,STUDIO_PRIMARY_ORIGIN:'https://studio55.quadrellif90.workers.dev',
   SUPABASE_URL:'https://database.example',SUPABASE_PUBLISHABLE_KEY:'test'};
 const res={binary:(data,status,headers)=>({data,status,headers})};
 const request=(path,extra={})=>appwrite({req:{url:origin+path,method:'GET',headers:{},...extra},res},env);
+
+test('Appwrite administrative backup preserves tenant data and excludes account credentials',async()=>{
+  const rows=Array.from({length:51},(_,index)=>({$id:'row-'+String(index).padStart(2,'0'),studio:'team',payload:'{"status":"new"}'}));
+  const snapshot=await collectAppwrite(async path=>{
+    const url=new URL(path,origin);
+    if(url.pathname==='/users')return {users:[{$id:'u',email:'qa@example.invalid',password:'fake-password'}]};
+    if(url.pathname==='/teams')return {teams:[{$id:'team',name:'Team QA'}]};
+    if(url.pathname==='/teams/team/memberships')return {memberships:[{$id:'m',userId:'u',roles:['owner'],confirm:true,secret:'fake-session'}]};
+    if(url.pathname.endsWith('/studio-requests/rows')){
+      const queries=url.searchParams.getAll('queries[]').map(JSON.parse);
+      return {rows:queries.some(query=>query.method==='cursorAfter'&&query.values[0]==='row-49')?rows.slice(50):rows.slice(0,50)};
+    }
+    return {rows:[]};
+  },'fixture');
+  assert.equal(snapshot.data['studio-requests'].length,51);
+  assert.equal(snapshot.teams[0].memberships[0].roles[0],'owner');
+  assert.doesNotMatch(JSON.stringify(snapshot),/fake-password|fake-session/);
+  const password='passphrase sintetica per test';
+  const sealed=sealAppwrite(snapshot,password);
+  assert.doesNotMatch(sealed.toString(),/qa@example.invalid/);
+  assert.deepEqual(openAppwrite(sealed,password),snapshot);
+  sealed[sealed.length-1]^=1;
+  assert.throws(()=>openAppwrite(sealed,password));
+});
 
 test('Appwrite serves its native shell and redirects legacy links without forwarding sensitive queries',async()=>{
   const shell=await request('/laboratorio/');

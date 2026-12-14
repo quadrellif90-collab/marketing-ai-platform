@@ -219,3 +219,10 @@ La grafica precede i campi su mobile. Post e Storia cambiano l’anteprima mentr
 ## 13 dicembre 2026 · Locandine Manifesto
 
 Manifesto separa immagine e testo, usa i colori del marchio e mette in evidenza il risparmio soltanto quando il confronto di listino lo consente. La cornice segue il formato e la proporzione della foto. Nella storia i bordi superiori e inferiori riservano spazio ai controlli del social. Su Appwrite Free è attivo `984b5f8` (deployment `6b1f1e8fccc83fbd4d28`). Passano 51 test Node. In produzione, con viewport iPhone, verificati salvataggio, riapertura, download e pubblicazione per balneare e ristorazione, oltre alle richieste CRM. Rimossi i dati sintetici. Gli esempi usano le foto dimostrative già pronte.
+
+
+## 14 dicembre 2026 · Sicurezza, coda offline e pubblicazione
+
+Le regole Appwrite `studio55-auth-rate` e `studio55-booking-rate` usano le due regole del piano Free sul solo traffico pubblico interessato. I limiti locali aggiungono protezione per indirizzo e campagna. Il modulo accetta il consenso booleano e deduplica soltanto gli invii equivalenti nella stessa giornata. Le varianti mantengono la grafica pubblicata. L’archivio di rilascio include il commit e lo script gestisce verifica HTTPS e ripristino del deployment precedente.
+
+Aggiunto il comando di export amministrativo Appwrite con archivio autenticato e verifica locale, coperto da dati sintetici. Per il recupero live servono una destinazione protetta e una prova di ricostruzione di account e dati.

@@ -10,3 +10,4 @@ test-results/
 snapshot*.json
 encrypted-events*.jsonl
 .mirror-*/
+*.studio55-backup

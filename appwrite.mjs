@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { pwaAsset } from './src/presentation.mjs';
 import { retiredServiceWorker, studioHandoff } from './src/studio-handoff.mjs';
 import { nativeStudio } from './src/studio-native.mjs';
@@ -7,6 +8,8 @@ import { nativeMcp } from './src/native-mcp.mjs';
 import { validSequence } from './src/replication.mjs';
 
 const bridge='/_internal/journal';
+const releaseRevision=await readFile(new URL('./studio55-revision.txt',import.meta.url),'utf8')
+  .then(value=>value.trim(),error=>{if(error.code!=='ENOENT')throw error;});
 
 async function journal(request,bindings,runtimeKey) {
   const credential=bindings.APPWRITE_INGEST_TOKEN ?? '';
@@ -49,6 +52,7 @@ async function journal(request,bindings,runtimeKey) {
 }
 
 export default async function studio55({req,res}, bindings = process.env) {
+  if(releaseRevision)bindings={...bindings,APP_REVISION:releaseRevision};
   const origin = bindings.APPWRITE_STUDIO_ORIGIN;
   if (!origin) return res.text('Studio55 standby configuration is incomplete.',503);
   const incoming = new URL(req.url,origin);

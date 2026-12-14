@@ -34,6 +34,7 @@ const assistantPlans=new Map();
 const profiles=campaignProfiles(brandSources().config);
 const recovered=new Map();
 const campaigns=new Map();
+let blockedCampaign;
 let membership={id:'member-qa',name:'Collaboratore QA',roles:['editor'],profileIds:null,confirm:true};
 let queuePhoto=null;
 const booking={id:'request-1',campaignId:'test-campaign',campaign:'Giornata in spiaggia',
@@ -152,6 +153,7 @@ await context.route('**/laboratorio/api/**',async route=>{
     const stored=campaigns.get(campaign);
     if(method==='GET')json=stored;
     else {
+      if(campaign===blockedCampaign)return route.fulfill({status:403,json:{error:'Permessi modificati.'}});
       if((stored?.updatedAt??null)!==body.version)return route.fulfill({status:409,json:{error:'La campagna è cambiata.'}});
       json={...body,id:campaign,industry:stored?.industry??company.business?.sector??'beach',updatedAt:crypto.randomUUID()};
       const profile=profiles.find(company,body.profileId);
@@ -740,6 +742,29 @@ try {
   await page.getByRole('button',{name:'Salva bozza',exact:true}).click();
   await page.getByText('Bozza salvata.',{exact:true}).waitFor();
   assert.equal([...campaigns.values()].at(-1).creative.layout,'poster');
+  const offlineDraft=[...campaigns.values()].at(-1);
+  await gotoPanel('Impostazioni');
+  if(!await page.locator('#vault-passphrase').isVisible())await page.getByText('Uso offline',{exact:true}).click();
+  await page.locator('#vault-passphrase').fill('passphrase sintetica per test');
+  await page.getByRole('button',{name:'Attiva o sblocca la copia'}).click();
+  await page.getByText('Copia offline cifrata pronta.').waitFor();
+  await gotoPanel('Oggi');
+  await page.locator('#today').getByRole('button',{name:/Riprendi la bozza/}).click();
+  blockedCampaign=offlineDraft.id;
+  await context.setOffline(true);
+  await page.locator('#copy').fill('Modifica con accesso revocato');
+  await page.getByRole('button',{name:'Salva bozza'}).click();
+  await page.getByText('Bozza salvata nella coda offline.').waitFor();
+  await gotoPanel('Campagne');
+  const savedDraft=page.locator('#campaigns article').filter({has:page.getByRole('heading',{name:offlineDraft.title,exact:true})});
+  await savedDraft.getByRole('button',{name:'Duplica in bozza'}).click();
+  await page.locator('#copy').fill('Bozza valida dopo quella bloccata');
+  await page.getByRole('button',{name:'Salva bozza'}).click();
+  await page.getByText('Bozza salvata nella coda offline.').waitFor();
+  await context.setOffline(false);
+  await page.getByText(/Alcune bozze richiedono un controllo/).waitFor();
+  assert.ok([...campaigns.values()].some(item=>item.copy==='Bozza valida dopo quella bloccata'));
+  assert.notEqual(campaigns.get(blockedCampaign).copy,'Modifica con accesso revocato');
   assert.deepEqual(errors,[]);
   console.log('Studio55 UI: backup, mobile navigation, AI connections, campaign kit, offline conflicts, profile switching, public page settings and team assignments passed. '+artifacts);
 } finally {

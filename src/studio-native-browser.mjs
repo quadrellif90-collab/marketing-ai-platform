@@ -17,6 +17,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       button.disabled=true;
       try {
         const data=Object.fromEntries(new FormData(requestForm));
+        data.consent=requestForm.elements.consent.checked;
         const result=await send(requestForm.action,'POST',data);
         get('public-status').textContent=result.message;
         requestForm.reset();
@@ -971,9 +972,18 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   function renderSync() {
     const queue=vault?.current().native?.queue??[];
     const conflicts=queue.filter(entry=>entry.conflict);
-    get('sync-status').textContent=vault ? queue.length+' bozze in coda · '+conflicts.length+' conflitti'
+    const blocked=queue.filter(entry=>entry.blocked);
+    get('sync-status').textContent=vault ? queue.length+' bozze in coda · '+conflicts.length+' conflitti'+
+      (blocked.length?' · '+blocked.length+' da verificare':'')
       : 'Attiva la copia cifrata per lavorare offline.';
     const list=get('sync-conflicts');list.replaceChildren();
+    for(const entry of blocked.filter(item=>item.studio===studio?.id&&!studio.scoped)){
+      const row=el('section',undefined,list);row.className='record';
+      const detail=el('div',undefined,row);
+      el('h4',entry.payload.title,detail);
+      el('p',entry.blocked===403?'Verifica i permessi di modifica.':
+        entry.blocked===404?'La campagna o il profilo non è più disponibile.':'Controlla i dati della bozza locale.',detail);
+    }
     for(const entry of conflicts.filter(item=>item.studio===studio?.id)) {
       const row=el('section',undefined,list);row.className='record';
       const compare=el('div',undefined,row);
@@ -1015,22 +1025,36 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
           await resolveQueue(entry,saved);
           if(studio?.opened?.id===entry.id&& !vault.current().native.queue.some(item=>item.id===entry.id))studio.opened=saved;
         } catch(error) {
-          if(error.status!==409)throw error;
-          const remote=await api('aziende/'+entry.studio+'/campagne/'+entry.id);
+          let remote;
+          if(error.status===409){
+            try {remote=await api('aziende/'+entry.studio+'/campagne/'+entry.id);}
+            catch(readError){error=readError;}
+          }
+          if(!remote){
+            if(![400,403,404,413,422].includes(error.status))throw error;
+            await vault.change(state=>{
+              const current=state.native.queue.find(item=>item.id===entry.id&&item.studio===entry.studio);
+              if(current?.changeId===entry.changeId)current.blocked=error.status;
+            });
+            continue;
+          }
           const {version:_version,...local}=entry.payload;
           if(Object.keys(local).every(key=>JSON.stringify(local[key])===JSON.stringify(remote[key]))) {
             await resolveQueue(entry,remote);
           } else {
             await vault.change(state=>{
               const current=state.native.queue.find(item=>item.id===entry.id);
-              if(current && current.changeId===entry.changeId)
+              if(current && current.changeId===entry.changeId){
+                delete current.blocked;
                 current.conflict={...remote,copyId:crypto.randomUUID()};
+              }
             });
           }
         }
       }
-      const conflicts=vault.current().native.queue.some(entry=>entry.conflict);
-      if(conflicts)notice('Due versioni conservate. Apri Impostazioni → Uso offline per confrontarle.',true);
+      const queue=vault.current().native.queue;
+      if(queue.some(entry=>entry.blocked))notice('Alcune bozze richiedono un controllo. Apri Impostazioni → Uso offline.',true);
+      else if(queue.some(entry=>entry.conflict))notice('Due versioni conservate. Apri Impostazioni → Uso offline per confrontarle.',true);
       else notice('Bozze in coda sincronizzate.');
     } finally {skip=0;renderSync();}
   }

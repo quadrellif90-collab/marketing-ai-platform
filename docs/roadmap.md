@@ -97,3 +97,10 @@ Il portafoglio riassume i dati operativi disponibili al ruolo. Ogni azienda può
 ### Controlli di lancio e passaggi tra ruoli
 
 Checklist del modello e dell’azienda, invio atomico dall’anteprima, secondo approvatore facoltativo, rientro diretto dalla revisione alla bozza o alla pubblicazione, coda delle prossime azioni. Restano da misurare il tempo di preparazione sul telefono reale e il carico per azienda del piano Free.
+
+
+## 14 dicembre 2026 · Interventi dopo l’audit
+
+Configurate sul piano Free le due regole Appwrite per autenticazione e moduli pubblici. Il rilascio nativo incorpora il commit nell’archivio, verifica i test e attende il build prima di attivarlo. La coda offline lascia procedere le bozze valide oltre quelle da controllare. Le varianti pubbliche mantengono il JPEG approvato. Restano scadenza delle copie locali, query indicizzate per sede e collaudo con utenti, telefoni e provider reali. Il ripristino amministrativo Appwrite e la decisione sulla visibilità GitHub restano aperti.
+
+L’export amministrativo offline aggiunge tabelle native, richieste, memoria AI e inventario di account e ruoli al percorso di recupero. Restano la configurazione della chiave di sola lettura, la destinazione reale della copia e il ripristino di prova in ambiente isolato.

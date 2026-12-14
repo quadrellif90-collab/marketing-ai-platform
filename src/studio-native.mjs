@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { boundedText } from './request-body.mjs';
 import { businessBrowser } from './business-browser.mjs';
 import { businessWorkspace } from './business-workspace.mjs';
@@ -61,6 +61,27 @@ const db='/tablesdb/studio55-mirror/tables/';
 const cookie='__Host-studio55';
 const json=(value,status=200,extra={})=>Response.json(value,{status,headers:{...sharedHeaders,...extra}});
 const bad=(message,status=400)=>json({error:message},status);
+const throttleKey=randomBytes(32);
+const attempts=new Map();
+let nextSweep=0;
+function retryAfter(scope,subject,limit,seconds) {
+  const now=Date.now();
+  if(now>=nextSweep){
+    for(const [key,entry] of attempts)if(entry.expires<=now)attempts.delete(key);
+    nextSweep=now+60_000;
+  }
+  const key=createHmac('sha256',throttleKey).update(JSON.stringify([scope,subject])).digest('hex');
+  let entry=attempts.get(key);
+  if(!entry||entry.expires<=now){
+    if(!entry&&attempts.size>=8192)return 60;
+    entry={count:0,expires:now+seconds*1000};
+    attempts.set(key,entry);
+  }
+  if(entry.count>=limit)return Math.ceil((entry.expires-now)/1000);
+  entry.count++;
+  return 0;
+}
+const throttled=seconds=>json({error:'Troppi tentativi. Riprova tra poco.'},429,{'retry-after':String(seconds)});
 const safeID=value=>typeof value==='string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,35}$/.test(value);
 const clean=(value,max)=>typeof value==='string' ? value.trim().slice(0,max) : '';
 const escape=value=>String(value??'').replace(/[<>"'&]/g,c=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'})[c]);
@@ -107,10 +128,9 @@ function appwrite(bindings,runtime,session,jwt) {
       body:data===undefined ? undefined : JSON.stringify(data),redirect:'error',signal:AbortSignal.timeout(8500)});
     if (missing && response.status===404) return null;
     if (!response.ok) {
-      const problem=await response.json().catch(()=>({}));
       const messages={400:'Controlla i dati inseriti.',401:'Accesso o credenziali non validi.',403:'Permessi insufficienti.',
         404:'Elemento non trovato.',409:'Dati già presenti o aggiornati altrove.',429:'Limite temporaneo raggiunto. Riprova più tardi.'};
-      if (!messages[response.status]) console.error('Studio55 Appwrite',method,path.split('?')[0],response.status,problem.type);
+      if (!messages[response.status]) console.error('Studio55 Appwrite',method,response.status);
       throw new NativeError(response.status,messages[response.status] || 'Servizio Appwrite temporaneamente non disponibile.');
     }
     return response.status===204 ? null : response.json();
@@ -271,6 +291,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       const variant=item.compare?comparison(item).find(value=>value.id===url.searchParams.get('variante')):null;
       if (!part && request.method==='GET') return publicCampaign(item,insight.source(url.searchParams.get('canale')),variant);
       if (part==='/richiesta' && item.booking && request.method==='POST') {
+        const delay=retryAfter('booking-campaign',id,90,60);
+        if(delay)return throttled(delay);
         return booking(item,data.studio,await body(6000),insight.source(url.searchParams.get('canale')),variant?.id,add);
       }
       return bad('Operazione non disponibile.',404);
@@ -283,6 +305,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         if (id==='recupera') {
           const email=clean(data.email,254);
           if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Inserisci un indirizzo email.');
+          const delay=retryAfter('recovery',email,4,300);
+          if(delay)return throttled(delay);
           try { await client('/account/recovery',{method:'POST',data:{email,url:url.origin+root}}); }
           catch(error) { if (error.status!==404) throw error; }
           return json({message:'Se l’account esiste, riceverai le istruzioni per recuperare la password.'});
@@ -302,8 +326,10 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length<8 || password.length>256) {
         return bad('Inserisci un’email e una password di almeno 8 caratteri.');
       }
+      if (!['register','login'].includes(id)) return bad('Operazione non disponibile.',404);
+      const delay=retryAfter('sign-in',email,8,300);
+      if(delay)return throttled(delay);
       if (id==='register') await client('/account',{method:'POST',data:{userId:randomUUID(),email,password,name:clean(data.name,80)}});
-      else if (id!=='login') return bad('Operazione non disponibile.',404);
       const session=await system('/account/sessions/email',{method:'POST',data:{email,password}});
       if (!session.secret) throw new NativeError(503,'Appwrite non ha restituito una sessione.');
       return json({},200,{'set-cookie':sessionCookie(session.secret,Math.max(1,Math.floor((Date.parse(session.expire)-Date.now())/1000)))});
@@ -808,6 +834,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
     return json(unpack(saved),existing ? 200 : 201);
   } catch (error) {
     if (error instanceof NativeError && error.status<500) return bad(error.message,error.status);
+    if (!(error instanceof NativeError)) console.error('Studio55 richiesta non completata', request.method);
     return bad('Servizio temporaneamente non disponibile. Riprova tra poco.',503);
   }
 }
@@ -827,7 +854,7 @@ async function teamMembership(client,id,user) {
 }
 
 function publicCampaign(item,source,variant) {
-  if(variant)item={...item,title:variant.headline,copy:variant.body,image:''};
+  if(variant)item={...item,title:variant.headline,copy:variant.body};
   const engine=offerEngine();
   const profile=business.profile(item.industry);
   const [heading,label,placeholder]=profile.request;
@@ -861,11 +888,16 @@ function profileIndex(name,items,path,page,more,source) {
 async function booking(item,studio,data,source,variant,add) {
   const name=clean(data.name,100);
   const email=clean(data.email,254).toLowerCase();
+  const note=clean(data.note,800);
   if (data.website) return json({message:'Richiesta ricevuta.'},201);
-  if (!data.consent || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Inserisci nome, email e consenso.');
-  const id=createHash('sha256').update(item.id+':'+email+':'+new Date().toISOString().slice(0,10)).digest('hex').slice(0,36);
+  if (data.consent!==true || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Inserisci nome, email e consenso.');
+  const delay=retryAfter('booking-contact',[item.id,email],8,600);
+  if(delay)return throttled(delay);
+  const date=new Date().toISOString();
+  const identity=JSON.stringify([item.id,email,name,note,source,variant??null,date.slice(0,10)]);
+  const id=createHash('sha256').update(identity).digest('hex').slice(0,36);
   try {
-    await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,campaignId:item.id,...(item.profileId?{profileId:item.profileId,profileName:item.profileName}:{}),source,...(variant?{variant}:{}),name,email,note:clean(data.note,800),date:new Date().toISOString(),status:'new',consent:true})});
+    await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,campaignId:item.id,...(item.profileId?{profileId:item.profileId,profileName:item.profileName}:{}),source,...(variant?{variant}:{}),name,email,note,date,status:'new',consent:true})});
   } catch (error) {
     if (error.status!==409) throw error;
   }
