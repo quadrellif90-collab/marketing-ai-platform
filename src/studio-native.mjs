@@ -289,11 +289,18 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         return new Response(Buffer.from(item.image,'base64'),{headers:{...sharedHeaders,'content-type':'image/jpeg'}});
       }
       const variant=item.compare?comparison(item).find(value=>value.id===url.searchParams.get('variante')):null;
-      if (!part && request.method==='GET') return publicCampaign(item,insight.source(url.searchParams.get('canale')),variant);
-      if (part==='/richiesta' && item.booking && request.method==='POST') {
+      const submitting=part==='/richiesta'&&item.booking&&request.method==='POST';
+      if(submitting){
         const delay=retryAfter('booking-campaign',id,90,60);
         if(delay)return throttled(delay);
-        return booking(item,data.studio,await body(6000),insight.source(url.searchParams.get('canale')),variant?.id,add);
+      }
+      if(submitting||!part&&request.method==='GET'){
+        const workspace=item.booking&&await get('studio-workspaces',data.studio);
+        const notice=workspace&&unpack(workspace).requestNotice;
+        const disclosure=bookingDisclosure(notice);
+        const source=insight.source(url.searchParams.get('canale'));
+        if(submitting)return booking(item,data.studio,await body(6000),source,variant?.id,disclosure,add);
+        return publicCampaign(item,source,variant,disclosure);
       }
       return bad('Operazione non disponibile.',404);
     }
@@ -442,6 +449,16 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt) {
         expiring:visible.filter(item=>activePublished(item)&&item.endsAt&&Date.parse(item.endsAt)<=Date.now()+604800000).length,
         unassigned:business.operators.includes(access)?requests.items.filter(item=>!item.assignee&&['new','replied'].includes(item.status)).length:null,
         partial:Boolean(campaigns.next||requests.next),campaignsPartial:Boolean(campaigns.next),requestsPartial:Boolean(requests.next)});
+    }
+    if(part==='informativa-richieste'&&request.method==='PUT'){
+      if(!manager)return bad('Impostazioni riservate al titolare o all’amministratore.',403);
+      const data=await body(12000);
+      if(data.version!==workspace.$updatedAt)return bad('L’azienda è cambiata. Riaprila prima di salvare.',409);
+      let requestNotice;
+      try {requestNotice=normalizeRequestNotice(data.notice);}
+      catch(error){return bad(error.message);}
+      const updated=await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...JSON.parse(workspace.payload),requestNotice})},data.version,'L’azienda è cambiata. Riaprila prima di salvare.');
+      return json({requestNotice,updatedAt:updated.$updatedAt});
     }
     if(part==='organizzazione' && request.method==='PUT'){
       if(!manager)return bad('Impostazioni riservate al titolare o all’amministratore.',403);
@@ -878,7 +895,34 @@ async function teamMembership(client,id,user) {
   return {role:found,roles:member.roles};
 }
 
-function publicCampaign(item,source,variant) {
+const requestConsentLabel='Autorizzo l’uso dei dati per rispondere a questa richiesta.';
+const basicRequestNotice='L’azienda indicata usa nome, email e messaggio per gestire la tua richiesta e risponderti.';
+function normalizeRequestNotice(value){
+  if(!value||typeof value.text!=='string'||typeof value.url!=='string'||value.text.length>1200||value.url.length>1500)
+    throw Error('Controlla il testo e il link dell’informativa.');
+  const text=value.text.trim();
+  const address=value.url.trim();
+  let url='';
+  if(address){
+    let parsed;
+    try {parsed=new URL(address);} catch{}
+    if(parsed?.protocol!=='https:'||parsed.username||parsed.password)
+      throw Error('Inserisci un link HTTPS valido all’informativa.');
+    url=parsed.href;
+    if(url.length>1500)throw Error('Il link dell’informativa è troppo lungo.');
+  }
+  return {text,url};
+}
+function bookingDisclosure(notice){
+  let configured;
+  try {configured=normalizeRequestNotice(notice);} catch {configured={text:'',url:''};}
+  const text=configured.text||basicRequestNotice;
+  const {url}=configured;
+  const version=createHash('sha256').update(JSON.stringify([text,url,requestConsentLabel])).digest('hex');
+  return {text,url,version,custom:Boolean(configured.text||url)};
+}
+
+function publicCampaign(item,source,variant,disclosure) {
   if(variant)item={...item,title:variant.headline,copy:variant.body};
   const engine=offerEngine();
   const profile=business.profile(item.industry);
@@ -890,7 +934,9 @@ function publicCampaign(item,source,variant) {
   if(source!=='direct')tags.set('canale',source);
   if(variant)tags.set('variante',variant.id);
   const formAction=root+'campagna/'+item.id+'/richiesta'+(tags.size?'?'+escape(tags.toString()):'');
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"${presentation}><main><p class="eyebrow">${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${formAction}"><h2>${escape(item.profileAction||heading)}</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>${escape(label)}<textarea name="note" maxlength="800" placeholder="${escape(placeholder)}"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><label class="inline"><input name="consent" type="checkbox" required> Autorizzo l’uso dei dati per rispondere a questa richiesta.</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
+  const privacy=`<p id="request-privacy" class="hint">${escape(disclosure.text)}${disclosure.url?
+    ` <a href="${escape(disclosure.url)}" target="_blank" rel="noopener noreferrer">Apri l’informativa sulla privacy</a>`:''}</p>`;
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"${presentation}><main><p class="eyebrow">${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${formAction}"><h2>${escape(item.profileAction||heading)}</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>${escape(label)}<textarea name="note" maxlength="800" placeholder="${escape(placeholder)}"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div>${privacy}<input type="hidden" name="noticeVersion" value="${disclosure.version}"><label class="inline"><input name="consent" type="checkbox" aria-describedby="request-privacy" required> ${requestConsentLabel}</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
 }
 
 function campaignIndex(name,items) {
@@ -910,19 +956,23 @@ function profileIndex(name,items,path,page,more,source) {
   return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(name)} · Campagne</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app profile-index"><main><header><p class="eyebrow">Campagne e offerte</p><h1>${escape(name)}</h1></header>${cards.length?`<div class="profile-index-grid">${cards.join('')}</div>`:'<p>Nessuna campagna attiva in questa pagina.</p>'}${page>1||more?`<nav aria-label="Pagine delle campagne">${page>1?`<a href="${pageLink(page-1)}">Pagina precedente</a>`:''}${more?`<a href="${pageLink(page+1)}">Pagina successiva</a>`:''}</nav>`:''}</main></body></html>`,{headers:htmlHeaders});
 }
 
-async function booking(item,studio,data,source,variant,add) {
+async function booking(item,studio,data,source,variant,disclosure,add) {
   const name=clean(data.name,100);
   const email=clean(data.email,254).toLowerCase();
   const note=clean(data.note,800);
   if (data.website) return json({message:'Richiesta ricevuta.'},201);
   if (data.consent!==true || !name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Inserisci nome, email e consenso.');
+  const verified=data.noticeVersion===disclosure.version;
+  if(!verified&&(disclosure.custom||Object.hasOwn(data,'noticeVersion')))
+    return bad('L’informativa è cambiata. Ricarica la pagina e rileggila prima di inviare la richiesta.',409);
   const delay=retryAfter('booking-contact',[item.id,email],8,600);
   if(delay)return throttled(delay);
   const date=new Date().toISOString();
-  const identity=JSON.stringify([item.id,email,name,note,source,variant??null,date.slice(0,10)]);
+  const identity=JSON.stringify([item.id,email,name,note,source,variant??null,date.slice(0,10),...(verified?[disclosure.version]:[])]);
   const id=createHash('sha256').update(identity).digest('hex').slice(0,36);
+  const consentEvidence=verified?{version:disclosure.version,text:disclosure.text,url:disclosure.url,label:requestConsentLabel,acceptedAt:date}:undefined;
   try {
-    await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,campaignId:item.id,...(item.profileId?{profileId:item.profileId,profileName:item.profileName}:{}),source,...(variant?{variant}:{}),name,email,note,date,status:'new',consent:true})});
+    await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,campaignId:item.id,...(item.profileId?{profileId:item.profileId,profileName:item.profileName}:{}),source,...(variant?{variant}:{}),name,email,note,date,status:'new',consent:true,consentEvidence})});
   } catch (error) {
     if (error.status!==409) throw error;
   }

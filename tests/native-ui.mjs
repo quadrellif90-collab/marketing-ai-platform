@@ -39,7 +39,9 @@ let blockedCampaign;
 let membership={id:'member-qa',name:'Collaboratore QA',roles:['editor'],profileIds:null,confirm:true};
 let queuePhoto=null;
 const booking={id:'request-1',campaignId:'test-campaign',campaign:'Giornata in spiaggia',
-  name:'Cliente test',email:'qa@example.invalid',status:'new',date:'2026-12-01',source:'whatsapp',updatedAt:'booking-v1'};
+  name:'Cliente test',email:'qa@example.invalid',status:'new',date:'2026-12-01',source:'whatsapp',updatedAt:'booking-v1',
+  consentEvidence:{text:'Informativa mostrata al cliente QA',url:'https://example.invalid/privacy',
+    label:'Autorizzo l’uso dei dati per rispondere a questa richiesta.',version:'qa-consent-version',acceptedAt:'2026-12-01T10:00:00Z'}};
 const instagramBooking={...booking,id:'request-2',source:'instagram',name:'Secondo cliente',status:'confirmed'};
 await context.route('**/laboratorio/api/**',async route=>{
   const request=route.request();
@@ -86,6 +88,10 @@ await context.route('**/laboratorio/api/**',async route=>{
       const draft=[...campaigns.values()].reverse().find(item=>item.status==='draft'&&(!id||item.profileId===id));
       if(draft)json.resume={id:draft.id,title:draft.title,profileName:draft.profileName,hasImage:Boolean(draft.image)};
     }
+  } else if(path==='aziende/'+id+'/informativa-richieste'){
+    assert.equal(body.version,company.updatedAt);
+    json={requestNotice:body.notice,updatedAt:crypto.randomUUID()};
+    Object.assign(company,json);
   } else if(path==='aziende/'+id+'/organizzazione'){
     assert.equal(body.version,company.updatedAt);
     json={business:body.business,updatedAt:crypto.randomUUID()};
@@ -290,6 +296,12 @@ try {
   await page.getByRole('button',{name:'Salva identità'}).click();
   await page.getByText('Identità aziendale salvata.').waitFor();
   assert.equal(company.brand.tone,'Familiare e concreto');
+  await page.getByText('Informativa dei moduli',{exact:true}).click();
+  await page.getByLabel('Testo dell’informativa').fill('Usiamo il messaggio per rispondere.');
+  await page.getByLabel('Link all’informativa completa').fill('https://example.invalid/privacy');
+  await page.getByRole('button',{name:'Salva informativa'}).click();
+  await page.getByText('Informativa salvata.').waitFor();
+  assert.deepEqual(company.requestNotice,{text:'Usiamo il messaggio per rispondere.',url:'https://example.invalid/privacy'});
   await page.getByText('Uso offline',{exact:true}).click();
   await page.locator('#vault-passphrase').fill('passphrase sintetica per test');
   await page.getByRole('button',{name:'Attiva o sblocca la copia'}).click();
@@ -385,6 +397,8 @@ try {
   await page.getByText('Filtra le richieste',{exact:true}).click();
   await page.locator('#request-filter-source').selectOption('whatsapp');
   await page.getByText('1 di 2 richieste caricate · 0 confermate').waitFor();
+  await page.getByText('Informativa accettata',{exact:true}).click();
+  await page.getByText('Informativa mostrata al cliente QA',{exact:true}).waitFor();
   await page.getByText('Stato e promemoria',{exact:true}).click();
   await page.locator('.request-record [name=status]').selectOption('replied');
   await page.getByLabel('Ricontatta il').fill('2026-01-01');

@@ -117,3 +117,7 @@ La copia Appwrite nativa richiede verifica dei permessi ogni sette giorni e la r
 ## 14 dicembre 2026 · Ripristino amministrativo Appwrite
 
 Il comando di ripristino autentica la copia cifrata, controlla lo schema e rifiuta l’origine e la produzione. L’anteprima è in sola lettura. Il comando rilegge i record a fine operazione e può riprendere da un’interruzione senza sovrascrivere dati divergenti. Gli account richiedono riattivazione verificata. Restano da eseguire una copia reale verso la destinazione operativa e il collaudo con i dati effettivi.
+
+## 14 dicembre 2026 · Informativa e richieste pubbliche
+
+I moduli pubblici leggono il testo e l’eventuale link HTTPS configurati dall’azienda. Nel CRM le richieste nuove includono la versione accettata, il testo, il link e la data quando il modulo ha trasmesso la versione. Un modulo aperto prima della modifica deve essere ricaricato. Restano da definire per ogni azienda il testo definitivo e il ciclo di conservazione, esportazione individuale e cancellazione dei dati.

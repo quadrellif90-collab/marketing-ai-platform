@@ -407,6 +407,14 @@
               <button>Salva fonti e ispirazione</button>
             </form>
           </details>
+          <details id="request-notice-settings" hidden><summary>Informativa dei moduli</summary>
+            <form id="request-notice-form" class="flow">
+              <p>Il testo e il link compaiono accanto alla conferma nei moduli pubblici di questa azienda.</p>
+              <label>Testo dell’informativa<textarea name="text" rows="4" maxlength="1200"></textarea></label>
+              <label>Link all’informativa completa<input name="url" type="url" maxlength="1500" placeholder="https://"></label>
+              <button>Salva informativa</button>
+            </form>
+          </details>
           <details><summary>Uso offline</summary>
             <p>La copia cifrata si apre per 7 giorni dall’ultima verifica dei permessi online. Le bozze in coda restano sul dispositivo fino alla sincronizzazione.</p>
             <label>Passphrase offline<input id="vault-passphrase" type="password" minlength="12" placeholder="Almeno 12 caratteri"></label>

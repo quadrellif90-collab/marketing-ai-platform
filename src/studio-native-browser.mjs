@@ -149,6 +149,23 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     get('workspace-name').textContent=studio?.name || 'Laboratorio campagne';
   }
   const brandForm=get('brand-form');
+  const requestNoticeForm=get('request-notice-form');
+  function displayRequestNotice(){
+    const editable=business.managers.includes(studio?.role)&&!offlineSnapshot();
+    get('request-notice-settings').hidden=!editable;
+    requestNoticeForm.reset();
+    if(!editable)return;
+    requestNoticeForm.elements.text.value=studio.requestNotice?.text??'';
+    requestNoticeForm.elements.url.value=studio.requestNotice?.url??'';
+  }
+  bind(requestNoticeForm,'submit',async()=>{
+    const company=studio;
+    if(!business.managers.includes(company?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    const noticeFields=Object.fromEntries(new FormData(requestNoticeForm));
+    const saved=await api('aziende/'+company.id+'/informativa-richieste','PUT',{version:company.updatedAt,notice:noticeFields});
+    if(studio!==company)return;
+    Object.assign(company,saved);displayRequestNotice();notice('Informativa salvata.');
+  });
   const sourceSettings=sourceBrowser({get,el,bind,button,api,workspace:()=>studio,
     manages:()=>business.managers.includes(studio?.role),online:()=>!offlineSnapshot(),sources,
     async save(){
@@ -881,6 +898,15 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       const entry=el('article',undefined,target);entry.className='record request-record';
       const info=el('div',undefined,entry);
       el('h3',item.campaign+' · '+item.name,info);
+      if(item.consentEvidence){
+        const evidence=el('details',undefined,info);
+        el('summary','Informativa accettata',evidence);
+        const value=item.consentEvidence;
+        el('p',value.text,evidence);
+        if(value.url)el('p',value.url,evidence);
+        el('p',value.label,evidence);
+        el('small',iso(value.acceptedAt)+' · versione '+String(value.version).slice(0,12),evidence);
+      }
       if(item.profileName)el('p',item.profileName,info);
       const meta=[iso(item.date),insight.sources[insight.source(item.source)],settings().states[item.status||'new'],
         assignees.find(member=>member.id===item.assignee)?.name];
@@ -1491,7 +1517,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       section.tabIndex=-1;
       section.focus();
     }
-    if(panel==='prefs'){sourceSettings.load();renderSync();await ai.loadModels();}
+    if(panel==='prefs'){sourceSettings.load();displayRequestNotice();renderSync();await ai.loadModels();}
     if(panel==='portfolio')await teamUI.portfolio();else if(panel==='approvals')await teamUI.approvals();else if(panel==='today')renderToday();else if(panel==='assistant'){await ai.load().catch(()=>{});await assistant.load();}else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   for(const name of ['startsDate','endsDate'])brief.elements[name].addEventListener('change',()=>{scheduleEdited=true;});

@@ -29,6 +29,10 @@ I due endpoint Cloudflare conservano dati locali distinti perché ciascun browse
 
 Appwrite Free include due regole Firewall. Studio55 le usa per i soli POST di autenticazione e richieste delle campagne, con limiti per IP nelle finestre di cinque minuti. Studio55 applica anche un limite locale a ogni istanza per email e campagna. Le soglie in memoria ripartono al riavvio. Dopo un cambio di traffico controlla i rifiuti ordinari e il consumo del piano.
 
+## Informativa dei moduli pubblici
+
+In **Impostazioni → Informativa dei moduli**, il titolare o un amministratore può inserire il testo mostrato prima dell’accettazione e un link HTTPS. Un’impostazione vuota mostra il testo base del modulo. L’aggiornamento si applica ai moduli pubblici attivi dell’azienda. Se il testo o il link cambiano tra apertura e invio, il modulo chiede di ricaricare la pagina. Nel CRM **Informativa accettata** mostra la versione e il contenuto trasmessi con la richiesta. Le richieste precedenti conservano soltanto i dati di consenso che erano già stati registrati.
+
 ## Export amministrativo Appwrite
 
 Lo script `scripts/backup-appwrite.mjs` cifra cinque tabelle native, incluse richieste e memoria AI, insieme a inventario degli account e membership. Le connessioni AI sono già cifrate nelle righe esportate. La chiave della cassaforte va conservata separatamente oppure si riconnettono i provider dopo il ripristino. Password, sessioni e segreti degli inviti sono esclusi. La funzione corrente salva i JPEG nelle righe campagna. Il bucket Storage indipendente e il journal storico seguono le proprie copie.

@@ -446,6 +446,7 @@ test('campaign link attribution stays on the form and accepts only known channel
   const ids=new Set();
   t.mock.method(globalThis,'fetch',async(url,options)=>{
     if(url.endsWith('/studio-campaigns/rows/campaign-id'))return Response.json(stored);
+    if(url.endsWith('/studio-workspaces/rows/co'))return Response.json({$id:'co',payload:'{"name":"Test"}'});
     assert.ok(url.endsWith('/studio-requests/rows'));
     const body=JSON.parse(options.body);
     if(ids.has(body.rowId))return new Response(null,{status:409});
@@ -458,6 +459,7 @@ test('campaign link attribution stays on the form and accepts only known channel
   assert.match(markup,/action="[^"]+richiesta\?canale=whatsapp"/);
   assert.match(markup,/data-industry="restaurant"/);
   assert.match(markup,/Richiedi un tavolo/);
+  const noticeVersion=markup.match(/name="noticeVersion" value="([a-f0-9]{64})"/)[1];
   assert.doesNotMatch(markup,/Riservato QA/);
   const hostile=await request('campagna/campaign-id?canale=%3Cimg%3E');
   assert.doesNotMatch(await hostile.text(),/\?canale|<img>/);
@@ -465,12 +467,15 @@ test('campaign link attribution stays on the form and accepts only known channel
   assert.equal((await request('campagna/campaign-id/richiesta?canale=whatsapp',{method:'POST',data:{...data,consent:'false'}})).status,400);
   assert.equal((await request('campagna/campaign-id/richiesta?canale=whatsapp',{method:'POST',data})).status,201);
   assert.equal(created[0].source,'whatsapp');
+  assert.equal(created[0].consentEvidence,undefined);
   assert.equal((await request('campagna/campaign-id/richiesta?canale=whatsapp',{method:'POST',data})).status,201);
   assert.equal(created.length,1);
   assert.equal((await request('campagna/campaign-id/richiesta?canale=altro',{method:'POST',data})).status,201);
   assert.equal(created[1].source,'direct');
-  assert.equal((await request('campagna/campaign-id/richiesta?canale=whatsapp',{method:'POST',data:{...data,note:'Secondo orario'}})).status,201);
+  assert.equal((await request('campagna/campaign-id/richiesta?canale=whatsapp',{method:'POST',data:{...data,note:'Secondo orario',noticeVersion}})).status,201);
   assert.equal(created[2].note,'Secondo orario');
+  assert.equal(created[2].consentEvidence.version,noticeVersion);
+  assert.equal(created[2].consentEvidence.acceptedAt,created[2].date);
 });
 
 test('workspace separates operator and approver, invalidates a changed approval and attributes test variants',async t=>{
@@ -558,6 +563,29 @@ test('workspace separates operator and approver, invalidates a changed approval 
   assert.equal(form.status,201);
   assert.equal(created[0].variant,'savings');
   assert.equal(created[0].source,'whatsapp');
+  const originalVersion=html.match(/name="noticeVersion" value="([a-f0-9]{64})"/)[1];
+  const company=await(await read(team,'manager')).json();
+  const notice={text:'Gestiamo la richiesta <come da informativa>.',url:'https://example.invalid/privacy?a=1&b=2'};
+  const input={notice,version:company.updatedAt};
+  assert.equal((await call(team+'/informativa-richieste','editor','PUT',input)).status,403);
+  assert.equal((await call(team+'/informativa-richieste','manager','PUT',{...input,notice:{...notice,url:'javascript:alert(1)'}})).status,400);
+  const changed=await call(team+'/informativa-richieste','manager','PUT',input);
+  assert.equal(changed.status,200);
+  assert.deepEqual((await changed.json()).requestNotice,notice);
+  assert.equal((await call(team+'/informativa-richieste','manager','PUT',input)).status,409);
+  const updated=await(await request('campagna/'+campaign)).text();
+  assert.match(updated,/Gestiamo la richiesta &lt;come da informativa&gt;\./);
+  assert.match(updated,/https:\/\/example\.invalid\/privacy\?a=1&amp;b=2/);
+  const version2=updated.match(/name="noticeVersion" value="([a-f0-9]{64})"/)[1];
+  assert.notEqual(version2,originalVersion);
+  const submit=version=>request('campagna/'+campaign+'/richiesta',{method:'POST',
+    data:{name:'Cliente',email:'fresh-notice@example.invalid',consent:true,...(version?{noticeVersion:version}:{})}});
+  assert.equal((await submit(originalVersion)).status,409);
+  assert.equal((await submit()).status,409);
+  assert.equal(created.length,1);
+  assert.equal((await submit(version2)).status,201);
+  assert.deepEqual(created[1].consentEvidence,{...notice,version:version2,acceptedAt:created[1].date,
+    label:'Autorizzo l’uso dei dati per rispondere a questa richiesta.'});
 });
 
 test('portable backup seals only content, rejects tampering and scopes repeatable copy ids',async()=>{
