@@ -28,11 +28,10 @@ Verifica del 25 dicembre 2026. Questo documento contiene solo l’analisi e il p
 | Proprietà Analytics | 1 | 1 |
 | Regole firewall | 2 | 2 |
 
-Nessuna voce risulta sopra il limite e il traffico registrato si ferma il 18-19 dicembre, poi zeri.
-Per la documentazione Appwrite, quando un’organizzazione Free supera un limite l’accesso API viene
-negato fino al rinnovo del ciclo (o all’upgrade): è il congelamento che produce `router_limit_exceeded`.
-I numeri però non spiegano il superamento: è lo stesso difetto di conteggio segnalato ad Appwrite
-(issue `appwrite/appwrite#13488`, chiusa rimandando al supporto).
+Nessuna di queste voci risulta sopra il limite. La console del 25 dicembre indica la causa del
+congelamento: l’organizzazione ha esaurito i **crediti di revisione codice** del piano Free (100 al
+mese) e «l’accesso API a questo progetto è sospeso» fino alla fine del ciclo (7 gennaio 2027) o
+all’upgrade. Il traffico registrato si ferma il 18-19 dicembre, poi zeri.
 
 Esito pratico: il dominio della funzione resta congelato fino al **7 gennaio 2027** (rinnovo del ciclo)
 o a un passaggio al piano a pagamento, escluso dal vincolo EUR 0. La console resta in sola lettura:
