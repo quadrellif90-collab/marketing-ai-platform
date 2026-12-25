@@ -2,16 +2,16 @@
 
 **Marketing AI Platform**
 
-Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bellaria. L’applicazione usa Appwrite Free a Francoforte per accesso, aziende, campagne e hosting.
+Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bellaria. L’applicazione gira sul Worker Cloudflare `studio55-cloud` con database Cloudflare D1 `studio55` (piano gratuito) per accesso, aziende, campagne e hosting. Appwrite resta l’archivio di lettura dei dati esportati.
 
-- [Apri Studio55](https://studio55.fra.appwrite.run/laboratorio/)
+- [Apri Studio55](https://studio55-cloud.quadrellif90.workers.dev/laboratorio/)
 - [Release ufficiali](https://github.com/quadrellif90-collab/marketing-ai-platform/releases)
-- [Campagne pubbliche di Spiaggia 55 Bellaria](https://studio55.fra.appwrite.run/laboratorio/p/spiaggia-55-bellaria)
+- [Campagne pubbliche di Spiaggia 55 Bellaria](https://studio55-cloud.quadrellif90.workers.dev/laboratorio/p/spiaggia-55-bellaria)
 - [Istruzioni per gli agenti](AGENTS.md)
 - [Esercizio, collaudo e ripristino](docs/operations.md)
 - [Roadmap e stato](docs/roadmap.md)
 
-Accedi con il tuo account Appwrite. Per i titolari migrati da Supabase vale la password precedente. Su telefono la barra in basso apre Oggi, Assistente e Campagne. In **Altro** trovi calendario, listino, archivio e impostazioni. Puoi creare campagne con varianti di testo e grafiche JPG, pubblicare pagine con richieste di prenotazione e lavorare sulle bozze offline.
+Accedi con il tuo account Studio55 (email e password gestite dal servizio; per gli account migrati dalla versione precedente vale la password esistente). Su telefono la barra in basso apre Oggi, Assistente e Campagne. In **Altro** trovi calendario, listino, archivio e impostazioni. Puoi creare campagne con varianti di testo e grafiche JPG, pubblicare pagine con richieste di prenotazione e lavorare sulle bozze offline.
 
 Da **Oggi** puoi avviare una campagna o riaprire una bozza recente con la sua anteprima. Le scorciatoie aprono Assistente e Listino. La vista usa l’azienda e il profilo selezionati. Le richieste da assegnare aprono il CRM filtrato. In modalità offline puoi riprendere le bozze presenti nella copia del dispositivo.
 
@@ -74,7 +74,7 @@ La **Bozza guidata** usa i dettagli verificati dell’offerta, il settore e il c
 Scegli **Genera piano e immagine** oppure **Genera solo l’immagine**. La foto viene mostrata e scaricata dentro Studio55. Nel **Motore per le immagini** puoi scegliere AI Horde online, Stable Diffusion locale o LocalAI.
 
 - [AI Horde](https://aihorde.net/register) usa una coda comunitaria gratuita. Salva il token personale gratuito in **Impostazioni AI** e scegli il modello fotografico. La demo anonima richiede una scelta esplicita, perché AI Horde condivide le generazioni anonime. La coda può richiedere diversi minuti. Il riferimento della coda si conserva anche dopo la chiusura del browser. Accedi con lo stesso account e riapri l’Assistente. Puoi poi portare la foto nel laboratorio e salvarla nella campagna.
-- [Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) usa un modello già installato sul PC. Avvialo su `127.0.0.1:7860` con `--api --cors-allow-origins https://studio55.fra.appwrite.run,http://127.0.0.1:3000`.
+- [Stable Diffusion WebUI](https://github.com/AUTOMATIC1111/stable-diffusion-webui) usa un modello già installato sul PC. Avvialo su `127.0.0.1:7860` con `--api --cors-allow-origins https://studio55-cloud.quadrellif90.workers.dev,http://127.0.0.1:3000`.
 - [LocalAI](https://localai.io/) usa un modello immagini locale con API compatibile OpenAI su `127.0.0.1:8080`. Abilita CORS per l’origine Studio55 e indica il nome del modello.
 
 Per il testo puoi usare la bozza guidata, OpenRouter Free, Ollama o LM Studio. In **Altro → Impostazioni → Motori e collegamenti AI**, collega OpenRouter con OAuth oppure salva una chiave personale. Imposta il motore e scegli il router automatico o un modello gratuito dal catalogo. Il salvataggio è personale e vale anche da un altro dispositivo con lo stesso account Studio55. **Scollega** rimuove la chiave da Studio55. Per revocarla anche dal provider, usa la pagina delle chiavi OpenRouter.
@@ -87,7 +87,7 @@ Per provare il collegamento AI e il modello selezionato, usa **Prova motore test
 
 Su Windows x64, lo script [install-studio55-ai-windows.ps1](scripts/install-studio55-ai-windows.ps1) prepara Stable Diffusion CPU con un modello locale, [OpenDesign](https://open-design.ai/) e Ollama. Verifica gli SHA256 prima di installare. Esegui lo script da PowerShell nella cartella del repository. L’opzione `-DownloadOnly` salva prima i pacchetti verificati. `-PullTextModel` scarica anche il modello locale Qwen3 4B per Ollama. Dopo l’installazione, apri `Avvia-Studio55-Immagini.cmd` dalla cartella `Studio55AI` in `%LOCALAPPDATA%`. Nell’Assistente scegli **Stable Diffusion locale**. OpenDesign è un’app separata per lavorare sulle creatività.
 
-GitHub conserva i sorgenti, la cronologia e le release. Appwrite è l’unico host operativo. I vecchi indirizzi Cloudflare sono disattivati. Consulta la guida operativa per lo stato degli archivi legacy.
+GitHub conserva i sorgenti, la cronologia e le release. Il servizio è online sul Worker Cloudflare `studio55-cloud` con database D1 `studio55`; i Worker Cloudflare precedenti sono disattivati e il dominio Appwrite è congelato come archivio di lettura. Consulta la guida operativa per lo stato degli archivi legacy.
 
 Per attivare un’azienda nel pilot commerciale, segui la [procedura di avvio e consegna](docs/pilot-commerciale.md). Nel CRM, titolari e amministratori possono esportare una singola richiesta in JSON dalla sua scheda e gestirne l’eliminazione.
 
@@ -112,14 +112,18 @@ Usa Git e Node.js 24. Esegui `npm ci` una prima volta con la rete disponibile. I
 npm run dev
 ```
 
-Apri [Studio55 locale](http://127.0.0.1:3000/laboratorio/). L’anteprima della schermata iniziale si avvia anche offline. Per usare i dati dell’Appwrite esistente, metti `STUDIO55_APPWRITE_PROXY=true` in `.env.local` e riavvia `npm run dev`. Poi accedi con lo stesso account di Studio55 online. Il server locale inoltra le richieste API della dashboard al sito Appwrite esistente e conserva la sessione del browser su loopback. Le modifiche operano sui dati reali dell’azienda selezionata. Usa un’azienda di prova per lo sviluppo.
+Apri [Studio55 locale](http://127.0.0.1:3000/laboratorio/). L’anteprima della schermata iniziale si avvia anche offline. Per usare i dati Appwrite esistenti, metti `STUDIO55_APPWRITE_PROXY=true` in `.env.local` e riavvia `npm run dev`. Poi accedi con lo stesso account di Studio55 online. Il server locale inoltra le richieste API della dashboard al sito Appwrite esistente e conserva la sessione del browser su loopback. Le modifiche operano sui dati reali dell’azienda selezionata. Usa un’azienda di prova per lo sviluppo. Il dominio Appwrite pubblico è congelato come archivio (HTTP 402 fino al 7 gennaio 2027): per il servizio attuale usa il Worker Cloudflare.
 
 Per il collegamento diretto alle API di un progetto Appwrite, copia `.env.example` in `.env.local` e configura endpoint, progetto e `APPWRITE_LOCAL_KEY`. Crea la chiave con gli scope `rows.read`, `rows.write` e `sessions.write`. La chiave resta sul PC. La PWA di produzione mantiene il suo flusso di bozze offline.
 
 Prima del rilascio, esegui `npm run check` e `npm test`. Installa Chromium con `npx playwright install chromium`, avvia `npm run dev` e lancia `npm run test:native-ui` per Appwrite. `npm run test:e2e` verifica il percorso storico con servizi simulati. Con Docker, `age` e `age-keygen`, `bash tests/backup-restore.sh` esegue le suite PostgreSQL e prova il ripristino cifrato. Dopo aver ottenuto le dipendenze puoi ripetere questi test offline. L’agente che riprende il progetto parte da `main` e legge [AGENTS.md](AGENTS.md).
 
-### Pubblicare direttamente su Appwrite
+### Pubblicare su Cloudflare
 
-Per il rilascio usa una chiave diversa in `APPWRITE_DEPLOY_KEY`, con scope `functions.read` e `functions.write`. Da un checkout pulito, esegui `npm run deploy:appwrite`. Il comando verifica il codice, compila un archivio dal commit, attende il build Appwrite e verifica HTTPS dopo l’attivazione. Conserva [health](https://studio55.fra.appwrite.run/health) come riferimento per la revisione attiva. GitHub conserva il sorgente. Il Cloud di Codex o ChatGPT è facoltativo per l’intero flusso.
+Ogni push su `main` esegue il workflow `Studio55 Cloud`: verifica con `npm run check` e `npm test` e, se passano, prepara gli asset con `node scripts/build-cloud-assets.mjs`, pubblica il Worker con `wrangler deploy --var APP_REVISION:<commit>` e controlla `/health`. Il job di rilascio usa i segreti del repository `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`; il token Cloudflare ha i permessi Workers Scripts Write e Account Settings Read sull’account. Se i segreti mancano, il rilascio viene saltato con un avviso nel riepilogo del workflow. In alternativa gli asset si preparano con `npm run build:cloud` e il Worker si carica dalla console Cloudflare.
+
+### Pubblicare direttamente su Appwrite (storico)
+
+Per il rilascio usa una chiave diversa in `APPWRITE_DEPLOY_KEY`, con scope `functions.read` e `functions.write`. Da un checkout pulito, esegui `npm run deploy:appwrite`. Il comando verifica il codice, compila un archivio dal commit, attende il build Appwrite e verifica HTTPS dopo l’attivazione. Conserva [health](https://studio55.fra.appwrite.run/health) come riferimento per la revisione attiva; il dominio Appwrite è congelato come archivio di lettura. GitHub conserva il sorgente. Il Cloud di Codex o ChatGPT è facoltativo per l’intero flusso.
 
 Licenza proprietaria. Consulta [LICENSE](LICENSE).
