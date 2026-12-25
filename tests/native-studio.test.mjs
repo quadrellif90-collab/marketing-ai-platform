@@ -412,7 +412,7 @@ test('AI profile stores ciphertext, isolates accounts and uses a saved credentia
 
 test('Kilo public client, private OAuth rotation and free-model restrictions',async t=>{
   const {aiProfiles}=await import('../src/native-ai.mjs');
-  const {kiloClientDocument,kiloConnection,rewriteKilo}=await import('../src/native-kilo.mjs');
+  const {kiloClientDocument,kiloDiscovery,kiloConnection,rewriteKilo}=await import('../src/native-kilo.mjs');
   const rows=new Map();
   const system=async(path,{method='GET',data}={})=>{
     if(method==='POST'){
@@ -427,6 +427,15 @@ test('Kilo public client, private OAuth rotation and free-model restrictions',as
   const manifest=kiloClientDocument();
   const metadata=await request('oauth/kilo-client.json');
   assert.deepEqual(await metadata.json(),manifest);
+  const workerOrigin='https://studio55-cloud.quadrellif90.workers.dev';
+  const workerManifest=kiloClientDocument(workerOrigin);
+  assert.equal(workerManifest.client_id,workerOrigin+'/laboratorio/oauth/kilo-client.json');
+  assert.deepEqual(workerManifest.redirect_uris,[workerOrigin+'/laboratorio/?kilo=1','http://127.0.0.1:3000/laboratorio/?kilo=1']);
+  assert.equal(kiloDiscovery(workerOrigin).clientId,workerManifest.client_id);
+  assert.equal(kiloDiscovery(workerOrigin).redirectUri,workerOrigin+'/laboratorio/?kilo=1');
+  assert.equal(kiloDiscovery('https://other.invalid'),null);
+  const servedWorkerDoc=await nativeStudio(new Request(workerOrigin+root+'oauth/kilo-client.json'),env,'runtime-key');
+  assert.deepEqual(await servedWorkerDoc.json(),workerManifest);
   const credentials=aiProfiles(system,'account',Buffer.alloc(32,44).toString('base64url'));
   const api=(method,endpoint,input)=>kiloConnection({method},endpoint,credentials,async()=>input,reply,bad);
   const reply=(value,status=200)=>({value,status});

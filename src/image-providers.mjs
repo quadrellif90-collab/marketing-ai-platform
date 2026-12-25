@@ -29,7 +29,7 @@ export function imageProviders() {
   async function send(url,{body,headers={},signal}={}) {
     const timeout=AbortSignal.timeout(url.startsWith(horde)?22000:600000);
     const response=await fetch(url,{
-      method:body?'POST':'GET',credentials:'omit',redirect:'error',
+      method:body?'POST':'GET',credentials:'omit',redirect:'manual',
       headers:{...headers,...(body?{'content-type':'application/json'}:{})},
       body:body?JSON.stringify(body):undefined,signal:signal?AbortSignal.any([signal,timeout]):timeout
     });

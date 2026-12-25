@@ -163,8 +163,8 @@ function appwrite(bindings,runtime,session,jwt,diagnostics) {
   };
 }
 
-function assets(path, revision) {
-  if (path===root+'oauth/kilo-client.json') return json(kiloClientDocument(),200,{'cache-control':'public, max-age=300'});
+function assets(path, revision, origin) {
+  if (path===root+'oauth/kilo-client.json') return json(kiloClientDocument(origin),200,{'cache-control':'public, max-age=300'});
   if (path===root) return new Response(html,{headers:htmlHeaders});
   if (path===root+'studio.js') return new Response(js,{headers:{...sharedHeaders,'content-type':'application/javascript; charset=utf-8'}});
   if (path===root+'studio.css') return new Response(css,{headers:{...sharedHeaders,'content-type':'text/css; charset=utf-8'}});
@@ -247,7 +247,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
         const reader=await catalogReaderAsset(path.slice((root+'lettori/').length));
         if(reader)return new Response(reader,{headers:{...sharedHeaders,'content-type':'application/javascript; charset=utf-8'}});
       }
-      const asset=assets(path,bindings.APP_REVISION||'local');
+      const asset=assets(path,bindings.APP_REVISION||'local',url.origin);
       if (asset) return asset;
     }
     const publicAlias=/^p\/([a-z0-9][a-z0-9-]{2,28})$/.exec(path.slice(root.length))?.[1];

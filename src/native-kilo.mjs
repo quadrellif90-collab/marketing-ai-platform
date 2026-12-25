@@ -1,23 +1,29 @@
 const issuer='https://uts.kiloapps.io';
 const gateway='https://ai-gateway.kilo.ai';
-const webOrigin='https://studio55.fra.appwrite.run';
 const root='/laboratorio/';
-const clientId=webOrigin+root+'oauth/kilo-client.json';
+const origins=['https://studio55.fra.appwrite.run','https://studio55-cloud.quadrellif90.workers.dev'];
+const localOrigin='http://127.0.0.1:3000';
+const webOrigin=origins[0];
+const clientIdFor=origin=>origin+root+'oauth/kilo-client.json';
+const redirectFor=origin=>origin+root+'?kilo=1';
 const scope='kilo-gateway:inference';
-const redirectUris=[webOrigin+root+'?kilo=1','http://127.0.0.1:3000'+root+'?kilo=1'];
+const redirectUris=[...origins.map(redirectFor),redirectFor(localOrigin)];
 
 export const kiloDefault='kilo-auto/free';
 export const freeKilo=value=>value===kiloDefault || (typeof value==='string' && value.length<=120 &&
   /^[a-z0-9._-]+\/[a-z0-9._-]+:free$/.test(value));
 
-export function kiloClientDocument() {
-  return {client_id:clientId,client_name:'Studio55',redirect_uris:redirectUris,
+export function kiloClientDocument(origin=webOrigin) {
+  const site=origins.includes(origin)?origin:webOrigin;
+  return {client_id:clientIdFor(site),client_name:'Studio55',
+    redirect_uris:[redirectFor(site),redirectFor(localOrigin)],
     grant_types:['authorization_code','refresh_token'],response_types:['code'],token_endpoint_auth_method:'none'};
 }
 
 export function kiloDiscovery(origin) {
-  const redirectUri=origin+root+'?kilo=1';
-  return redirectUris.includes(redirectUri) ? {issuer,clientId,redirectUri,resource:gateway,scope} : null;
+  if(!origins.includes(origin)&&origin!==localOrigin)return null;
+  const clientId=origins.includes(origin)?clientIdFor(origin):clientIdFor(webOrigin);
+  return {issuer,clientId,redirectUri:redirectFor(origin),resource:gateway,scope};
 }
 
 function form(path,values) {
