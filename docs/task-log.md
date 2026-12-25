@@ -329,3 +329,12 @@ Il Worker `studio55-cloud` è online su `https://studio55-cloud.quadrellif90.wor
 Verifiche HTTPS sul Worker: `/health` con revisione; accesso del titolare con Supabase Auth e cookie `__Host-studio55`; `/api/me`; elenco aziende; azienda Spiaggia 55 Bellaria con listino di 384 voci e archivio; panoramica Oggi; elenco campagne paginato; pagina pubblica dell’alias `/laboratorio/p/spiaggia-55-bellaria` con HTTP 200; dashboard Oggi e sezione Campagne controllate nel browser. Su un’azienda sintetica: creazione azienda, profilo con pagina pubblica, salvataggio bozza, pubblicazione, pagina pubblica della campagna e della sede con il titolo attivo; dati sintetici rimossi. La chiave di servizio resta nel Worker e fuori da Git.
 
 Restano: la fatturazione GitHub perché Actions esegua verifica e rilascio con i segreti del repository; la password temporanea del titolare da cambiare dalla console Supabase. Appwrite resta l’archivio di lettura.
+
+
+## 25 dicembre 2026 · Dati spostati da Supabase a Cloudflare D1
+
+Su richiesta del titolare Studio55 non usa più il progetto Supabase di fuel-coach. Creato il database Cloudflare D1 `studio55` (piano gratuito, EEUR, id `f50bc827-47e3-4f37-a2de-09382c2f8835`) con le tabelle `studio_rows`, `studio_teams`, `studio_memberships`, `studio_sessions`, `studio_users`, `studio_tx`, `studio_tx_rows`. Aggiunto `src/d1-backend.mjs`: client compatibile con i percorsi Appwrite su SQLite, password PBKDF2-SHA-256 (100.000 iterazioni, Web Crypto), sessioni con solo hash in tabella. `studio-native.mjs` sceglie D1 quando il binding `DB` è presente.
+
+Copiati i dati: 2 righe di azienda, 30 campagne, team, membership e account del titolare. Worker `studio55-cloud` ricaricato al commit `b29ea06` con il binding D1 e senza i segreti Supabase. Verifiche HTTPS: `/health` con revisione; accesso con la password del titolare; elenco aziende; Spiaggia 55 Bellaria con listino di 384 voci e archivio; panoramica Oggi; elenco campagne paginato; pagina pubblica dell’alias. Su un’azienda sintetica: creazione, profilo con pagina pubblica, bozza, pubblicazione e pagine pubbliche di campagna e sede; dati sintetici rimossi. Rimossi anche tabelle e funzioni `studio_*` da Supabase e l’utente Auth creato lì: il progetto di fuel-coach ha di nuovo solo `fuel_state` e `fuel_state_history`.
+
+Restano: ripristinare GitHub Actions (pagamenti) per il rilascio dai segreti, cambiare la password temporanea del titolare e aggiornare README e link pubblici con la prossima milestone.
