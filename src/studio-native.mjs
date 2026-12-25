@@ -858,8 +858,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       const memberRole=clean(data.role,16);
       if (!['admin','editor','viewer','approver','operator'].includes(memberRole) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return bad('Controlla l’invito.');
       const roles=memberRoles(memberRole,data.profileIds??null,info);
-      await client('/teams/'+id+'/memberships',{method:'POST',data:{email,roles,url:url.origin+root}});
-      return json({},201);
+      const invitation=await client('/teams/'+id+'/memberships',{method:'POST',data:{email,roles,url:url.origin+root,company:info.name,roleLabel:business.roles[memberRole]}});
+      return json(invitation?.invite?{invite:invitation.invite,mailed:Boolean(invitation.mailed)}:{},201);
     }
 
     if (part!=='campagne') return bad('Pagina non trovata.',404);

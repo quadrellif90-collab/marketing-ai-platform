@@ -44,6 +44,28 @@ export async function verifyPassword(password, stored) {
 
 const quoteList = values => values.map(() => '?').join(',');
 
+async function sendEmail(bindings, to, subject, text) {
+  const key = bindings.RESEND_API_KEY;
+  if (!key) return { sent: false, reason: 'unconfigured' };
+  try {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        from: bindings.STUDIO55_EMAIL_FROM || 'Studio55 <onboarding@resend.dev>',
+        to: [to],
+        subject,
+        text
+      }),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(8000)
+    });
+    return { sent: response.ok, status: response.status };
+  } catch {
+    return { sent: false };
+  }
+}
+
 // Appwrite-compatible client over Cloudflare D1 (SQLite). Passwords use
 // PBKDF2-SHA-256 with Web Crypto; sessions are opaque tokens kept in the
 // database, only their SHA-256 hash is stored.
@@ -79,7 +101,13 @@ export function d1Backend(bindings, { session, jwt, diagnostics } = {}) {
 
   async function createAccount(data) {
     const email = String(data.email ?? '').toLowerCase();
-    if (await one('SELECT id FROM studio_users WHERE email = ?', [email])) throw fail(409);
+    const existing = await one('SELECT * FROM studio_users WHERE email = ?', [email]);
+    if (existing) {
+      if (existing.password) throw fail(409);
+      const name = data.name ?? existing.name ?? '';
+      await run('UPDATE studio_users SET name = ?, password = ? WHERE id = ?', [name, await hashPassword(data.password), existing.id]);
+      return { $id: existing.id, name, email };
+    }
     const id = typeof data.userId === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,35}$/.test(data.userId) ? data.userId : crypto.randomUUID();
     try {
       await run('INSERT INTO studio_users (id, email, name, password, created_at) VALUES (?, ?, ?, ?, ?)',
@@ -108,8 +136,35 @@ export function d1Backend(bindings, { session, jwt, diagnostics } = {}) {
   }
 
   async function recovery(data, method) {
-    if (method === 'POST') return {};
-    throw fail(400, 'Apri il collegamento ricevuto via email per impostare la password.');
+    if (method === 'POST') {
+      const email = String(data?.email ?? '').toLowerCase();
+      const user = await one('SELECT id, name, email FROM studio_users WHERE email = ?', [email]);
+      if (user) {
+        const token = randomToken();
+        const expires = new Date(Date.now() + 3600000).toISOString();
+        await run('DELETE FROM studio_recoveries WHERE expires_at < ?', [now()]);
+        await run('INSERT INTO studio_recoveries (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',
+          [await digestHex(token), user.id, now(), expires]);
+        const url = typeof data?.url === 'string' ? data.url : '';
+        if (url) {
+          const link = url + '?userId=' + encodeURIComponent(user.id) + '&secret=' + encodeURIComponent(token);
+          await sendEmail(bindings, email, 'Studio55 · reimposta la password',
+            'Ciao' + (user.name ? ' ' + user.name : '') + ',\n\nper impostare una nuova password di Studio55 apri questo collegamento entro un’ora:\n' + link +
+            '\n\nSe non l’hai chiesto tu, ignora questo messaggio.');
+        }
+      }
+      return {};
+    }
+    const userId = typeof data?.userId === 'string' ? data.userId : '';
+    const secret = typeof data?.secret === 'string' ? data.secret : '';
+    const password = typeof data?.password === 'string' ? data.password : '';
+    if (!userId || secret.length < 16 || secret.length > 512 || password.length < 8) throw fail(400, 'Controlla i dati di recupero.');
+    const tokenHash = await digestHex(secret);
+    const entry = await one('SELECT * FROM studio_recoveries WHERE token_hash = ? AND user_id = ? AND expires_at > ?', [tokenHash, userId, now()]);
+    if (!entry) throw fail(400, 'Il collegamento di recupero non è più valido.');
+    await run('UPDATE studio_users SET password = ? WHERE id = ?', [await hashPassword(password), userId]);
+    await run('DELETE FROM studio_recoveries WHERE token_hash = ?', [tokenHash]);
+    return {};
   }
 
   function membershipJSON(row) {
@@ -196,14 +251,43 @@ export function d1Backend(bindings, { session, jwt, diagnostics } = {}) {
   }
 
   async function membershipCreate(teamId, data) {
+    const email = String(data.email ?? '').toLowerCase();
+    let user = await one('SELECT id FROM studio_users WHERE email = ?', [email]);
+    if (!user) {
+      const id = crypto.randomUUID();
+      try {
+        await run('INSERT INTO studio_users (id, email, name, password, created_at) VALUES (?, ?, ?, ?, ?)', [id, email, '', '', now()]);
+        user = { id };
+      } catch (error) {
+        if (!isUnique(error)) throw error;
+        user = await one('SELECT id FROM studio_users WHERE email = ?', [email]);
+      }
+    }
+    const membershipId = crypto.randomUUID();
+    const secret = randomToken();
     try {
-      await run('INSERT INTO studio_memberships (id, team_id, user_id, email, name, roles, confirm, secret, created_at) VALUES (?, ?, NULL, ?, NULL, ?, 0, ?, ?)',
-        [crypto.randomUUID(), teamId, String(data.email ?? '').toLowerCase(), JSON.stringify(Array.isArray(data.roles) ? data.roles : ['viewer']), randomToken(), now()]);
+      await run('INSERT INTO studio_memberships (id, team_id, user_id, email, name, roles, confirm, secret, created_at) VALUES (?, ?, ?, ?, NULL, ?, 0, ?, ?)',
+        [membershipId, teamId, user.id, email, JSON.stringify(Array.isArray(data.roles) ? data.roles : ['viewer']), secret, now()]);
     } catch (error) {
       if (isUnique(error)) throw fail(409);
       throw error;
     }
-    return {};
+    const base = typeof data.url === 'string' ? data.url : '';
+    const link = base
+      ? base + '?teamId=' + encodeURIComponent(teamId) + '&membershipId=' + encodeURIComponent(membershipId) +
+        '&userId=' + encodeURIComponent(user.id) + '&secret=' + encodeURIComponent(secret)
+      : '';
+    let mailed = false;
+    if (link) {
+      const company = typeof data.company === 'string' && data.company ? data.company : 'Studio55';
+      const roleLabel = typeof data.roleLabel === 'string' && data.roleLabel ? data.roleLabel : 'Collaboratore';
+      const result = await sendEmail(bindings, email, 'Invito a Studio55 · ' + company,
+        'Ciao,\n\nsei stato invitato in Studio55 per l’azienda ' + company + ' con il ruolo ' + roleLabel +
+        '.\n\nApri questo collegamento e crea il tuo accesso con questa email:\n' + link +
+        '\n\nSe non riconosci l’invito, ignora questo messaggio.');
+      mailed = Boolean(result.sent);
+    }
+    return { invite: link, mailed };
   }
 
   async function membershipPatch(teamId, membershipId, data) {
@@ -227,7 +311,9 @@ export function d1Backend(bindings, { session, jwt, diagnostics } = {}) {
     const row = await one('SELECT * FROM studio_memberships WHERE team_id = ? AND id = ?', [teamId, membershipId]);
     if (!row) throw fail(404);
     if (row.secret && data?.secret && row.secret !== data.secret) throw fail(400, 'Invito non valido.');
-    await run('UPDATE studio_memberships SET user_id = ?, confirm = 1, secret = NULL WHERE team_id = ? AND id = ?', [data.userId, teamId, membershipId]);
+    const user = await one('SELECT name, email FROM studio_users WHERE id = ?', [data.userId]);
+    await run('UPDATE studio_memberships SET user_id = ?, confirm = 1, secret = NULL, name = COALESCE(?, name), email = COALESCE(?, email) WHERE team_id = ? AND id = ?',
+      [data.userId, user?.name || null, user?.email || null, teamId, membershipId]);
     return {};
   }
 

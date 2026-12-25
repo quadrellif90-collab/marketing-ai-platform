@@ -53,10 +53,22 @@ export function businessBrowser({get,el,bind,button,notice,api,workspace,compani
   bind(invite,'submit',async()=>{
     const company=workspace();
     if(!inviteScope)throw Error('Attendi il caricamento dei membri.');
-    await api('aziende/'+company.id+'/membri','POST',{email:invite.elements.email.value,
+    const result=await api('aziende/'+company.id+'/membri','POST',{email:invite.elements.email.value,
       role:invite.elements.role.value,profileIds:inviteScope.selected()});
-    invite.reset();await members();notice('Invito inviato.');
+    invite.reset();await members();
+    showInvite(result);
+    notice(result?.mailed?'Invito inviato via email.':'Invito creato. Condividi il collegamento con la persona.');
   });
+  function showInvite(result) {
+    const holder=get('invite-link');
+    if(!holder)return;
+    holder.replaceChildren();
+    holder.hidden=!result?.invite;
+    if(!result?.invite)return;
+    el('span',result.mailed?'Invito inviato via email. Link: ':'Invito pronto. Invia questo link: ',holder);
+    el('code',result.invite,holder);
+    button(holder,'Copia link',async()=>{await navigator.clipboard.writeText(result.invite);notice('Link d’invito copiato.');});
+  }
   function paint() {
     const company=workspace();
     const config=settings();
