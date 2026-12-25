@@ -39,9 +39,9 @@ export function supabaseBackend(bindings, { session, jwt, diagnostics } = {}) {
         redirect: 'error',
         signal: AbortSignal.timeout(8500)
       });
-    } catch {
+    } catch (error) {
       diagnostics?.dependencyFailure?.(dependency);
-      throw fail(503);
+      throw fail(503, 'Servizio Studio55 temporaneamente non disponibile.' + (error?.message ? ' (' + String(error.message).slice(0, 140) + ')' : ''));
     }
     if (!response.ok && !allow.includes(response.status)) {
       if (response.status >= 500 || response.status === 429) diagnostics?.dependencyFailure?.(dependency, response.status);
@@ -77,7 +77,7 @@ export function supabaseBackend(bindings, { session, jwt, diagnostics } = {}) {
     if (!response.ok) throw fail(401);
     const token = await response.json();
     const user = token.user ?? {};
-    if (!user.id) throw fail(503);
+    if (!user.id) throw fail(503, 'Risposta di accesso senza utente.');
     const secret = randomBytes(32).toString('hex');
     const expire = new Date(Date.now() + sessionDays * 86400000).toISOString();
     await http(rest + '/studio_sessions', {
