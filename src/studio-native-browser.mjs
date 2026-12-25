@@ -123,7 +123,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       node.dataset.running='1';
       const button=node.matches('button') ? node : e.submitter || node.querySelector('button[type="submit"],button:not([type])');
       if (button) button.disabled=true;
-      try { await task(e); } catch(error) { notice(error.message||'Operazione non riuscita.',true); }
+      try { await task(e); } catch(error) { notice(error?.message||'Operazione non riuscita.',true); }
       finally { if(button)button.disabled=false;delete node.dataset.running; }
     });
   }
@@ -1131,7 +1131,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       if(id){
         try {verified=await api('aziende/'+id);}
         catch(error){
-          if(![403,404].includes(error.status))throw error;
+          if(![403,404].includes(error?.status))throw error;
           await clearOfflineWorkspace(copy,id);
         }
       }
@@ -1158,15 +1158,15 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
           if(vault===copy&&studio?.opened?.id===entry.id&&!copy.current().native.queue.some(item=>item.id===entry.id))studio.opened=saved;
         } catch(error) {
           let remote;
-          if(error.status===409){
+          if(error?.status===409){
             try {remote=await api('aziende/'+entry.studio+'/campagne/'+entry.id);}
             catch(readError){error=readError;}
           }
           if(!remote){
-            if(![400,403,404,413,422].includes(error.status))throw error;
+            if(![400,403,404,413,422].includes(error?.status))throw error;
             await copy.change(state=>{
               const current=state.native.queue.find(item=>item.id===entry.id&&item.studio===entry.studio);
-              if(current?.changeId===entry.changeId)current.blocked=error.status;
+              if(current?.changeId===entry.changeId)current.blocked=error?.status;
             });
             continue;
           }
@@ -1189,7 +1189,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       else if(queue.some(entry=>entry.conflict))notice('Due versioni conservate. Apri Impostazioni → Uso offline per confrontarle.',true);
       else notice('Bozze in coda sincronizzate.');
     } catch(error) {
-      if(error.status===401&&vault===copy){resetOfflineView();return;}
+      if(error?.status===401&&vault===copy){resetOfflineView();return;}
       throw error;
     } finally {skip=0;renderSync();}
   }
@@ -1713,7 +1713,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   bind(get('sync'),'click',synchronize);
   window.addEventListener('offline',watchOfflineAccess);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)watchOfflineAccess();});
-  window.addEventListener('online',()=>{if(vault)synchronize().catch(e=>notice(e.message,true));});
+  window.addEventListener('online',()=>{if(vault)synchronize().catch(e=>notice(e?.message||'Sincronizzazione non riuscita. Riprova.',true));});
   function resetBackup() {
     pendingRestore=null;
     get('backup-preview').hidden=true;
@@ -1987,5 +1987,5 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       notice(expiredCopy,true);
     }
   }catch{}
-  if(navigator.onLine&&!recovering)finishLogin().catch(error=>{if(error.status!==401)notice(error.message,true);});
+  if(navigator.onLine&&!recovering)finishLogin().catch(error=>{if(error?.status!==401)notice(error?.message||'Accesso non riuscito.',true);});
 }
