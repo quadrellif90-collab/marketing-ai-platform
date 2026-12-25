@@ -47,7 +47,7 @@ try{
 }catch(error){
   if(typeof WebSocketPair==='undefined')throw error;
 }
-const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},(${campaignGraphics.toString()})(),${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},${workspaceBackup.toString()},(${brandSources.toString()})(),${sourceBrowser.toString()},${campaignProfiles.toString()},(${catalogImport.toString()})(),${catalogImportBrowser.toString()});`;
+const js=`(()=>{const __name=value=>value;return (${nativeBrowser.toString()})(${offerEngine.toString()},(${campaignGraphics.toString()})(),${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},${workspaceBackup.toString()},(${brandSources.toString()})(),${sourceBrowser.toString()},${campaignProfiles.toString()},(${catalogImport.toString()})(),${catalogImportBrowser.toString()});})();`;
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const fingerprint=item=>createHash('sha256').update(JSON.stringify([
   item.input,item.mode,item.title,item.copy,item.image,item.booking,item.startsAt??null,item.endsAt??null,item.compare===true,...(item.launch?[item.launch]:[])
