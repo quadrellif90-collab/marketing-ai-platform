@@ -36,7 +36,7 @@ export function supabaseBackend(bindings, { session, jwt, diagnostics } = {}) {
           ...headers
         },
         body: body === undefined ? undefined : JSON.stringify(body),
-        redirect: 'error',
+        redirect: 'manual',
         signal: AbortSignal.timeout(8500)
       });
     } catch (error) {

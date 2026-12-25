@@ -21,7 +21,7 @@ export function kiloDiscovery(origin) {
 }
 
 function form(path,values) {
-  return fetch(issuer+path,{method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),
+  return fetch(issuer+path,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),
     body:new URLSearchParams({client_id:clientId,...values})});
 }
 
@@ -36,7 +36,7 @@ async function token(response) {
 }
 
 function upstream(path,options={}) {
-  return fetch(gateway+'/api/v1'+path,{...options,redirect:'error',signal:AbortSignal.timeout(17000)});
+  return fetch(gateway+'/api/v1'+path,{...options,redirect:'manual',signal:AbortSignal.timeout(17000)});
 }
 
 export async function kiloModels() {

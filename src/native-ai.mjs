@@ -66,7 +66,7 @@ export function aiPreferences(data={}) {
   };
 }
 
-const upstream=async (path,options={})=>fetch(router+path,{...options,redirect:'error',signal:AbortSignal.timeout(20000)});
+const upstream=async (path,options={})=>fetch(router+path,{...options,redirect:'manual',signal:AbortSignal.timeout(20000)});
 const bearer=key=>({authorization:'Bearer '+key,'content-type':'application/json'});
 
 export async function aiSettings(request,section,profiles,body,json,bad) {
