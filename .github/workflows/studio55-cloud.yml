@@ -35,7 +35,7 @@ jobs:
     steps:
       - name: Avvisa se mancano i segreti Cloudflare
         if: env.CLOUDFLARE_API_TOKEN == '' || env.CLOUDFLARE_ACCOUNT_ID == ''
-        run: echo "Rilascio automatico saltato: mancano i segreti CLOUDFLARE_API_TOKEN o CLOUDFLARE_ACCOUNT_ID." >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Rilascio automatico saltato, mancano i segreti CLOUDFLARE_API_TOKEN o CLOUDFLARE_ACCOUNT_ID." >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/checkout@v5
         if: env.CLOUDFLARE_API_TOKEN != '' && env.CLOUDFLARE_ACCOUNT_ID != ''
       - uses: actions/setup-node@v5
