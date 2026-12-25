@@ -26,19 +26,26 @@ export function kiloDiscovery(origin) {
   return {issuer,clientId,redirectUri:redirectFor(origin),resource:gateway,scope};
 }
 
-function form(path,values) {
+function form(path,values,clientId=clientIdFor(webOrigin)) {
   return fetch(issuer+path,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(7000),
     body:new URLSearchParams({client_id:clientId,...values})});
 }
+function clientIdForRequest(url) {
+  try {
+    const origin=new URL(url).origin;
+    return clientIdFor(origins.includes(origin)?origin:webOrigin);
+  } catch {return clientIdFor(webOrigin);}
+}
 
-async function token(response) {
+async function token(response,clientId=clientIdFor(webOrigin)) {
   if(!response.ok) return null;
-  const data=await response.json();
+  let data;
+  try {data=await response.json();} catch {return null;}
   if(data.scope!==scope || !/^Bearer$/i.test(data.token_type??'') ||
     typeof data.access_token!=='string' || !data.access_token ||
     typeof data.refresh_token!=='string' || !data.refresh_token ||
     !Number.isSafeInteger(data.expires_in) || data.expires_in<=0)return null;
-  return {source:'oauth',access:data.access_token,refresh:data.refresh_token,until:Date.now()+1000*data.expires_in};
+  return {source:'oauth',access:data.access_token,refresh:data.refresh_token,until:Date.now()+1000*data.expires_in,clientId};
 }
 
 function upstream(path,options={}) {
@@ -64,7 +71,8 @@ export async function kiloConnection(request,section,profiles,body,json,bad) {
     return await profiles.exclusive('kilo',async()=>{
       const existing=await profiles.get('kilo');
       if(!existing)return json({});
-      const response=await form('/revoke',{token:existing.refresh,token_type_hint:'refresh_token'}).catch(()=>null);
+      const response=await form('/revoke',{token:existing.refresh,token_type_hint:'refresh_token'},
+        existing.clientId??clientIdFor(webOrigin)).catch(()=>null);
       if(!response?.ok)return bad('Kilo non ha confermato la revoca. Riprova o revoca l’accesso dal tuo account Kilo.',502);
       await profiles.remove('kilo');
       return json({});
@@ -75,9 +83,10 @@ export async function kiloConnection(request,section,profiles,body,json,bad) {
   if(responseIssuer!==issuer || !redirectUris.includes(redirectUri) ||
     typeof code!=='string' || !/^[A-Za-z0-9._~-]{8,2000}$/.test(code) ||
     typeof verifier!=='string' || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier))return bad('Autorizzazione Kilo non valida.');
+  const clientId=clientIdForRequest(request.url);
   return await profiles.exclusive('kilo',async()=>{
-    const response=await form('/token',{grant_type:'authorization_code',code,code_verifier:verifier,redirect_uri:redirectUri}).catch(()=>null);
-    const credentials=response && await token(response);
+    const response=await form('/token',{grant_type:'authorization_code',code,code_verifier:verifier,redirect_uri:redirectUri},clientId).catch(()=>null);
+    const credentials=response && await token(response,clientId);
     if(!credentials)return bad('Kilo non ha confermato il collegamento. Avvialo di nuovo.',422);
     await profiles.save('kilo',credentials);
     return json({source:'oauth'});
@@ -98,12 +107,13 @@ export async function rewriteKilo({model=kiloDefault,prompt,format,maxTokens,all
       // Kilo rotates on receipt. Mark the old token unusable before making the one permitted attempt.
       await profiles.save('kilo',{...latest,refreshAttempt:true});
       if(latest.refreshAttempt)return {credentials:null};
-      const response=await form('/token',{grant_type:'refresh_token',refresh_token:latest.refresh}).catch(()=>null);
+      const clientId=latest.clientId??credentials.clientId??clientIdFor(webOrigin);
+      const response=await form('/token',{grant_type:'refresh_token',refresh_token:latest.refresh},clientId).catch(()=>null);
       if(response?.status===429) {
         await profiles.save('kilo',latest);
         return {later:true};
       }
-      const updated=response && await token(response);
+      const updated=response && await token(response,clientId);
       if(!updated)return {credentials:null};
       await profiles.save('kilo',updated);
       return {credentials:updated};

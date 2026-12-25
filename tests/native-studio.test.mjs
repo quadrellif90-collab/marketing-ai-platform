@@ -463,6 +463,7 @@ test('Kilo public client, private OAuth rotation and free-model restrictions',as
   assert.equal((await api('POST','kilo-oauth',{...input,responseIssuer:'https://wrong.invalid'})).status,400);
   const connected=await api('POST','kilo-oauth',{...input,responseIssuer:'https://uts.kiloapps.io'});
   assert.equal(connected.value.source,'oauth');
+  assert.equal((await credentials.get('kilo')).clientId,manifest.client_id);
   assert.equal(JSON.stringify([...rows]).includes('access-one'),false);
   assert.equal((await rewriteKilo({prompt:'Una campagna'},credentials,reply,bad)).status,400);
   assert.equal((await rewriteKilo({model:'openai/paid',prompt:'Una campagna',allowKilo:true},credentials,reply,bad)).status,400);
