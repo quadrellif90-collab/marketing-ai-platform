@@ -78,7 +78,7 @@ export function supabaseBackend(bindings, { session, jwt, diagnostics } = {}) {
     const token = await response.json();
     const user = token.user ?? {};
     if (!user.id) throw fail(503);
-    const secret = randomBytes(32).toString('base64url');
+    const secret = randomBytes(32).toString('hex');
     const expire = new Date(Date.now() + sessionDays * 86400000).toISOString();
     await http(rest + '/studio_sessions', {
       method: 'POST',
@@ -217,7 +217,7 @@ export function supabaseBackend(bindings, { session, jwt, diagnostics } = {}) {
         email: String(data.email ?? '').toLowerCase(),
         roles: Array.isArray(data.roles) ? data.roles : ['viewer'],
         confirm: false,
-        secret: randomBytes(24).toString('base64url')
+        secret: randomBytes(24).toString('hex')
       },
       allow: [409]
     });

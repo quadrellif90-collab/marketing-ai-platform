@@ -923,7 +923,8 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
     return json(unpack(saved),existing ? 200 : 201);
   } catch (error) {
     if (error instanceof NativeError && error.status<500) return bad(error.message,error.status);
-    return bad('Servizio temporaneamente non disponibile. Riprova tra poco.',503);
+    const detail=request.headers.get('x-studio55-debug')==='1'&&error instanceof Error?{reason:error.message.slice(0,200)}:{};
+    return json({error:'Servizio temporaneamente non disponibile. Riprova tra poco.',...detail},503);
   }
 }
 
