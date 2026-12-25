@@ -3,7 +3,7 @@ main = "cloudflare.mjs"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
-preview_urls = false
+keep_vars = true
 
 [assets]
 directory = "./cloud-assets"

@@ -12,8 +12,10 @@ export function catalogImportBrowser({get,el,bind,parser,api,target,canEdit,read
       throw Error('Azienda o profilo cambiati. Analizza di nuovo la fonte per questo listino.');
   }
 
+  const reader=name=>import('/laboratorio/lettori/'+name);
+
   async function pdfText(file) {
-    const {getDocument,GlobalWorkerOptions}=await import('/laboratorio/lettori/pdf.mjs');
+    const {getDocument,GlobalWorkerOptions}=await reader('pdf.mjs');
     GlobalWorkerOptions.workerSrc='/laboratorio/lettori/pdf.worker.mjs';
     const loading=getDocument({data:new Uint8Array(await file.arrayBuffer()),useWasm:false,isEvalSupported:false});
     try {
@@ -55,7 +57,7 @@ export function catalogImportBrowser({get,el,bind,parser,api,target,canEdit,read
     if(file.size>5_000_000)throw Error('Carica un file fino a 5 MB.');
     if(/\.pdf$/i.test(file.name))return [{label:file.name,text:await pdfText(file)}];
     if(/\.xlsx$/i.test(file.name)){
-      const {default:read}=await import('/laboratorio/lettori/xlsx.mjs');
+      const {default:read}=await reader('xlsx.mjs');
       const sheets=await read(file,{worker:false});
       if(sheets.length>12)throw Error('Il file contiene più di 12 fogli. Conserva solo quelli da importare.');
       return sheets.map(sheet=>{
