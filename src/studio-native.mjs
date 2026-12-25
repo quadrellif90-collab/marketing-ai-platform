@@ -76,7 +76,7 @@ const db='/tablesdb/studio55-mirror/tables/';
 const cookie='__Host-studio55';
 const json=(value,status=200,extra={})=>Response.json(value,{status,headers:{...sharedHeaders,...extra}});
 const bad=(message,status=400)=>json({error:message},status);
-const throttleKey=randomBytes(32);
+let throttleKey;
 const attempts=new Map();
 let nextSweep=0;
 function retryAfter(scope,subject,limit,seconds) {
@@ -85,7 +85,7 @@ function retryAfter(scope,subject,limit,seconds) {
     for(const [key,entry] of attempts)if(entry.expires<=now)attempts.delete(key);
     nextSweep=now+60_000;
   }
-  const key=createHmac('sha256',throttleKey).update(JSON.stringify([scope,subject])).digest('hex');
+  const key=createHmac('sha256',throttleKey??=randomBytes(32)).update(JSON.stringify([scope,subject])).digest('hex');
   let entry=attempts.get(key);
   if(!entry||entry.expires<=now){
     if(!entry&&attempts.size>=8192)return 60;
