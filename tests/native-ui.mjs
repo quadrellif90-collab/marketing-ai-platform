@@ -489,7 +489,10 @@ try {
   company.role='operator';
   await page.reload();
   await page.getByRole('heading',{name:'Richieste di prenotazione',exact:true}).waitFor();
+  await page.getByText(/richieste caricate/).waitFor();
   assert.equal(await page.locator('[data-panel="history"]').isVisible(),false);
+  assert.equal(await page.locator('#download-request-summary').getAttribute('hidden'),'');
+  assert.equal(await page.locator('#requests').getByRole('button',{name:'Esporta richiesta'}).count(),0);
   company.role='owner';
   await page.reload();
   await page.getByRole('button',{name:'Campagne approvate',exact:true}).click();

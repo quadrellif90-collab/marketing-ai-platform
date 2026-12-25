@@ -921,6 +921,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     for(const [reason,total] of reasons)el('p',business.reasons[reason]+' · '+total+' richieste chiuse',campaignSummary);
     for(const group of counts.values())
       el('p',group.title+' · '+totals(group),campaignSummary);
+    get('download-request-summary').hidden=!business.managers.includes(studio.role);
     get('download-request-summary').disabled=!requestGroups.length;
     const target=get('requests');target.replaceChildren();
     if(!visible.length)el('p',requestCursor?'Carica altre richieste per continuare la ricerca.':
@@ -996,6 +997,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(studio)renderInbox(studio.id);
   });
   bind(get('download-request-summary'),'click',()=>{
+    if(!business.managers.includes(studio?.role))throw Error('Esportazione aggregata riservata a titolare o amministratore.');
     const rows=[['Canale','Richieste','Confermate'],...requestGroups.map(group=>[group.label,group.total,group.confirmed])];
     file('studio55-risultati.csv','\uFEFF'+rows.map(row=>row.join(';')).join('\r\n'),'text/csv;charset=utf-8');
   });
