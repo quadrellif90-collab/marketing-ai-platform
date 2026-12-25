@@ -1,12 +1,18 @@
-name = "studio55"
-main = "src/worker.mjs"
-compatibility_date = "2025-01-01"
+name = "studio55-cloud"
+main = "cloudflare.mjs"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 preview_urls = false
 
-[ai]
-binding = "AI"
+[assets]
+directory = "./cloud-assets"
+binding = "ASSETS"
 
-[observability]
-enabled = true
-head_sampling_rate = 0.1
+[[rules]]
+globs = ["**/*.html", "**/*.css"]
+type = "Text"
+
+# Variabili del Worker: SUPABASE_URL e APP_REVISION (impostata dal rilascio).
+# Segreto: SUPABASE_SERVICE_KEY con `wrangler secret put SUPABASE_SERVICE_KEY`.
+# Le tabelle e le funzioni Postgres sono in supabase/cloud/001_studio55_cloud.sql.

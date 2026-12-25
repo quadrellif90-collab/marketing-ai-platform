@@ -311,3 +311,10 @@ Prodotto l’archivio `studio55-backup-2026-12-25.studio55-backup` nel formato `
 Restano: copiare archivio e passphrase in una destinazione protetta separata (per esempio `%LOCALAPPDATA%\Studio55\Backup` sul PC) e, se serve, rilanciare il comando di verifica sul PC.
 
 Su richiesta del titolare, dopo l’esportazione, la console ha creato una chiave effimera di sola lettura (`rows.read`, `teams.read`, `users.read`), id `6b2e7816cd6337b22c34`, scadenza a un’ora (25 dicembre, 15:05 UTC). Non serve all’archivio, non è stata usata e scade da sola; il segreto non è stato mostrato e non è in Git.
+
+
+## 25 dicembre 2026 · Worker Cloudflare e backend Supabase: codice pronto
+
+Aggiunti `cloudflare.mjs` (Worker con asset statici e `/laboratorio/api`), `src/supabase-backend.mjs` (client compatibile con i percorsi Appwrite su PostgREST e Supabase Auth), `src/native-error.mjs`, `src/studio-csp.mjs`, lo schema `supabase/cloud/001_studio55_cloud.sql` (righe, team, membership, sessioni, transazioni con confronto versione, RLS senza policy), `scripts/import-studio-cloud.mjs` (import ripetibile dall’archivio `.studio55-backup`), `scripts/build-cloud-assets.mjs`, `.github/workflows/studio55-cloud.yml` e il test `tests/supabase-backend.test.mjs`. `studio-native.mjs` sceglie il backend quando sono presenti `SUPABASE_URL` e `SUPABASE_SERVICE_KEY`; HTML e CSS si possono iniettare nel Worker.
+
+Non ancora verificato con esecuzione: qui non c’è Node e GitHub Actions è fermo («recent account payments have failed or your spending limit needs to be increased»). Restano: creare il nuovo progetto Supabase (il piano Free ammette due progetti attivi e l’organizzazione ne ha già due, pedale e fuel-coach: va messo in pausa uno dei due), applicare lo schema, importare l’archivio con la password del titolare, impostare `SUPABASE_URL` e il segreto `SUPABASE_SERVICE_KEY` sul Worker, creare il token Cloudflare e rilasciare; poi collaudare accesso, Oggi, Campagne, Listino, salvataggio, pubblicazione e pagine pubbliche.

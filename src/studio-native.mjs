@@ -1,5 +1,7 @@
-import { readFile } from 'node:fs/promises';
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { NativeError } from './native-error.mjs';
+import { supabaseBackend } from './supabase-backend.mjs';
+import { protectedHTML } from './studio-csp.mjs';
 import { boundedText } from './request-body.mjs';
 import { businessBrowser } from './business-browser.mjs';
 import { businessWorkspace } from './business-workspace.mjs';
@@ -32,10 +34,19 @@ const backup=workspaceBackup(sources.config,profiles.portable);
 const graphics=campaignGraphics();
 const catalogParser=catalogImport();
 const sharedHeaders={'cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'};
-const html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
-const css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
+let html='',css='';
+export function setStudioAssets(assets={}){
+  if(typeof assets.html==='string')html=assets.html;
+  if(typeof assets.css==='string')css=assets.css;
+}
+try{
+  const { readFile }=await import('node:fs/promises');
+  html=await readFile(new URL('./studio-native.html',import.meta.url),'utf8');
+  css=await readFile(new URL('./studio-native.css',import.meta.url),'utf8');
+}catch(error){
+  if(typeof WebSocketPair==='undefined')throw error;
+}
 const js=`(${nativeBrowser.toString()})(${offerEngine.toString()},(${campaignGraphics.toString()})(),${offlineStudio.toString()},${marketingBrowser.toString()},(${marketingPlan.toString()})(),(${imageProviders.toString()})(),${aiBrowser.toString()},${generateLocalAI.toString()},(${bookingInsights.toString()})(),(${businessWorkspace.toString()})(),${businessBrowser.toString()},${workspaceBackup.toString()},(${brandSources.toString()})(),${sourceBrowser.toString()},${campaignProfiles.toString()},(${catalogImport.toString()})(),${catalogImportBrowser.toString()});`;
-const protectedHTML="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://aihorde.net http://127.0.0.1:11434 http://127.0.0.1:1234 http://127.0.0.1:7860 http://127.0.0.1:8080; manifest-src 'self'; worker-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 const htmlHeaders={...sharedHeaders,'content-type':'text/html; charset=utf-8','content-security-policy':protectedHTML};
 const fingerprint=item=>createHash('sha256').update(JSON.stringify([
   item.input,item.mode,item.title,item.copy,item.image,item.booking,item.startsAt??null,item.endsAt??null,item.compare===true,...(item.launch?[item.launch]:[])
@@ -114,8 +125,9 @@ function memberRoles(role,scope,info){
 
 const sessionCookie=(value,seconds)=>`${cookie}=${encodeURIComponent(value)}; Max-Age=${seconds}; Path=/; Secure; HttpOnly; SameSite=Lax`;
 
-class NativeError extends Error {
-  constructor(status,message){super(message);this.status=status;}
+function studioBackend(bindings,runtime,options){
+  if(bindings.SUPABASE_URL&&bindings.SUPABASE_SERVICE_KEY)return supabaseBackend(bindings,options);
+  return appwrite(bindings,runtime,options.session,options.jwt,options.diagnostics);
 }
 
 function appwrite(bindings,runtime,session,jwt,diagnostics) {
@@ -243,7 +255,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
     if (!match && !action.length && !publicAlias && !publicProfile) return bad('Pagina non trovata.',404);
     if (request.method!=='GET' && request.headers.get('origin')!==url.origin) return bad('Origine non autorizzata.',403);
     const token=request.headers.get('cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookie+'='))?.slice(cookie.length+1);
-    const client=appwrite(bindings,runtimeKey,token && decodeURIComponent(token),jwt,diagnostics);
+    const client=studioBackend(bindings,runtimeKey,{session:token && decodeURIComponent(token),jwt,diagnostics});
     const system=(path,options={})=>client(path,{...options,admin:true});
     const get=async (table,id)=>system(row(table,id),{missing:true});
     const add=(table,id,data)=>system(row(table),{method:'POST',data:{rowId:id,data,permissions:[]}});

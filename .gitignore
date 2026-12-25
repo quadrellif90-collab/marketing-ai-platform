@@ -3,6 +3,7 @@ node_modules/
 .env.*
 !.env.example
 .wrangler/
+cloud-assets/
 playwright-report/
 test-results/
 *.dump

@@ -1,0 +1,42 @@
+import html from './src/studio-native.html';
+import css from './src/studio-native.css';
+import { nativeStudio, setStudioAssets } from './src/studio-native.mjs';
+import { observeStudio } from './src/studio-diagnostics.mjs';
+import { studioHandoff } from './src/studio-handoff.mjs';
+import { pwaAsset } from './src/presentation.mjs';
+
+setStudioAssets({ html, css });
+
+const releaseVersion = '0.6.0';
+const noStore = { 'cache-control': 'no-store' };
+
+// Cloudflare Worker for Studio55: static assets come from the ASSETS binding,
+// everything under /laboratorio/ and /health is handled here.
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const revision = env.APP_REVISION ?? 'local';
+    const diagnostics = observeStudio(url.pathname, revision);
+    const done = response => diagnostics.complete(response);
+    try {
+      if (url.pathname === '/health' && ['GET', 'HEAD'].includes(request.method)) {
+        return done(Response.json({ status: 'ok', version: releaseVersion, revision }, { headers: noStore }));
+      }
+      if (['GET', 'HEAD'].includes(request.method) && ['/icon-192.png', '/icon-512.png', '/manifest.webmanifest'].includes(url.pathname)) {
+        const asset = pwaAsset(url.pathname, revision);
+        if (asset) return done(asset);
+      }
+      const handoff = studioHandoff(request, url.origin);
+      if (handoff) return done(handoff);
+      const result = await nativeStudio(request, env, undefined, undefined, diagnostics);
+      if (result) return result;
+      if (env.ASSETS) {
+        const asset = await env.ASSETS.fetch(request);
+        if (asset && asset.status !== 404) return asset;
+      }
+      return done(Response.json({ error: 'Pagina non trovata.' }, { status: 404, headers: noStore }));
+    } catch {
+      return done(Response.json({ error: 'Servizio temporaneamente non disponibile. Riprova tra poco.' }, { status: 503, headers: noStore }));
+    }
+  }
+};

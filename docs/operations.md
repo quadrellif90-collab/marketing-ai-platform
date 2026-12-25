@@ -25,6 +25,17 @@ Segui il [README](../README.md) per clonare il ramo `lavoro-offline`, configurar
 
 Nel database Appwrite risiedono i dati operativi e il journal cifrato di migrazione. Conserva le copie dei dati fuori da Git. Una copia dei dati operativi del 14 dicembre 2026 è stata decifrata e verificata sul PC Windows del titolare, in `%LOCALAPPDATA%\Studio55\Backup`, con passphrase protetta da DPAPI in `%LOCALAPPDATA%\Studio55\Keys`. DPAPI richiede l’utente Windows che ha protetto la passphrase. Per rendere il recupero indipendente dal PC, custodisci anche la passphrase e l’archivio in due destinazioni protette e distinte.
 
+## Studio55 su Cloudflare e Supabase
+
+Il nuovo servizio in attivazione (dicembre 2026) è il Worker Cloudflare `studio55-cloud` con un progetto Supabase Free per accesso e dati. File: `cloudflare.mjs` (Worker: asset statici e `/laboratorio/api`), `src/supabase-backend.mjs` (client compatibile con i percorsi Appwrite su PostgREST e Supabase Auth), `supabase/cloud/001_studio55_cloud.sql` (tabelle e funzioni), `scripts/import-studio-cloud.mjs` (import da un archivio `.studio55-backup`), `scripts/build-cloud-assets.mjs` (asset statici in `cloud-assets/`), `.github/workflows/studio55-cloud.yml` (verifica e rilascio).
+
+- Tabelle: `studio_rows` (kind, id, studio, payload, created_at, updated_at), `studio_teams`, `studio_memberships`, `studio_sessions`, `studio_tx`, `studio_tx_rows`. RLS attiva senza policy: legge e scrive solo la chiave di servizio del Worker.
+- Accesso: Supabase Auth verifica email e password; il Worker conserva una sessione propria in `studio_sessions` (token casuale, solo hash in tabella) nel cookie `__Host-studio55`. Gli inviti via email sono una milestone successiva.
+- Configurazione del Worker: variabile `SUPABASE_URL`, segreto `SUPABASE_SERVICE_KEY`, variabile `APP_REVISION` impostata dal rilascio. `/health` riporta versione e revisione.
+- Import: `node scripts/import-studio-cloud.mjs <file.studio55-backup>` con `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `STUDIO55_BACKUP_PASSPHRASE`, `STUDIO55_OWNER_EMAIL` e, se l’account va creato, `STUDIO55_OWNER_PASSWORD`. Copia righe, team e membership; è ripetibile senza duplicati.
+- Rilascio: `node scripts/build-cloud-assets.mjs` e `wrangler deploy --var APP_REVISION:<commit>`, oppure il workflow GitHub Actions con i segreti `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`. Serve un account GitHub con Actions attive.
+- Il progetto Appwrite congelato resta l’archivio di lettura dei dati esportati.
+
 ## Protezioni sulle rotte pubbliche
 
 Appwrite Free include due regole Firewall. Studio55 le usa per i soli POST di autenticazione e richieste delle campagne, con limiti per IP nelle finestre di cinque minuti. Studio55 applica anche un limite locale a ogni istanza per email e campagna. Le soglie in memoria ripartono al riavvio. Dopo un cambio di traffico controlla i rifiuti ordinari e il consumo del piano.

@@ -1,0 +1,57 @@
+name: Studio55 Cloud
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: studio55-cloud-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/build-cloud-assets.mjs
+      - name: Rilascia il Worker Cloudflare
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --var APP_REVISION:${{ github.sha }}
+      - name: Verifica /health
+        run: |
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
+            body=$(curl -fsS "${STUDIO55_CLOUD_URL:-https://studio55-cloud.workers.dev}/health" || true)
+            if echo "$body" | grep -q "\"revision\":\"${GITHUB_SHA}\""; then
+              echo "$body"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "Il controllo /health non riporta la revisione ${GITHUB_SHA}." >&2
+          exit 1
