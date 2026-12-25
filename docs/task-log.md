@@ -304,8 +304,10 @@ Analizzata la repo e scritto il piano in [migrazione-servizi.md](migrazione-serv
 
 ## 25 dicembre 2026 · Archivio cifrato dei dati Appwrite
 
-Letto dalla console Appwrite con la sessione del titolare e il solo header amministrativo in lettura (nessuna chiave creata, nessuna scrittura): 2 righe di azienda (Spiaggia 55 Bellaria e alias), 30 campagne, 0 richieste, 0 piani AI, 0 connessioni AI, 1 account e 1 team con la sua membership. Il giornale ha 452 righe, escluso dal formato di backup. Due letture consecutive coincidono (522.855 caratteri). La console conferma la causa del congelamento: crediti di revisione codice esauriti sul piano Free.
+Letto dalla console Appwrite con la sessione del titolare e il solo header amministrativo in lettura (nessuna chiave necessaria per la lettura, nessuna scrittura sui dati): 2 righe di azienda (Spiaggia 55 Bellaria e alias), 30 campagne, 0 richieste, 0 piani AI, 0 connessioni AI, 1 account e 1 team con la sua membership. Il giornale ha 452 righe, escluso dal formato di backup. Due letture consecutive coincidono (522.855 caratteri). La console conferma la causa del congelamento: crediti di revisione codice esauriti sul piano Free.
 
 Prodotto l’archivio `studio55-backup-2026-12-25.studio55-backup` nel formato `.studio55-backup` (etichetta `STUDIO55-APPWRITE-BACKUP-1`, scrypt N=131072 r=8 p=1, AES-256-GCM con AAD; 527.272 byte, sha256 `cad07841d4bd707abf85970b44deb52d618c7480709226fbb5cd90b5ee6e9f92`). Riaperto con la stessa logica di `scripts/backup-appwrite.mjs verify`: decifra, i conteggi tornano e il testo coincide con l’originale. Passphrase custodita separata e fuori da Git; l’archivio è stato scaricato sul dispositivo dal browser della chat.
 
 Restano: copiare archivio e passphrase in una destinazione protetta separata (per esempio `%LOCALAPPDATA%\Studio55\Backup` sul PC) e, se serve, rilanciare il comando di verifica sul PC.
+
+Su richiesta del titolare, dopo l’esportazione, la console ha creato una chiave effimera di sola lettura (`rows.read`, `teams.read`, `users.read`), id `6b2e7816cd6337b22c34`, scadenza a un’ora (25 dicembre, 15:05 UTC). Non serve all’archivio, non è stata usata e scade da sola; il segreto non è stato mostrato e non è in Git.
