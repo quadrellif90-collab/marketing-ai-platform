@@ -82,7 +82,7 @@ export function supabaseBackend(bindings, { session, jwt, diagnostics } = {}) {
     const expire = new Date(Date.now() + sessionDays * 86400000).toISOString();
     await http(rest + '/studio_sessions', {
       method: 'POST',
-      body: { token_hash: hash(secret), user_id: user.id, email: user.email ?? data.email, name: user.user_metadata?.name ?? '' }
+      body: { token_hash: hash(secret), user_id: user.id, email: user.email ?? data.email, name: user.user_metadata?.name ?? '', expires_at: expire }
     });
     return { secret, expire };
   }
