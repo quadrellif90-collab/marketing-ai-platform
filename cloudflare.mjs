@@ -1,11 +1,14 @@
 import html from './src/studio-native.html';
 import css from './src/studio-native.css';
+import { readerAssets } from './cloud-assets/catalog-reader-assets.generated.mjs';
 import { nativeStudio, setStudioAssets } from './src/studio-native.mjs';
+import { setCatalogReaderAssets } from './src/catalog-readers.mjs';
 import { observeStudio } from './src/studio-diagnostics.mjs';
 import { studioHandoff } from './src/studio-handoff.mjs';
 import { pwaAsset } from './src/presentation.mjs';
 
 setStudioAssets({ html, css });
+setCatalogReaderAssets(readerAssets);
 
 const releaseVersion = '0.6.0';
 const noStore = { 'cache-control': 'no-store' };

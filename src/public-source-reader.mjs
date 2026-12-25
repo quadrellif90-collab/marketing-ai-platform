@@ -1,10 +1,9 @@
-import { resolve4 } from 'node:dns/promises';
-import { request } from 'node:https';
-import { isIP } from 'node:net';
 import { brandSources } from './brand-sources.mjs';
 
 const sources=brandSources();
 const maxBytes=1_000_000;
+const doh='https://cloudflare-dns.com/dns-query';
+const ipv4=/^(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
 const entityMap={amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '};
 const plain=(text,max=320)=>String(text??'').replace(/<[^>]*>/g,' ').replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi,(original,entity)=>{
   if(entity[0]!=='#')return entityMap[entity.toLowerCase()]??original;
@@ -14,35 +13,86 @@ const plain=(text,max=320)=>String(text??'').replace(/<[^>]*>/g,' ').replace(/&(
 const attributes=value=>Object.fromEntries(Array.from(value.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g),m=>[m[1].toLowerCase(),m[2]??m[3]??m[4]]));
 
 export function publicIPv4(ip) {
-  if(isIP(ip)!==4)return false;
+  if(typeof ip!=='string'||!ipv4.test(ip))return false;
   const [a,b,c]=ip.split('.').map(Number);
   return a>0&&a<224&&![10,127].includes(a)&&
     !(a===100&&b>=64&&b<=127)&&!(a===169&&b===254)&&!(a===172&&b>=16&&b<=31)&&
     !(a===192&&(b===168||b===0||b===88&&c===99))&&!(a===198&&(b===18||b===19||b===51&&c===100))&&
     !(a===203&&b===0&&c===113);
 }
-function getPage(url,address,signal) {
-  return new Promise((resolve,reject)=>{
-    const req=request(url,{agent:false,family:4,signal,lookup(_host,options,callback){
-      if(options.all)callback(null,[{address,family:4}]);else callback(null,address,4);
-    },headers:{accept:'text/html, application/xhtml+xml', 'accept-encoding':'identity','user-agent':'Studio55 Public Source Preview/1.0'}},res=>{
-      if([301,302,303,307,308].includes(res.statusCode)&&res.headers.location){
-        res.destroy();resolve({location:res.headers.location});return;
+async function publicAddresses(hostname,signal) {
+  if(ipv4.test(hostname)) {
+    if(!publicIPv4(hostname))throw Error('La fonte deve avere un indirizzo Internet pubblico.');
+    return [hostname];
+  }
+  let response;
+  try {
+    response=await fetch(doh+'?name='+encodeURIComponent(hostname)+'&type=A',
+      {headers:{accept:'application/dns-json'},redirect:'manual',signal});
+  } catch(error) {
+    if(error?.name==='TimeoutError')throw error;
+    throw Object.assign(Error('La fonte non è raggiungibile.'),{code:'DNS'});
+  }
+  if(!response.ok)throw Object.assign(Error('La fonte non è raggiungibile.'),{code:'DNS'});
+  let data;
+  try { data=await response.json(); } catch { throw Object.assign(Error('La fonte non è raggiungibile.'),{code:'DNS'}); }
+  const addresses=Array.isArray(data?.Answer)
+    ? data.Answer.filter(entry=>entry?.type===1&&typeof entry.data==='string').map(entry=>entry.data)
+    : [];
+  if(!addresses.length)throw Object.assign(Error('La fonte non è raggiungibile.'),{code:'ENOTFOUND'});
+  if(addresses.some(address=>!publicIPv4(address)))throw Error('La fonte deve avere un indirizzo Internet pubblico.');
+  return addresses;
+}
+async function discard(response) {
+  try { await response.body?.cancel(); } catch { /* The response is already unusable. */ }
+}
+async function readLimited(response) {
+  if(!response.body)return '';
+  const reader=response.body.getReader();
+  const decoder=new TextDecoder();
+  let total=0,text='';
+  try {
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      if(total+value.length>maxBytes){
+        text+=decoder.decode(value.subarray(0,maxBytes-total),{stream:true});
+        await reader.cancel().catch(()=>{});
+        break;
       }
-      if(res.statusCode!==200||!/^text\/html\b|^application\/xhtml\+xml\b/i.test(res.headers['content-type']??'')){
-        res.destroy();reject(Error('La fonte non fornisce una pagina pubblica leggibile. Aprila e aggiungi una nota.'));return;
-      }
-      const chunks=[];let total=0;
-      res.on('data',chunk=>{
-        total+=chunk.length;
-        if(total>maxBytes){resolve({html:Buffer.concat(chunks).toString('utf8')});res.destroy();return;}
-        chunks.push(chunk);
-      });
-      res.on('end',()=>resolve({html:Buffer.concat(chunks).toString('utf8')}));
-      res.on('error',reject);res.on('aborted',()=>reject(Error('La lettura della fonte è stata interrotta.')));
-    });
-    req.on('error',reject);req.end();
-  });
+      total+=value.length;
+      text+=decoder.decode(value,{stream:true});
+    }
+  } catch(error) {
+    if(error?.name==='TimeoutError'||error?.name==='AbortError')
+      throw Object.assign(Error('La fonte non è raggiungibile.'),{code:'TIMEOUT'});
+    throw error;
+  } finally {
+    text+=decoder.decode();
+  }
+  return text;
+}
+async function getPage(url,signal) {
+  let response;
+  try {
+    response=await fetch(url.href,{method:'GET',redirect:'manual',signal,
+      headers:{accept:'text/html, application/xhtml+xml', 'accept-encoding':'identity','user-agent':'Studio55 Public Source Preview/1.0'}});
+  } catch(error) {
+    if(error?.name==='TimeoutError')throw error;
+    throw Object.assign(Error('La fonte non è raggiungibile.'),{code:'NETWORK'});
+  }
+  if([301,302,303,307,308].includes(response.status)) {
+    const location=response.headers.get('location');
+    if(location) {
+      await discard(response);
+      return {location};
+    }
+  }
+  if(response.status!==200||!/^text\/html\b|^application\/xhtml\+xml\b/i.test(response.headers.get('content-type')??'')) {
+    await discard(response);
+    throw Error('La fonte non fornisce una pagina pubblica leggibile. Aprila e aggiungi una nota.');
+  }
+  return {html:await readLimited(response)};
 }
 
 export function extractSource(html,url) {
@@ -122,9 +172,8 @@ export async function inspectPublicSource(value,extract=extractSource) {
   let url=sources.publicURL(value);
   const signal=AbortSignal.timeout(8500);
   for(let redirects=0;redirects<4;redirects++){
-    const results=await Promise.race([resolve4(url.hostname),new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}))]);
-    if(!results.length||results.some(address=>!publicIPv4(address)))throw Error('La fonte deve avere un indirizzo Internet pubblico.');
-    const response=await getPage(url,results[0],signal);
+    await publicAddresses(url.hostname,signal);
+    const response=await getPage(url,signal);
     if(!response.location)return extract(response.html,url);
     url=sources.publicURL(new URL(response.location,url).href);
   }

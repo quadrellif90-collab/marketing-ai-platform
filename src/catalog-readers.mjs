@@ -5,7 +5,11 @@ const pdfFiles={
   'pdf.worker.mjs':'pdf.worker.min.mjs'
 };
 const xlsxFile='xlsx.mjs';
-let xlsx;
+let xlsx,assets={};
+
+export function setCatalogReaderAssets(values={}) {
+  assets=values&&typeof values==='object'?values:{};
+}
 
 export async function buildCatalogXlsx() {
   const { build }=await import('esbuild');
@@ -16,6 +20,7 @@ export async function buildCatalogXlsx() {
 
 export async function catalogReaderAsset(name) {
   if(!Object.hasOwn(pdfFiles,name)&&name!==xlsxFile)return null;
+  if(typeof assets[name]==='string')return assets[name];
   try {return await readFile(new URL('./catalog-readers/'+name,import.meta.url));}
   catch(error) {if(error.code!=='ENOENT')throw error;}
   if(name===xlsxFile){

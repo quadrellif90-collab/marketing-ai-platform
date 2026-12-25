@@ -803,6 +803,47 @@ test('brand sources discover public references without treating markup or creden
   assert.equal(linktree.links[0].label,'Sito');
 });
 
+test('public source reading checks DNS over HTTPS and every redirect before fetching',async t=>{
+  const {inspectPublicSource}=await import('../src/public-source-reader.mjs');
+  const calls=[];
+  const dns=(...answers)=>Response.json({Status:0,Answer:answers.map(data=>({type:1,data}))});
+  t.mock.method(globalThis,'fetch',async(url,options={})=>{
+    const address=String(url);
+    calls.push({url:address,method:options.method??'GET',redirect:options.redirect});
+    if(address.startsWith('https://cloudflare-dns.com/dns-query')){
+      const name=new URL(address).searchParams.get('name');
+      if(name==='casaemare.it'||name==='rimando.it')return dns('93.184.216.34');
+      if(name==='loop.it')return dns('93.184.216.34');
+      if(name==='localtest.me')return dns('127.0.0.1');
+      return Response.json({Status:3,Answer:[]});
+    }
+    if(address==='https://casaemare.it/')return new Response('<title>Casa &amp; Mare</title>',{status:200,headers:{'content-type':'text/html; charset=utf-8'}});
+    if(address==='https://rimando.it/')return new Response(null,{status:301,headers:{location:'https://localtest.me/'}});
+    if(address.startsWith('https://loop.it/'))return new Response(null,{status:302,headers:{location:'https://loop.it/again'}});
+    throw Error('Unexpected fetch '+address);
+  });
+  const page=await inspectPublicSource('https://casaemare.it/');
+  assert.equal(page.title,'Casa & Mare');
+  assert.ok(calls.some(call=>call.url==='https://cloudflare-dns.com/dns-query?name=casaemare.it&type=A'));
+  assert.equal(calls.find(call=>call.url==='https://casaemare.it/').redirect,'manual');
+  calls.length=0;
+  await assert.rejects(()=>inspectPublicSource('https://rimando.it/'),/indirizzo Internet pubblico/);
+  assert.equal(calls.some(call=>call.url==='https://localtest.me/'),false);
+  calls.length=0;
+  await assert.rejects(()=>inspectPublicSource('https://localtest.me/'),/indirizzo Internet pubblico/);
+  assert.equal(calls.some(call=>call.url==='https://localtest.me/'),false);
+  await assert.rejects(()=>inspectPublicSource('https://loop.it/'),/troppi reindirizzamenti/);
+  await assert.rejects(()=>inspectPublicSource('https://assente.it/'),error=>error.code==='ENOTFOUND');
+});
+
+test('catalog reader assets can be injected by the Worker runtime',async()=>{
+  const {catalogReaderAsset,setCatalogReaderAssets}=await import('../src/catalog-readers.mjs');
+  setCatalogReaderAssets({'pdf.worker.mjs':'export default "worker";'});
+  assert.equal(await catalogReaderAsset('pdf.worker.mjs'),'export default "worker";');
+  assert.equal(await catalogReaderAsset('unknown.mjs'),null);
+  setCatalogReaderAssets({});
+});
+
 
 test('encrypted backups carry approved sources and preserve existing company inspiration',async()=>{
   const {brandSources}=await import('../src/brand-sources.mjs');
