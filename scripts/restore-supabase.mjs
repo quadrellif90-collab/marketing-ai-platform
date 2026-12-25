@@ -141,9 +141,10 @@ export async function planSupabaseRestore(snapshot,project,call,{requireAccounts
     if(targetRows.has(key))throw Error('Invalid destination records.');
     targetRows.set(key,row);
   }
-  for(const row of source.restoredRows){
-    const current=targetRows.get(rowKey(row));
-    if(!current||current.payload!==row.payload||(current.studio??null)!==(row.studio??null))
+  const desiredRows=new Map(source.restoredRows.map(row=>[rowKey(row),row]));
+  for(const row of targetRows.values()){
+    const desired=desiredRows.get(rowKey(row));
+    if(!desired||row.payload!==desired.payload||(row.studio??null)!==(desired.studio??null))
       throw Error('Destination contains unexpected or divergent studio_rows records.');
   }
   const jobs=[],totals={};
