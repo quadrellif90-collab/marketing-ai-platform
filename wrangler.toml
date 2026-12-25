@@ -13,6 +13,10 @@ binding = "ASSETS"
 globs = ["**/*.html", "**/*.css"]
 type = "Text"
 
-# Variabili del Worker: SUPABASE_URL e APP_REVISION (impostata dal rilascio).
-# Segreto: SUPABASE_SERVICE_KEY con `wrangler secret put SUPABASE_SERVICE_KEY`.
-# Le tabelle e le funzioni Postgres sono in supabase/cloud/001_studio55_cloud.sql.
+[[d1_databases]]
+binding = "DB"
+database_name = "studio55"
+database_id = "f50bc827-47e3-4f37-a2de-09382c2f8835"
+
+# Variabili del Worker: APP_REVISION (impostata dal rilascio).
+# Database: D1 studio55 (schema in supabase/cloud/001_studio55_cloud.sql e src/d1-backend.mjs).

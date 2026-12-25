@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { NativeError } from './native-error.mjs';
 import { supabaseBackend } from './supabase-backend.mjs';
+import { d1Backend } from './d1-backend.mjs';
 import { protectedHTML } from './studio-csp.mjs';
 import { boundedText } from './request-body.mjs';
 import { businessBrowser } from './business-browser.mjs';
@@ -126,6 +127,7 @@ function memberRoles(role,scope,info){
 const sessionCookie=(value,seconds)=>`${cookie}=${encodeURIComponent(value)}; Max-Age=${seconds}; Path=/; Secure; HttpOnly; SameSite=Lax`;
 
 function studioBackend(bindings,runtime,options){
+  if(bindings.DB)return d1Backend(bindings,options);
   if(bindings.SUPABASE_URL&&bindings.SUPABASE_SERVICE_KEY)return supabaseBackend(bindings,options);
   return appwrite(bindings,runtime,options.session,options.jwt,options.diagnostics);
 }
