@@ -1,0 +1,47 @@
+name: Studio55 Backup
+
+on:
+  schedule:
+    - cron: '30 3 * * 0'
+  workflow_dispatch:
+
+concurrency:
+  group: studio55-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_D1_TOKEN: ${{ secrets.CLOUDFLARE_D1_TOKEN }}
+      STUDIO55_D1_BACKUP_PASSPHRASE: ${{ secrets.STUDIO55_D1_BACKUP_PASSPHRASE }}
+    steps:
+      - name: Avvisa se mancano i segreti del backup
+        if: env.CLOUDFLARE_ACCOUNT_ID == '' || env.CLOUDFLARE_D1_TOKEN == '' || env.STUDIO55_D1_BACKUP_PASSPHRASE == ''
+        run: echo "Backup saltato, mancano i segreti CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_D1_TOKEN o STUDIO55_D1_BACKUP_PASSPHRASE." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/checkout@v5
+        if: env.CLOUDFLARE_ACCOUNT_ID != '' && env.CLOUDFLARE_D1_TOKEN != '' && env.STUDIO55_D1_BACKUP_PASSPHRASE != ''
+      - uses: actions/setup-node@v5
+        if: env.CLOUDFLARE_ACCOUNT_ID != '' && env.CLOUDFLARE_D1_TOKEN != '' && env.STUDIO55_D1_BACKUP_PASSPHRASE != ''
+        with:
+          node-version: '24'
+      - name: Esporta, cifra e prova il ripristino
+        if: env.CLOUDFLARE_ACCOUNT_ID != '' && env.CLOUDFLARE_D1_TOKEN != '' && env.STUDIO55_D1_BACKUP_PASSPHRASE != ''
+        run: |
+          mkdir -p "$RUNNER_TEMP/studio55-backup"
+          file="$RUNNER_TEMP/studio55-backup/studio55-d1-$(date -u +%Y%m%d).studio55-d1-backup"
+          node scripts/backup-d1.mjs export "$file"
+          node scripts/backup-d1.mjs verify "$file"
+      - uses: actions/upload-artifact@v4
+        if: env.CLOUDFLARE_ACCOUNT_ID != '' && env.CLOUDFLARE_D1_TOKEN != '' && env.STUDIO55_D1_BACKUP_PASSPHRASE != ''
+        with:
+          name: studio55-d1-backup-${{ github.run_number }}
+          path: ${{ runner.temp }}/studio55-backup/*.studio55-d1-backup
+          retention-days: 180
+      - name: Rimuovi la copia temporanea
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/studio55-backup"
