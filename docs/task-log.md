@@ -338,3 +338,14 @@ Su richiesta del titolare Studio55 non usa più il progetto Supabase di fuel-coa
 Copiati i dati: 2 righe di azienda, 30 campagne, team, membership e account del titolare. Worker `studio55-cloud` ricaricato al commit `b29ea06` con il binding D1 e senza i segreti Supabase. Verifiche HTTPS: `/health` con revisione; accesso con la password del titolare; elenco aziende; Spiaggia 55 Bellaria con listino di 384 voci e archivio; panoramica Oggi; elenco campagne paginato; pagina pubblica dell’alias. Su un’azienda sintetica: creazione, profilo con pagina pubblica, bozza, pubblicazione e pagine pubbliche di campagna e sede; dati sintetici rimossi. Rimossi anche tabelle e funzioni `studio_*` da Supabase e l’utente Auth creato lì: il progetto di fuel-coach ha di nuovo solo `fuel_state` e `fuel_state_history`.
 
 Restano: ripristinare GitHub Actions (pagamenti) per il rilascio dai segreti, cambiare la password temporanea del titolare e aggiornare README e link pubblici con la prossima milestone.
+
+
+## 25 dicembre 2026 · Membri, ruoli e inviti su D1
+
+Portata sul nuovo backend la schermata Membri. L’invito crea l’account in attesa in `studio_users` (password vuota) e la membership non confermata; il collegamento contiene team, membership, utente e segreto. La persona lo apre, crea l’accesso con la stessa email (l’account in attesa viene attivato mantenendo l’ID) e accetta: la membership diventa confermata con il ruolo scelto. Il titolare cambia ruolo e ambito per sede o revoca l’accesso; i controlli restano lato server (ruoli, `profile-scoped`, campagne, listino, richieste e memoria AI dipendono dai ruoli della membership).
+
+Recupero password senza Supabase: token monouso in `studio_recoveries` (un’ora), email con collegamento `?userId=&secret=`, nuova password dal modulo esistente. Invio email con Resend: chiave di invio salvata come segreto del Worker `RESEND_API_KEY`, mittente `STUDIO55_EMAIL_FROM` (`onboarding@resend.dev`). Senza dominio verificato Resend consegna solo all’indirizzo del titolare: l’email di recupero è arrivata; per gli altri indirizzi il Worker restituisce il collegamento, mostrato in Membri con «Copia link».
+
+Verifiche HTTPS sul Worker (revisione 3345932): elenco membri; invito di un editor; registrazione del collaboratore con la stessa email; accettazione; accesso con ruolo editor; passaggio a lettore; ambito per sede su un’azienda sintetica con profilo (vista limitata, ruolo editor, solo la sede); revoca e perdita di accesso; recupero password con token (nuova password accettata, vecchia rifiutata, token non riutilizzabile); email di recupero consegnata. Dati sintetici e account di prova rimossi.
+
+Restano: un dominio mittente verificato per inviare inviti a indirizzi diversi da quello del titolare; il collaudo con un collaboratore reale; GitHub Actions ancora fermo per pagamenti.
