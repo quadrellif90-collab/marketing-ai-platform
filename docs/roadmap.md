@@ -11,7 +11,7 @@
 | Offline | Bozze in copia cifrata e sincronizzazione con conservazione delle versioni in conflitto. Le richieste restano nel CRM online. |
 | Importazione listino | PDF con testo, XLSX, CSV, pagina HTTPS e testo incollato. Anteprima con riscontro della fonte, selezione per riga, conservazione del listino e compilazione della campagna. Un modello configurato può integrare l’estrazione. Per scansioni e fonti con accesso serve una copia leggibile. |
 | Condivisione | Kit, copia testo, link e condivisione nativa. Le integrazioni di pubblicazione diretta Meta e LinkedIn appartengono alla versione storica e richiedono un’eventuale riattivazione dedicata. |
-| Infrastruttura | Appwrite Free è l’unico host operativo. GitHub conserva i sorgenti e le release. Entrambi i Worker Studio55 sono stati eliminati. Il journal e la sua chiave sono verificati sul PC del titolare. Resta da chiudere il progetto Supabase legacy con l’account amministrativo corretto. |
+| Infrastruttura | Appwrite Free è l’unico host operativo, ma dal 25 dicembre 2026 il dominio della funzione risponde HTTP 402 `router_limit_exceeded` (progetto congelato dal limite Free, ciclo fino al 7 gennaio 2027). La console resta leggibile. GitHub conserva i sorgenti e le release. Entrambi i Worker Studio55 sono stati eliminati. Il journal e la sua chiave sono verificati sul PC del titolare. Piano di passaggio a Cloudflare Workers e Supabase in [migrazione-servizi.md](migrazione-servizi.md). |
 | Collaudi | Release `v0.4.0` verificata in HTTPS con dati sintetici. Backup dei dati operativi reali verificato sul PC e ripristinato su un server Appwrite simulato isolato. Restano un ripristino reale in un progetto Appwrite separato, l’uso con il titolare su iPhone e la prova con collaboratori e provider effettivi. |
 
 ## Cronologia della migrazione
@@ -135,3 +135,9 @@ Collaudata la generazione da Studio55 in Chrome su Windows con Stable Diffusion 
 ## 14 dicembre 2026 · Preparazione del pilot commerciale
 
 L’estratto individuale dal CRM esporta in JSON i dati presentati con la richiesta e la prova dell’informativa, quando presente. Titolari e amministratori possono scaricarlo dalla scheda della richiesta. La procedura di avvio assistito copre ruoli, listino, prima campagna, verifica dei contatti e copie cifrate. La capacità sul piano Free va misurata durante i primi avvii. Il checkout automatico e la fatturazione in-app restano fuori dal pilot.
+
+## 25 dicembre 2026 · Appwrite congelato, passaggio a Cloudflare e Supabase
+
+Il dominio `studio55.fra.appwrite.run` risponde 402 `router_limit_exceeded`: il piano Free ha congelato l’accesso API pur con i consumi riportati sotto i limiti (caso di conteggio già segnalato ad Appwrite). La console resta in sola lettura e i dati sono intatti: 30 campagne, due righe di azienda di cui una alias, un team, un account, 452 righe di giornale. Il ciclo si rinnova il 7 gennaio 2027.
+
+Scritta l’analisi in [migrazione-servizi.md](migrazione-servizi.md) con dieci milestone: export e custodia dei dati, nuova casa su Cloudflare Workers con Supabase Free (accesso, dati, pagine pubbliche), team e inviti, CRM completo, Assistente e impostazioni AI, fonti e importazione listino, copia offline, backup e ripristino, MCP e diagnostica, link pubblici e documentazione. Nessun servizio modificato e nessun costo attivato.
