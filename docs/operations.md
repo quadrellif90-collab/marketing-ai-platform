@@ -109,7 +109,7 @@ La scadenza è applicata dall’app e usa l’orologio del dispositivo. Su un di
 | Servizio | Risorsa |
 | --- | --- |
 | GitHub | `quadrellif90-collab/marketing-ai-platform`, branch `main` e `lavoro-offline` allineati, copia dei sorgenti; GitHub Actions `Studio55 Cloud` verifica e rilascia su `main` |
-| Cloudflare | Worker `studio55-cloud` online su `https://studio55-cloud.quadrellif90.workers.dev/laboratorio/` con D1 `studio55`, revisione `bca5cd0` (25 dicembre 2026); i Worker precedenti `marketing-ai-platform` e `studio55` sono eliminati |
+| Cloudflare | Worker `studio55-cloud` online su `https://studio55-cloud.quadrellif90.workers.dev/laboratorio/` con D1 `studio55`, revisione allineata all’ultimo commit su `main`; i Worker precedenti `marketing-ai-platform` e `studio55` sono eliminati |
 | Supabase | `aaqawcgyallmpecwavpw`, archivio legacy. L’account collegato non dispone di accesso per verificare un dump o completare la cancellazione |
 | Appwrite | Progetto `studio55` a Francoforte, piano Free, `studio55.fra.appwrite.run` congelato (HTTP 402) fino al rinnovo del 7 gennaio 2027, archivio di lettura |
 
