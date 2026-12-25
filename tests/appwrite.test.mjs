@@ -150,7 +150,7 @@ test('native remote AI always sends the request to the free router',async t=>{
     if(url.includes('/teams/team/memberships'))return Response.json({memberships:[{userId:'member',confirm:true,roles:['editor']}]});
     assert.equal(url,'https://openrouter.ai/api/v1/chat/completions');
     assert.equal(options.headers.authorization,'Bearer '+key);
-    assert.equal(options.redirect,'error');
+    assert.equal(options.redirect,'manual');
     assert.equal(JSON.parse(options.body).model,'openrouter/free');
     return Response.json({choices:[{message:{content:'Una nuova proposta'}}]});
   });
