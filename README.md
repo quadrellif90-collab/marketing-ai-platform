@@ -45,6 +45,8 @@ In **Impostazioni → Richieste**, titolari e amministratori possono attivare un
 
 In **Impostazioni → Uso offline** vedi il numero delle bozze in coda. Se la stessa campagna è cambiata online, confronta i due testi e salva la tua versione come nuova bozza, oppure scegli la versione online. La coda è cifrata sul dispositivo. Dopo la sincronizzazione la campagna è disponibile agli altri dispositivi autorizzati.
 
+In **Impostazioni → Sicurezza** vedi le sessioni attive del tuo account con data di creazione, ultimo utilizzo e sessione attuale. **Esci dagli altri dispositivi** revoca tutte le altre sessioni; la schermata richiede una sessione valida e non mostra token.
+
 ### Backup e ripristino
 
 In **Impostazioni → Backup e ripristino**, titolari e amministratori possono scaricare un file cifrato con listino, campagne, grafiche, archivio editoriale e impostazioni aziendali. Conserva la passphrase separatamente. Per ripristinarlo, apri l’azienda di destinazione, verifica il file e controlla i conteggi prima di confermare. Puoi selezionare identità visiva, regole e modelli oppure fonti web e ispirazione. Il ripristino conserva le sezioni già configurate nella destinazione. Le campagne recuperate restano in bozza. Puoi riaprire lo stesso file per riprendere un trasferimento interrotto.

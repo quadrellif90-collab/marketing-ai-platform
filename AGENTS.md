@@ -125,4 +125,6 @@ L’informativa dei moduli pubblici è configurata per azienda e modificabile da
 
 Gli avvisi email delle richieste sono configurati per azienda nel workspace (`requestAlert`) da titolare o amministratore con l’indirizzo dell’account, e usano Resend. Invia al massimo un avviso per richiesta, con campagna, canale, data e collegamento alle Richieste, senza messaggio né dati di contatto; un errore di invio non deve bloccare il salvataggio della richiesta.
 
+Le sessioni D1 conservano solo l’hash del token in `studio_sessions` con `created_at`, `last_used_at` aggiornato a ogni richiesta autenticata ed `expires_at` a 30 giorni. **Impostazioni → Sicurezza** mostra all’utente solo le sessioni attive del proprio account con data di creazione, ultimo utilizzo e sessione corrente, e **Esci dagli altri dispositivi** elimina tutte le righe dello stesso account tranne quella corrente. Non esporre token né hash nelle risposte dell’elenco.
+
 Mantieni `/health` leggero e usa `/_internal/readiness` con il segreto dedicato quando controlli le dipendenze in produzione. Nei riferimenti diagnostici conserva solo categorie predefinite e stati. Escludi percorsi reali, query, credenziali, brief e contatti. I log nativi Appwrite possono conservare il percorso delle richieste.
