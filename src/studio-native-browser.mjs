@@ -32,6 +32,24 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     });
     return;
   }
+  const newsletterForm=get('newsletter-form');
+  if (newsletterForm) {
+    newsletterForm.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const button=newsletterForm.querySelector('button');
+      button.disabled=true;
+      try {
+        const data=Object.fromEntries(new FormData(newsletterForm));
+        data.consent=newsletterForm.elements.consent.checked;
+        const result=await send(newsletterForm.action,'POST',data);
+        get('public-status').textContent=result.message;
+        newsletterForm.reset();
+      } catch(error) {
+        get('public-status').textContent=error.message;
+      } finally { button.disabled=false; }
+    });
+    return;
+  }
   if (!get('welcome')) return;
   const engine=offerEngine();
   const profiles=campaignProfiles(sources.config);
@@ -356,6 +374,190 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(studio!==company)return;
     await loadDiagnostics();
     notice(result.cleared?(result.cleared===1?'Registro svuotato: 1 voce rimossa.':'Registro svuotato: '+result.cleared+' voci rimosse.'):'Registro già vuoto.');
+  });
+  const contactsSettings=get('contacts-settings');
+  const contactsList=get('contacts-list');
+  const contactsSearch=get('contacts-search');
+  const contactsImportPanel=get('contacts-import');
+  const contactsImportForm=get('contacts-import-form');
+  const contactsImportPreview=get('contacts-import-preview');
+  const contactsImportActions=get('contacts-import-actions');
+  const contactsDetail=get('contacts-detail');
+  let contacts=[],contactsPublicUrl='',contactsVersion=0,contactsDetailId='',contactPreviewRows=[];
+  const contactStatusLabels={concesso:'Concesso','in attesa':'In attesa',revocato:'Revocato'};
+  const contactSourceLabels={richiesta:'Richiesta',campagna:'Campagna',import:'Import'};
+  function clearContactsView(){
+    contactsVersion++;
+    contacts=[];contactsPublicUrl='';contactsDetailId='';contactPreviewRows=[];
+    contactsSearch.value='';
+    contactsList.replaceChildren();
+    contactsDetail.replaceChildren();contactsDetail.hidden=true;
+    contactsImportPreview.replaceChildren();contactsImportActions.hidden=true;
+    contactsImportPanel.hidden=true;contactsImportForm.reset();
+    get('contacts-status').textContent='';get('contacts-import-status').textContent='';
+    get('contacts-subscription').hidden=true;
+    const link=get('contacts-subscription-link');link.textContent='';link.removeAttribute('href');
+  }
+  function renderContactDetail(){
+    contactsDetail.replaceChildren();
+    const item=contacts.find(entry=>entry.id===contactsDetailId);
+    if(!item){contactsDetail.hidden=true;contactsDetailId='';return;}
+    contactsDetail.hidden=false;
+    const info=el('div',undefined,contactsDetail);
+    el('h4',item.name||item.email,info);
+    el('p',item.email,info).className='hint';
+    const facts=el('dl',undefined,contactsDetail);
+    for(const [label,value] of [['Consenso',contactStatusLabels[item.status]??item.status],
+      ['Origine',contactSourceLabels[item.source]??item.source],['Data',iso(item.date)||item.date||'—']]){
+      const rowNode=el('div',undefined,facts);
+      el('dt',label,rowNode);el('dd',value,rowNode);
+    }
+    const actions=el('div',undefined,contactsDetail);actions.className='actions';
+    const company=studio;
+    button(actions,'Esporta',async()=>{
+      const record=await api('aziende/'+company.id+'/contatti/'+item.id);
+      if(studio?.id!==company.id)return;
+      file('studio55-contatto-'+item.id+'.json',JSON.stringify(record,null,2),'application/json');
+    });
+    button(actions,'Elimina',async()=>{
+      if(!confirm('Eliminare questo contatto dalla rubrica?'))return;
+      await api('aziende/'+company.id+'/contatti/'+item.id,'DELETE');
+      if(studio?.id!==company.id)return;
+      contactsDetailId='';
+      await loadContacts();
+      notice('Contatto eliminato.');
+    });
+    button(actions,'Chiudi',async()=>{contactsDetailId='';renderContactDetail();});
+  }
+  function renderContacts(){
+    contactsList.replaceChildren();
+    const term=contactsSearch.value.trim().toLowerCase();
+    const filtered=contacts.filter(item=>!term||
+      String(item.name??'').toLowerCase().includes(term)||String(item.email??'').toLowerCase().includes(term));
+    if(!filtered.length){
+      el('p','Nessun contatto',contactsList);
+      if(term)el('p','Nessun contatto corrisponde alla ricerca.',contactsList).className='hint';
+    }
+    for(const item of filtered){
+      const card=el('article',undefined,contactsList);card.className='record contact-card';
+      const info=el('div',undefined,card);
+      el('h4',item.name||item.email,info);
+      el('p',item.email,info);
+      const meta=['Consenso: '+(contactStatusLabels[item.status]??item.status),
+        'Origine: '+(contactSourceLabels[item.source]??item.source),iso(item.date)||item.date||'—'].join(' · ');
+      el('small',meta,info).className='request-meta';
+      const actions=el('div',undefined,card);actions.className='actions';
+      button(actions,'Dettaglio',async()=>{contactsDetailId=item.id;renderContactDetail();});
+    }
+    renderContactDetail();
+  }
+  function resetImport(){
+    contactsImportForm.reset();
+    contactsImportPreview.replaceChildren();
+    contactsImportActions.hidden=true;
+    get('contacts-import-status').textContent='';
+    contactPreviewRows=[];
+  }
+  function renderContactPreview(items){
+    contactsImportPreview.replaceChildren();
+    contactPreviewRows=[];
+    for(const [index,item] of items.entries()){
+      const card=el('article',undefined,contactsImportPreview);card.className='card flow';
+      const includeLabel=el('label','Includi riga '+(item.line??index+2),card);includeLabel.className='inline';
+      const includeInput=el('input',undefined,includeLabel);includeInput.type='checkbox';includeInput.checked=!item.problem;
+      const pair=el('div',undefined,card);pair.className='pair';
+      const nameInput=el('input',undefined,el('label','Nome',pair));nameInput.value=item.name??'';nameInput.maxLength=100;
+      const emailInput=el('input',undefined,el('label','Email',pair));emailInput.type='email';emailInput.value=item.email??'';emailInput.maxLength=254;
+      const statusSelect=el('select',undefined,el('label','Consenso',card));
+      for(const [value,label] of Object.entries(contactStatusLabels))el('option',label,statusSelect).value=value;
+      statusSelect.value=Object.hasOwn(contactStatusLabels,item.status)?item.status:'in attesa';
+      const notes=[item.problem,item.duplicate?'Riga duplicata nel CSV.':'',item.existing?'Già in rubrica: verrà saltato.':''].filter(Boolean);
+      if(notes.length)el('small',notes.join(' '),card).className='hint';
+      contactPreviewRows.push({line:item.line??index+2,include:includeInput,name:nameInput,email:emailInput,status:statusSelect});
+    }
+  }
+  async function loadContacts(){
+    const company=studio;
+    if(!business.managers.includes(company?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    const version=++contactsVersion;
+    get('contacts-status').textContent='Caricamento della rubrica…';
+    try{
+      const data=await api('aziende/'+company.id+'/contatti');
+      if(studio!==company||version!==contactsVersion)return;
+      contacts=Array.isArray(data.items)?data.items:[];
+      contactsPublicUrl=typeof data.publicUrl==='string'?data.publicUrl:'';
+      const link=get('contacts-subscription-link');
+      get('contacts-subscription').hidden=!contactsPublicUrl;
+      if(contactsPublicUrl){link.href=contactsPublicUrl;link.textContent=contactsPublicUrl;}
+      else {link.removeAttribute('href');link.textContent='';}
+      get('contacts-status').textContent=contacts.length?(contacts.length===1?'1 contatto':contacts.length+' contatti'):'';
+      renderContacts();
+    }catch(error){
+      if(studio===company&&version===contactsVersion){
+        contacts=[];renderContacts();
+        get('contacts-status').textContent='Rubrica non disponibile.';
+      }
+      throw error;
+    }
+  }
+  function displayContacts(){
+    const editable=business.managers.includes(studio?.role)&&!offlineSnapshot();
+    contactsSettings.hidden=!editable;
+    clearContactsView();
+    if(editable&&contactsSettings.open)loadContacts().catch(error=>notice(error.message,true));
+  }
+  contactsSettings.addEventListener('toggle',()=>{
+    if(!contactsSettings.open)return;
+    if(!business.managers.includes(studio?.role)||offlineSnapshot())return;
+    loadContacts().catch(error=>notice(error.message,true));
+  });
+  contactsSearch.addEventListener('input',renderContacts);
+  bind(get('contacts-import-toggle'),'click',()=>{
+    if(!business.managers.includes(studio?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    resetImport();
+    contactsImportPanel.hidden=false;
+    contactsImportForm.elements.file.focus();
+  });
+  bind(get('contacts-import-cancel'),'click',()=>{resetImport();contactsImportPanel.hidden=true;});
+  bind(contactsImportForm,'submit',async()=>{
+    const company=studio;
+    if(!business.managers.includes(company?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    const selected=contactsImportForm.elements.file.files[0];
+    if(!selected)throw Error('Scegli un file CSV.');
+    if(selected.size>300000)throw Error('Carica un file CSV fino a 300 KB.');
+    const status=get('contacts-import-status');
+    status.textContent='Lettura del CSV…';
+    const csv=await selected.text();
+    const data=await api('aziende/'+company.id+'/contatti/anteprima','POST',{csv});
+    if(studio!==company)return;
+    const items=Array.isArray(data.items)?data.items:[];
+    renderContactPreview(items);
+    contactsImportActions.hidden=!items.length;
+    status.textContent=items.length?items.length+' righe lette. Controlla, correggi e importa le righe selezionate.':'Nessuna riga trovata nel CSV.';
+  });
+  bind(get('contacts-import-save'),'click',async()=>{
+    const company=studio;
+    if(!business.managers.includes(company?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    const rows=[];
+    for(const entry of contactPreviewRows){
+      if(!entry.include.checked)continue;
+      const email=entry.email.value.trim();
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Riga '+entry.line+': controlla l’indirizzo email.');
+      rows.push({name:entry.name.value.trim(),email,status:entry.status.value});
+    }
+    if(!rows.length)throw Error('Seleziona almeno una riga da importare.');
+    const result=await api('aziende/'+company.id+'/contatti/importa','POST',{rows});
+    if(studio!==company)return;
+    resetImport();contactsImportPanel.hidden=true;
+    await loadContacts();
+    notice(result.imported?
+      'Importati '+result.imported+(result.imported===1?' contatto':' contatti')+(result.skipped?', '+result.skipped+' saltati.':'.'):
+      'Nessun contatto importato: le righe erano già presenti o non valide.');
+  });
+  bind(get('contacts-copy-link'),'click',async()=>{
+    if(!contactsPublicUrl)throw Error('Il link di iscrizione non è disponibile.');
+    await navigator.clipboard.writeText(contactsPublicUrl);
+    notice('Link di iscrizione copiato.');
   });
   const sourceSettings=sourceBrowser({get,el,bind,button,api,workspace:()=>studio,
     manages:()=>business.managers.includes(studio?.role),online:()=>!offlineSnapshot(),sources,
@@ -1463,6 +1665,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   async function loadWorkspace(id,confirmed) {
     resetBackup();
     const version=++workspaceVersion;historyVersion++;requestVersion++;
+    clearContactsView();
     get('campaigns').replaceChildren();
     get('campaign-search-status').textContent='';
     if (!id) {workspaceVerifiedAt=0;studio=null;get('workspace-panels').hidden=true;return;}
@@ -1622,7 +1825,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(!offline)await api('auth/logout','POST',{});
     showRegistration(false);
     workspaceVersion++;historyVersion++;requestVersion++;accessibleCompanies=[];studio=null;vault=null;account=null;offline=false;
-    workspaceVerifiedAt=0;clearTimeout(offlineTimer);ai.reset();reset();visible(false);clearSessions();clearDiagnosticsView();await displayBrand();
+    workspaceVerifiedAt=0;clearTimeout(offlineTimer);ai.reset();reset();visible(false);clearSessions();clearDiagnosticsView();clearContactsView();await displayBrand();
   });
   bind(get('new-workspace'),'click',()=>{get('workspace-form').hidden=false;get('workspace-form').elements.name.focus();});
   bind(get('cancel-workspace'),'click',()=>{get('workspace-form').hidden=true;});
@@ -1758,7 +1961,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       section.tabIndex=-1;
       section.focus();
     }
-    if(panel==='prefs'){sourceSettings.load();displayRequestNotice();displayRequestAlert();displaySecurity();displayDiagnostics();renderSync();await ai.loadModels();}
+    if(panel==='prefs'){sourceSettings.load();displayRequestNotice();displayRequestAlert();displaySecurity();displayDiagnostics();displayContacts();renderSync();await ai.loadModels();}
     if(panel==='portfolio')await teamUI.portfolio();else if(panel==='approvals')await teamUI.approvals();else if(panel==='today')renderToday();else if(panel==='assistant'){await ai.load().catch(()=>{});await assistant.load();}else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   for(const name of ['startsDate','endsDate'])brief.elements[name].addEventListener('change',()=>{scheduleEdited=true;});

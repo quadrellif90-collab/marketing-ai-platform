@@ -262,9 +262,10 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
     }
     const publicAlias=/^p\/([a-z0-9][a-z0-9-]{2,28})$/.exec(path.slice(root.length))?.[1];
     const publicProfile=/^sede\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,35})\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,35})$/.exec(path.slice(root.length));
+    const newsletter=/^iscrizione\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,35})(?:\/(conferma|disiscrizione))?$/.exec(path.slice(root.length));
     const match=/^campagna\/([a-zA-Z0-9_-]{1,36})(\/immagine\.jpg|\/richiesta)?$/.exec(path.slice(root.length));
     const action=path.startsWith(root+'api/') ? path.slice((root+'api/').length).split('/') : [];
-    if (!match && !action.length && !publicAlias && !publicProfile) return bad('Pagina non trovata.',404);
+    if (!match && !action.length && !publicAlias && !publicProfile && !newsletter) return bad('Pagina non trovata.',404);
     if (request.method!=='GET' && request.headers.get('origin')!==url.origin) return bad('Origine non autorizzata.',403);
     const token=request.headers.get('cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookie+'='))?.slice(cookie.length+1);
     const client=studioBackend(bindings,runtimeKey,{session:token && decodeURIComponent(token),jwt,diagnostics});
@@ -298,6 +299,16 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
         throw new NativeError(400,'Richiesta non valida.');
       }
     }
+    async function saveContactRow(studioId,contactId,payload) {
+      const existing=await get('studio-contacts',contactId);
+      if(existing && existing.studio===studioId)
+        return await system(row('studio-contacts',contactId),{method:'PATCH',data:{data:{payload:JSON.stringify(payload)}}});
+      try { return await add('studio-contacts',contactId,{studio:studioId,payload:JSON.stringify(payload)}); }
+      catch(error) {
+        if(error.status!==409)throw error;
+        return await system(row('studio-contacts',contactId),{method:'PATCH',data:{data:{payload:JSON.stringify(payload)}}});
+      }
+    }
 
     if (publicProfile && request.method==='GET') {
       const [,studio,profileId]=publicProfile;
@@ -319,6 +330,62 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       const {rows}=await system(db+'studio-campaigns/rows'+query({studio:[alias.teamId]},100));
       const items=rows.map(unpack).filter(item=>!item.profileId&&activePublished(item));
       return campaignIndex(alias.name,items,canonicalOrigin+root+'p/'+encodeURIComponent(publicAlias));
+    }
+    if (newsletter) {
+      const [,publicId,newsletterAction]=newsletter;
+      const resolved=await newsletterWorkspace(get,publicId);
+      if(!resolved)return bad('Pagina non trovata.',404);
+      const {studioId,info}=resolved;
+      if(request.method==='GET'&&!newsletterAction)return newsletterPage(studioId,info);
+      if(request.method==='POST'&&!newsletterAction){
+        const data=await body(4000);
+        const message='Grazie! Controlla la tua email per confermare l’iscrizione.';
+        if(data.website)return json({message},201);
+        const name=contactName(data.name);
+        const email=contactEmail(data.email);
+        if(data.consent!==true||!name||!validContactEmail(email))return bad('Inserisci nome, email e consenso.');
+        const delay=retryAfter('newsletter',[studioId,email],8,600);
+        if(delay)return throttled(delay);
+        const contactId=contactID(studioId,email);
+        const existingRow=await get('studio-contacts',contactId);
+        const existing=existingRow&&existingRow.studio===studioId?parseContactRow(existingRow):null;
+        const confirmed=Boolean(existing&&!existing.deleted&&existing.status==='concesso');
+        const token=randomBytes(32).toString('hex');
+        const confirmToken=randomBytes(32).toString('hex');
+        const payload=confirmed
+          ? {...existing,email,name,status:'concesso',source:existing.source||'campagna',token,confirmToken}
+          : {email,name,status:'in attesa',source:'campagna',date:new Date().toISOString(),token,confirmToken};
+        await saveContactRow(studioId,contactId,payload);
+        const company=contactCompany(info);
+        const base=canonicalOrigin+root+'iscrizione/'+encodeURIComponent(studioId);
+        const confirmUrl=base+'/conferma?c='+contactId+'&t='+confirmToken;
+        const unsubscribeUrl=base+'/disiscrizione?c='+contactId+'&t='+token;
+        await sendEmail(bindings,email,company+' · conferma iscrizione newsletter',
+          'Ciao '+name+',\n\nconferma la tua iscrizione alla newsletter di '+company+':\n'+confirmUrl+
+          '\n\nSe non vuoi più ricevere messaggi, disiscriviti qui:\n'+unsubscribeUrl);
+        return json({message},201);
+      }
+      if(request.method==='GET'&&(newsletterAction==='conferma'||newsletterAction==='disiscrizione')){
+        const contactId=url.searchParams.get('c')??'';
+        const token=url.searchParams.get('t')??'';
+        const invalid=()=>newsletterResultPage(studioId,info,404,'Collegamento non valido','Il collegamento non è valido o non è più attivo.');
+        if(!/^[a-f0-9]{32}$/.test(contactId)||!/^[a-f0-9]{64}$/.test(token))return invalid();
+        const row=await get('studio-contacts',contactId);
+        const contact=row&&row.studio===studioId?parseContactRow(row):null;
+        if(!contact)return invalid();
+        if(newsletterAction==='conferma'){
+          if(contact.confirmToken!==token)return invalid();
+          const updated={...contact,email:contact.email,name:contact.name||contact.email,status:'concesso',confirmedAt:contact.confirmedAt??new Date().toISOString()};
+          delete updated.deleted;
+          await saveContactRow(studioId,contactId,updated);
+          return newsletterResultPage(studioId,info,200,'Iscrizione confermata','La tua iscrizione alla newsletter è confermata.');
+        }
+        if(contact.token!==token)return invalid();
+        const updated={...contact,status:'revocato',unsubscribedAt:new Date().toISOString()};
+        await saveContactRow(studioId,contactId,updated);
+        return newsletterResultPage(studioId,info,200,'Disiscrizione completata','Non riceverai più la newsletter. Il tuo indirizzo è stato aggiunto alla lista di soppressione.');
+      }
+      return bad('Operazione non disponibile.',404);
     }
     if (match) {
       const [,id,part]=match;
@@ -473,6 +540,19 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
         next=cursor;
       }
       return {items,next};
+    }
+    async function workspaceRows(table){
+      const items=[];
+      let after=null;
+      for(let page=0;page<50;page++){
+        const {rows}=await system(row(table)+query({studio:[id]},100,after));
+        for(const value of rows)items.push(value);
+        if(rows.length<100)break;
+        const cursor=rows.at(-1).$id;
+        if(cursor===after)break;
+        after=cursor;
+      }
+      return items;
     }
     if(!part && request.method==='GET')return json(visibleWorkspace(info));
     if(scoped&&['archivio','impostazioni-backup'].includes(part))return bad('Sezione aziendale riservata.',403);
@@ -816,6 +896,90 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       return json(unpack(await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...current,archive:{...stored,[entryType]:entries}})},
         data.version,'L’archivio è cambiato. Ricaricalo prima di salvare.')));
     }
+    if (part==='contatti') {
+      if(!manager)return bad('Rubrica riservata al titolare o all’amministratore.',403);
+      if(!itemId&&request.method==='GET'){
+        const [storedRows,requestRows]=await Promise.all([workspaceRows('studio-contacts'),workspaceRows('studio-requests')]);
+        return json({items:contactsDirectory(id,storedRows,requestRows),
+          publicUrl:canonicalOrigin+root+'iscrizione/'+encodeURIComponent(id)});
+      }
+      if(!itemId)return bad('Metodo non consentito.',405);
+      if(itemId==='anteprima'&&request.method==='POST'){
+        const data=await body(700000);
+        if(typeof data.csv!=='string')return bad('Scegli un file CSV.');
+        const text=data.csv.replace(/^\uFEFF/,'');
+        if(!text.trim())return bad('Il file CSV è vuoto.');
+        if(text.length>300000)return bad('Il file CSV è troppo grande.');
+        let table;
+        try { table=catalogParser.csv(text); }
+        catch(error) { return bad(error.message); }
+        const [storedRows,requestRows]=await Promise.all([workspaceRows('studio-contacts'),workspaceRows('studio-requests')]);
+        const existing=new Set(contactsDirectory(id,storedRows,requestRows).map(item=>item.email));
+        return json({items:contactCsvRows(table,existing)});
+      }
+      if(itemId==='importa'&&request.method==='POST'){
+        const data=await body(500000);
+        if(!Array.isArray(data.rows)||!data.rows.length)return bad('Seleziona almeno una riga da importare.');
+        if(data.rows.length>500)return bad('Puoi importare fino a 500 contatti per volta.');
+        const rows=[];
+        for(const [index,value] of data.rows.entries()){
+          const name=contactName(value?.name);
+          const email=contactEmail(value?.email);
+          if(!email||!validContactEmail(email))return bad('Riga '+(index+1)+': email non valida.');
+          const status=parseContactStatus(value?.status);
+          if(!status)return bad('Riga '+(index+1)+': consenso non valido.');
+          rows.push({name,email,status});
+        }
+        const [storedRows,requestRows]=await Promise.all([workspaceRows('studio-contacts'),workspaceRows('studio-requests')]);
+        const existing=new Set(contactsDirectory(id,storedRows,requestRows).map(item=>item.email));
+        const storedByEmail=new Map();
+        for(const stored of storedRows){
+          const parsed=parseContactRow(stored);
+          if(parsed.email&&stored.$id)storedByEmail.set(parsed.email,stored);
+        }
+        const now=new Date().toISOString();
+        let imported=0,skipped=0;
+        for(const row of rows){
+          if(existing.has(row.email)){skipped++;continue;}
+          existing.add(row.email);
+          const stored=storedByEmail.get(row.email);
+          const payload={email:row.email,name:row.name,status:row.status,source:'import',date:now};
+          if(stored&&parseContactRow(stored).deleted){
+            await saveContactRow(id,stored.$id,payload);
+          } else if(stored){
+            skipped++;continue;
+          } else {
+            await saveContactRow(id,contactID(id,row.email),payload);
+          }
+          imported++;
+        }
+        return json({imported,skipped},imported?201:200);
+      }
+      if(request.method==='GET'){
+        const [storedRows,requestRows]=await Promise.all([workspaceRows('studio-contacts'),workspaceRows('studio-requests')]);
+        const item=contactsDirectory(id,storedRows,requestRows).find(entry=>entry.id===itemId);
+        if(!item)return bad('Contatto non trovato.',404);
+        return json({version:1,azienda:info.name,contatto:{id:item.id,name:item.name,email:item.email,status:item.status,source:item.source,date:item.date}});
+      }
+      if(request.method==='DELETE'){
+        const [storedRows,requestRows]=await Promise.all([workspaceRows('studio-contacts'),workspaceRows('studio-requests')]);
+        const item=contactsDirectory(id,storedRows,requestRows).find(entry=>entry.id===itemId);
+        if(!item)return bad('Contatto non trovato.',404);
+        const storedRow=storedRows.find(entry=>entry.$id===itemId);
+        const hasRequest=requestRows.some(entry=>{
+          try{return contactEmail(JSON.parse(entry.payload).email)===item.email;}catch{return false;}
+        });
+        if(storedRow&&!hasRequest){
+          await system(row('studio-contacts',itemId),{method:'DELETE',missing:true});
+        } else if(storedRow){
+          await saveContactRow(id,itemId,{email:item.email,name:item.name,status:item.status,source:'richiesta',date:item.date,deleted:true});
+        } else {
+          await saveContactRow(id,itemId,{email:item.email,name:item.name,status:'revocato',source:'richiesta',date:item.date,deleted:true});
+        }
+        return json({});
+      }
+      return bad('Metodo non consentito.',405);
+    }
     if(part==='responsabili' && request.method==='GET'){
       if(!business.operators.includes(access))return bad('Permessi insufficienti.',403);
       const {memberships}=await client('/teams/'+id+'/memberships'+query({},50));
@@ -1129,4 +1293,129 @@ async function booking(item,studio,data,source,variant,disclosure,add,{alert,sen
     } catch {}
   }
   return json({message:'Richiesta ricevuta. L’azienda ti risponderà via email.'},201);
+}
+
+const contactStatuses=['concesso','in attesa','revocato'];
+const contactSources=['richiesta','campagna','import'];
+const contactEmail=value=>clean(typeof value==='string'?value:'',254).toLowerCase();
+const validContactEmail=email=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const contactName=value=>typeof value==='string'?value.replace(/\s+/g,' ').trim().slice(0,100):'';
+const contactID=(studio,email)=>createHash('sha256').update(studio+':'+contactEmail(email)).digest('hex').slice(0,32);
+const contactCompany=info=>String(info?.name||'Studio55').replace(/[\r\n]+/g,' ').trim().slice(0,80)||'Studio55';
+function parseContactRow(row){
+  let payload={};
+  try{payload=JSON.parse(row?.payload??'{}');}catch{payload={};}
+  return {
+    email:contactEmail(payload.email),
+    name:contactName(payload.name),
+    status:contactStatuses.includes(payload.status)?payload.status:'in attesa',
+    source:contactSources.includes(payload.source)?payload.source:'richiesta',
+    date:typeof payload.date==='string'?payload.date:(row?.$updatedAt??row?.updatedAt??''),
+    token:typeof payload.token==='string'?payload.token:'',
+    confirmToken:typeof payload.confirmToken==='string'?payload.confirmToken:'',
+    ...(typeof payload.confirmedAt==='string'?{confirmedAt:payload.confirmedAt}:{}),
+    ...(typeof payload.unsubscribedAt==='string'?{unsubscribedAt:payload.unsubscribedAt}:{}),
+    ...(payload.deleted===true?{deleted:true}:{})
+  };
+}
+function parseContactStatus(value){
+  const key=String(value??'').trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'');
+  if(!key)return 'in attesa';
+  if(/^(concesso|consentito|si|yes|true|1|ok|attivo)$/.test(key))return 'concesso';
+  if(/^(revocato|ritirato|no|false|0|opposizione|disiscritto)$/.test(key))return 'revocato';
+  if(/^(in attesa|attesa|pending|da confermare)$/.test(key))return 'in attesa';
+  return null;
+}
+function contactsDirectory(studioId,storedRows,requestRows){
+  const contacts=new Map(), hidden=new Set(), derived=new Map();
+  for(const row of storedRows){
+    const item=parseContactRow(row);
+    if(!item.email||!validContactEmail(item.email))continue;
+    if(item.deleted){hidden.add(item.email);continue;}
+    contacts.set(item.email,{id:row.$id??contactID(studioId,item.email),name:item.name,email:item.email,
+      status:item.status,source:item.source,date:item.date});
+  }
+  for(const row of requestRows){
+    let payload={};
+    try{payload=JSON.parse(row?.payload??'{}');}catch{continue;}
+    const email=contactEmail(payload.email);
+    if(!email||!validContactEmail(email)||contacts.has(email)||hidden.has(email))continue;
+    const name=contactName(payload.name);
+    const date=typeof payload.date==='string'&&payload.date?payload.date:(row?.$createdAt??row?.$updatedAt??'');
+    const existing=derived.get(email);
+    if(!existing)derived.set(email,{id:contactID(studioId,email),name:name||email,email,status:'in attesa',source:'richiesta',date});
+    else if(String(date).localeCompare(String(existing.date))>0){
+      existing.date=date;
+      if(name)existing.name=name;
+    } else if(name&&existing.name===email)existing.name=name;
+  }
+  for(const item of derived.values())contacts.set(item.email,item);
+  return [...contacts.values()].sort((a,b)=>String(b.date).localeCompare(String(a.date))||a.email.localeCompare(b.email));
+}
+function contactCsvRows(table,existing){
+  if(!table.length)return [];
+  const key=value=>String(value??'').trim().toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'');
+  const head=table[0].map(key);
+  const emailIndex=head.findIndex(value=>/^(e-?mail|mail|indirizzo e-?mail|posta elettronica)$/.test(value));
+  const nameIndex=head.findIndex(value=>/^(nome|name|contatto|nominativo|nome e cognome|nome completo)$/.test(value));
+  const statusIndex=head.findIndex(value=>/^(consenso|stato|stato consenso|stato del consenso|consent|status|iscrizione)$/.test(value));
+  const header=emailIndex>=0;
+  const dataRows=table.slice(header?1:0);
+  if(dataRows.length>500)throw new NativeError(400,'Il CSV contiene più di 500 righe.');
+  const seen=new Set(),items=[];
+  for(const [index,cells] of dataRows.entries()){
+    if(!cells.some(cell=>String(cell).trim()))continue;
+    const line=index+(header?2:1);
+    let name='',email='',statusRaw='';
+    if(header){
+      name=contactName(cells[nameIndex]??'');
+      email=contactEmail(cells[emailIndex]??'');
+      statusRaw=statusIndex>=0?cells[statusIndex]??'':'';
+    } else if(cells.length===1){
+      email=contactEmail(cells[0]);
+    } else {
+      const emailAt=cells.findIndex(cell=>validContactEmail(contactEmail(cell)));
+      if(emailAt>=0){
+        email=contactEmail(cells[emailAt]);
+        name=contactName(cells.find((cell,i)=>i!==emailAt&&String(cell).trim())??'');
+      } else {
+        name=contactName(cells[0]);email=contactEmail(cells[1]??'');
+      }
+    }
+    const parsedStatus=parseContactStatus(statusRaw);
+    const status=parsedStatus??'in attesa';
+    const problems=[];
+    if(!email||!validContactEmail(email))problems.push('Email non valida.');
+    if(statusRaw&&parsedStatus===null)problems.push('Consenso non valido: scegli concesso, in attesa o revocato.');
+    const duplicate=Boolean(email&&validContactEmail(email)&&seen.has(email));
+    if(email&&validContactEmail(email))seen.add(email);
+    items.push({line,name,email,status,
+      ...(problems.length?{problem:problems.join(' ')}:{}),
+      ...(duplicate?{duplicate:true}:{}),
+      ...(email&&existing.has(email)?{existing:true}:{})});
+  }
+  return items;
+}
+async function newsletterWorkspace(get,publicId){
+  const direct=await get('studio-workspaces',publicId);
+  if(direct){const info=unpack(direct);return {studioId:publicId,info};}
+  if(/^[a-z0-9][a-z0-9-]{2,28}$/.test(publicId)){
+    const aliasRow=await get('studio-workspaces','legacy-'+publicId);
+    const alias=aliasRow&&unpack(aliasRow);
+    if(alias&&safeID(alias.teamId)){
+      const workspace=await get('studio-workspaces',alias.teamId);
+      if(workspace)return {studioId:alias.teamId,info:unpack(workspace)};
+    }
+  }
+  return null;
+}
+function newsletterPage(studioId,info){
+  const name=contactCompany(info);
+  const canonical=canonicalOrigin+root+'iscrizione/'+encodeURIComponent(studioId);
+  const meta=socialMeta({title:'Iscrizione newsletter · '+name,description:'Iscriviti alla newsletter di '+name+'.',url:canonical});
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape('Iscrizione newsletter · '+name)}</title>${meta}<link rel="canonical" href="${escape(canonical)}"><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"><main><p class="eyebrow">${escape(name)}</p><h1>Iscrizione newsletter</h1><p>Ricevi aggiornamenti e offerte di ${escape(name)}. Ti chiediamo di confermare l’indirizzo email.</p><form id="newsletter-form" action="${escape(root+'iscrizione/'+encodeURIComponent(studioId))}"><label>Nome<input name="name" required maxlength="100" autocomplete="name"></label><label>Email<input name="email" type="email" required maxlength="254" autocomplete="email"></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div><label class="inline"><input name="consent" type="checkbox" required> Acconsento a ricevere la newsletter di ${escape(name)} via email. Posso disiscrivermi in qualsiasi momento.</label><button>Iscrivimi</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script></main></body></html>`,{headers:htmlHeaders});
+}
+function newsletterResultPage(studioId,info,status,title,message){
+  const name=contactCompany(info);
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escape(title+' · '+name)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"><main><p class="eyebrow">${escape(name)}</p><h1>${escape(title)}</h1><p>${escape(message)}</p><p><a href="${escape(root+'iscrizione/'+encodeURIComponent(studioId))}">Torna alla pagina di iscrizione</a></p></main></body></html>`,{status,headers:htmlHeaders});
 }

@@ -465,6 +465,33 @@
               <div id="diagnostics-list"></div>
             </div>
           </details>
+          <details id="contacts-settings" hidden><summary>Contatti</summary>
+            <div class="flow">
+              <div class="section-title"><h4>Rubrica contatti</h4><p class="hint">I contatti delle richieste compaiono come proposte senza duplicati. La rubrica resta online e non entra nella copia offline.</p></div>
+              <div class="contacts-toolbar">
+                <label>Cerca nella rubrica<input id="contacts-search" type="search" maxlength="120" placeholder="Nome o email"></label>
+                <button type="button" id="contacts-import-toggle" class="quiet">Importa CSV</button>
+              </div>
+              <p id="contacts-status" role="status"></p>
+              <div id="contacts-detail" class="card flow" hidden></div>
+              <div id="contacts-list" class="flow"></div>
+              <div id="contacts-import" class="card flow" hidden>
+                <form id="contacts-import-form" class="flow">
+                  <label>File CSV<input name="file" type="file" accept=".csv,text/csv,text/plain" required></label>
+                  <p class="hint">Colonne riconosciute: nome, email e consenso facoltativo. Massimo 500 righe. Controlla l’anteprima e correggi le righe prima di importare.</p>
+                  <div class="actions"><button>Mostra anteprima</button><button type="button" id="contacts-import-cancel" class="quiet">Chiudi</button></div>
+                </form>
+                <p id="contacts-import-status" role="status"></p>
+                <div id="contacts-import-preview" class="flow"></div>
+                <div id="contacts-import-actions" class="actions" hidden><button type="button" id="contacts-import-save">Importa contatti selezionati</button></div>
+              </div>
+              <details id="contacts-subscription" hidden><summary>Pagina di iscrizione newsletter</summary>
+                <p class="hint">Condividi il link della pagina pubblica: l’iscrizione richiede la conferma via email e ogni messaggio include un link di disiscrizione.</p>
+                <p><a id="contacts-subscription-link" target="_blank" rel="noopener noreferrer"></a></p>
+                <div class="actions"><button type="button" id="contacts-copy-link" class="quiet">Copia link</button></div>
+              </details>
+            </div>
+          </details>
           <details><summary>Uso offline</summary>
             <p>La copia cifrata si apre per 7 giorni dall’ultima verifica dei permessi online. Le bozze in coda restano sul dispositivo fino alla sincronizzazione.</p>
             <label>Passphrase offline<input id="vault-passphrase" type="password" minlength="12" placeholder="Almeno 12 caratteri"></label>

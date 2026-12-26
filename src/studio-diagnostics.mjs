@@ -26,6 +26,7 @@ function routeGroup(path){
   if(path.startsWith('/laboratorio/api/auth/'))return 'auth';
   if(path.startsWith('/laboratorio/api/'))return 'studio-api';
   if(path.startsWith('/laboratorio/campagna/')&&path.endsWith('/richiesta'))return 'public-request';
+  if(path.startsWith('/laboratorio/iscrizione/'))return 'public-request';
   if(/^\/laboratorio\/(campagna|p|sede)\//.test(path))return 'public-campaign';
   return 'shell';
 }
