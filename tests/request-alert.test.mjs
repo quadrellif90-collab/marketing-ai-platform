@@ -61,7 +61,7 @@ async function login(binding,email,password){
   return secret;
 }
 
-const call=(binding,path,{cookie,method='GET',data,env={}}={})=>nativeStudio(new Request(origin+'/laboratorio/api/'+path,{
+const call=(binding,path,{cookie,method='GET',data,env={RESEND_API_KEY:'re_test_key'}}={})=>nativeStudio(new Request(origin+'/laboratorio/api/'+path,{
   method,headers:{origin,'content-type':'application/json',...(cookie?{cookie:'__Host-studio55='+cookie}:{})},
   body:data===undefined?undefined:JSON.stringify(data)
 }),{DB:binding,...env});
