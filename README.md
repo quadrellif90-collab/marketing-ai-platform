@@ -47,6 +47,8 @@ In **Impostazioni → Uso offline** vedi il numero delle bozze in coda. Se la st
 
 In **Impostazioni → Sicurezza** vedi le sessioni attive del tuo account con data di creazione, ultimo utilizzo e sessione attuale. **Esci dagli altri dispositivi** revoca tutte le altre sessioni; la schermata richiede una sessione valida e non mostra token.
 
+In **Impostazioni → Diagnostica**, titolari e amministratori vedono lo stato del servizio e il registro degli errori di servizio degli ultimi 30 giorni, con filtri per categoria, stato e periodo, dettaglio espandibile e **Svuota registro** dopo conferma.
+
 ### Backup e ripristino
 
 In **Impostazioni → Backup e ripristino**, titolari e amministratori possono scaricare un file cifrato con listino, campagne, grafiche, archivio editoriale e impostazioni aziendali. Conserva la passphrase separatamente. Per ripristinarlo, apri l’azienda di destinazione, verifica il file e controlla i conteggi prima di confermare. Puoi selezionare identità visiva, regole e modelli oppure fonti web e ispirazione. Il ripristino conserva le sezioni già configurate nella destinazione. Le campagne recuperate restano in bozza. Puoi riaprire lo stesso file per riprendere un trasferimento interrotto.

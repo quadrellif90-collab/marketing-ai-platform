@@ -355,7 +355,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     const result=await api('aziende/'+company.id+'/diagnostica','DELETE');
     if(studio!==company)return;
     await loadDiagnostics();
-    notice(result.cleared?'Registro svuotato: '+result.cleared+' voci rimosse.':'Registro già vuoto.');
+    notice(result.cleared?(result.cleared===1?'Registro svuotato: 1 voce rimossa.':'Registro svuotato: '+result.cleared+' voci rimosse.'):'Registro già vuoto.');
   });
   const sourceSettings=sourceBrowser({get,el,bind,button,api,workspace:()=>studio,
     manages:()=>business.managers.includes(studio?.role),online:()=>!offlineSnapshot(),sources,
