@@ -14,6 +14,19 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     return result;
   }
 
+  if(document.body?.dataset?.analyticsPage){
+    document.addEventListener('click',event=>{
+      const link=event.target instanceof Element?event.target.closest('a[href]'):null;
+      if(!link)return;
+      const campaignId=link.dataset.analyticsCampaign||document.body.dataset.analyticsCampaign||'';
+      if(!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,35}$/.test(campaignId))return;
+      const channel=link.dataset.analyticsChannel||document.body.dataset.analyticsChannel||'direct';
+      const variant=link.dataset.analyticsVariant||document.body.dataset.analyticsVariant||'';
+      fetch(root+'eventi',{method:'POST',headers:{'content-type':'application/json'},keepalive:true,
+        body:JSON.stringify({tipo:'clic',campagna:campaignId,canale:channel,...(variant?{variante:variant}:{})})}).catch(()=>{});
+    });
+  }
+
   const requestForm=get('request-form');
   if (requestForm) {
     requestForm.addEventListener('submit',async event=>{
@@ -808,7 +821,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     brief.reset();if(studio){studio.selectedMode=null;brief.elements.goal.value=sector().profile.goal;}savedFormat.value='feed';setPreviewFormat('feed');get('photo').value='';get('headline').value='';get('copy').value='';
     get('booking').checked=false;get('compare-campaign').checked=false;get('compare-links').hidden=true;get('recipe-checks').textContent='';get('output').hidden=true;get('blank').hidden=false;
     get('offer-rate-search').value='';get('offer-rate').value='';
-    get('metrics').textContent='';get('visit-campaign').hidden=true;get('copy-campaign-link').hidden=true;get('campaign-sharing').hidden=true;get('campaign-sharing').open=false;get('campaign-requests').hidden=true;
+    get('metrics').textContent='';get('visit-campaign').hidden=true;get('copy-campaign-link').hidden=true;get('campaign-sharing').hidden=true;get('campaign-sharing').open=false;get('campaign-requests').hidden=true;clearCampaignAnalytics();
   }
   const input=()=>{
     const fields={...Object.fromEntries(new FormData(brief)),brand:studio.opened?.profileName||identity().name,comparable:brief.elements.comparable.checked};
@@ -926,6 +939,64 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     picture?.close();picture=next;sourceJPEG=jpeg;showCrop();
     invalidateLaunch();updateArt();
   }
+  let campaignAnalyticsVersion=0;
+  function analyticsSummaryText(totals) {
+    return 'Visualizzazioni: '+totals.views+' · Clic sui link: '+totals.clicks+' · Invii modulo: '+totals.submissions+' · Tasso di conversione: '+engine.percent(totals.conversion);
+  }
+  function renderAnalyticsBreakdown(target,summary) {
+    const channels=Array.isArray(summary?.channels)?summary.channels:[];
+    const variants=Array.isArray(summary?.variants)?summary.variants:[];
+    if(!channels.length&&!variants.length){el('p','Nessun dato per canali o varianti.',target).className='hint';return;}
+    if(channels.length){
+      el('h4','Confronto per canale',target);
+      const list=el('ul',undefined,target);list.className='analytics-list';
+      for(const row of channels)el('li',row.label+' · Visualizzazioni: '+row.views+' · Clic: '+row.clicks+' · Invii: '+row.submissions+' · Tasso di conversione: '+engine.percent(row.conversion),list);
+    }
+    if(variants.length){
+      el('h4','Confronto per variante',target);
+      const list=el('ul',undefined,target);list.className='analytics-list';
+      for(const row of variants)el('li',row.label+' · Visualizzazioni: '+row.views+' · Clic: '+row.clicks+' · Invii: '+row.submissions+' · Tasso di conversione: '+engine.percent(row.conversion),list);
+    }
+  }
+  function renderAnalyticsSummary(target,summary) {
+    target.replaceChildren();
+    const totals=summary?.totals??{views:0,clicks:0,submissions:0,conversion:0};
+    el('p',analyticsSummaryText(totals),target);
+    renderAnalyticsBreakdown(target,summary);
+  }
+  function clearCampaignAnalytics(){
+    campaignAnalyticsVersion++;
+    const details=get('campaign-analytics');
+    if(!details)return;
+    details.hidden=true;
+    get('campaign-analytics-body').replaceChildren();
+  }
+  async function loadCampaignAnalytics(item){
+    const details=get('campaign-analytics');
+    if(!details)return;
+    if(!studio||!item||!['published','archived'].includes(item.status)||offlineSnapshot()){clearCampaignAnalytics();return;}
+    const company=studio;
+    const version=++campaignAnalyticsVersion;
+    const body=get('campaign-analytics-body');
+    details.hidden=false;body.replaceChildren(el('p','Caricamento delle statistiche…'));
+    try{
+      const data=await api('aziende/'+company.id+'/statistiche/'+item.id);
+      if(studio?.id!==company.id||version!==campaignAnalyticsVersion)return;
+      renderAnalyticsSummary(body,data);
+      if(business.managers.includes(company.role)){
+        const actions=el('div',undefined,body);actions.className='actions';
+        button(actions,'Azzera dati campagna',async()=>{
+          if(!confirm('Azzerare visite, clic e invii registrati per questa campagna? Le richieste CRM restano.'))return;
+          await api('aziende/'+company.id+'/statistiche/'+item.id,'DELETE');
+          if(studio?.id!==company.id)return;
+          notice('Dati campagna azzerati. Le richieste restano.');
+          await loadCampaignAnalytics(item);
+        });
+      }
+    }catch{
+      if(studio?.id===company.id&&version===campaignAnalyticsVersion)clearCampaignAnalytics();
+    }
+  }
   function setLink(item) {
     const link=get('visit-campaign');
     link.hidden=item?.status!=='published';get('copy-campaign-link').hidden=link.hidden;
@@ -935,6 +1006,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       link.href=root+'campagna/'+item.id;
       get('share-channel').value=Object.hasOwn(channels,item.input?.channel)?item.input.channel:'whatsapp';
     }
+    if(item&&['published','archived'].includes(item.status))loadCampaignAnalytics(item);else clearCampaignAnalytics();
   }
   function prepareSave(status) {
     if(!active||!studio)throw Error('Genera una proposta prima di salvarla.');
@@ -1135,6 +1207,8 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       const left=el('div',undefined,entry);el('h3',item.title,left);
       const reviewLabels={pending:'In approvazione',approved:'Approvata',changes:'Modifiche richieste',stale:'Versione modificata'};
       el('small',[item.profileName,label[item.status]??item.status,reviewLabels[item.reviewState],channels[item.channel],item.editorialDate&&editorialLabel(item.editorialDate)].filter(Boolean).join(' · '),left);
+      if(item.analytics&&['published','archived'].includes(item.status))
+        el('small',analyticsSummaryText(item.analytics),left).className='request-meta';
       const actions=el('div',undefined,entry);actions.className='actions';
       button(actions,'Apri',()=>openSaved(item));
       if(['owner','admin','editor'].includes(studio.role))
@@ -1280,6 +1354,17 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
           showPanel('inbox');await inbox();
         });
       }
+    }
+    if(!offlineSnapshot()){
+      const analytics=el('section',undefined,panel);analytics.className='card flow';analytics.hidden=true;
+      const params=new URLSearchParams();if(profileId)params.set('profilo',profileId);
+      api('aziende/'+company+'/statistiche'+(params.size?'?'+params:'')).then(data=>{
+        if(studio?.id!==company||!analytics.isConnected)return;
+        analytics.hidden=false;
+        el('h3','Conversioni campagne',analytics);
+        renderAnalyticsSummary(analytics,data);
+        if(data.profileViews)el('p','Visualizzazioni pagine profilo: '+data.profileViews,analytics).className='hint';
+      }).catch(()=>{});
     }
   }
   async function renderCalendar() {

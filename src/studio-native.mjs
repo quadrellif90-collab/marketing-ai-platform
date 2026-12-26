@@ -27,6 +27,7 @@ import { catalogImportBrowser } from './catalog-import-browser.mjs';
 import { catalogReaderAsset } from './catalog-readers.mjs';
 import { canonicalOrigin } from './canonical.mjs';
 import { clearDiagnostics, listDiagnostics } from './studio-diagnostics.mjs';
+import { incrementAnalytics, campaignAnalyticsSummary, workspaceAnalyticsSummary, campaignTotalsMap, clearCampaignAnalytics } from './studio-analytics.mjs';
 
 const root='/laboratorio/';
 const insight=bookingInsights();
@@ -263,9 +264,10 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
     const publicAlias=/^p\/([a-z0-9][a-z0-9-]{2,28})$/.exec(path.slice(root.length))?.[1];
     const publicProfile=/^sede\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,35})\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,35})$/.exec(path.slice(root.length));
     const newsletter=/^iscrizione\/([a-zA-Z0-9][a-zA-Z0-9_-]{0,35})(?:\/(conferma|disiscrizione))?$/.exec(path.slice(root.length));
+    const eventPath=path.slice(root.length)==='eventi';
     const match=/^campagna\/([a-zA-Z0-9_-]{1,36})(\/immagine\.jpg|\/richiesta)?$/.exec(path.slice(root.length));
     const action=path.startsWith(root+'api/') ? path.slice((root+'api/').length).split('/') : [];
-    if (!match && !action.length && !publicAlias && !publicProfile && !newsletter) return bad('Pagina non trovata.',404);
+    if (!match && !action.length && !publicAlias && !publicProfile && !newsletter && !eventPath) return bad('Pagina non trovata.',404);
     if (request.method!=='GET' && request.headers.get('origin')!==url.origin) return bad('Origine non autorizzata.',403);
     const token=request.headers.get('cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(cookie+'='))?.slice(cookie.length+1);
     const client=studioBackend(bindings,runtimeKey,{session:token && decodeURIComponent(token),jwt,diagnostics});
@@ -309,6 +311,22 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
         return await system(row('studio-contacts',contactId),{method:'PATCH',data:{data:{payload:JSON.stringify(payload)}}});
       }
     }
+    const trackAnalytics=(type,event)=>{
+      if(!bindings?.DB)return Promise.resolve();
+      return incrementAnalytics(bindings.DB,{...event,type}).catch(()=>{});
+    };
+    if (eventPath) {
+      if(request.method!=='POST')return bad('Metodo non consentito.',405);
+      const data=await body(1200);
+      if(data.tipo!=='clic'||!safeID(data.campagna))return json({ok:true},202);
+      const stored=await get('studio-campaigns',data.campagna);
+      const item=stored&&unpack(stored);
+      if(!stored||!activePublished(item))return json({ok:true},202);
+      const channel=insight.source(data.canale);
+      const variant=item.compare&&['experience','savings'].includes(data.variante)?data.variante:'';
+      await trackAnalytics('clicks',{studio:stored.studio,campaignId:item.id,profileId:item.profileId??'',channel,variant});
+      return json({ok:true},202);
+    }
 
     if (publicProfile && request.method==='GET') {
       const [,studio,profileId]=publicProfile;
@@ -321,7 +339,10 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       const {rows}=await system(row('studio-campaigns')+query({studio:[studio]},limit,null,true,(number-1)*limit));
       if(!rows.length&&number>1)return bad('Pagina non trovata.',404);
       const items=rows.map(unpack).filter(item=>item.profileId===profileId&&activePublished(item));
-      return profileIndex(profile.name,items,path,number,rows.length===limit&&number<99,insight.source(url.searchParams.get('canale')),canonicalOrigin+path);
+      const source=insight.source(url.searchParams.get('canale'));
+      const response=profileIndex(profile.name,items,path,number,rows.length===limit&&number<99,source,canonicalOrigin+path,profileId);
+      await trackAnalytics('views',{studio,campaignId:'',profileId,channel:source,variant:''});
+      return response;
     }
     if (publicAlias && request.method==='GET') {
       const row=await get('studio-workspaces','legacy-'+publicAlias);
@@ -329,7 +350,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       if (!alias || !safeID(alias.teamId)) return bad('Pagina non trovata.',404);
       const {rows}=await system(db+'studio-campaigns/rows'+query({studio:[alias.teamId]},100));
       const items=rows.map(unpack).filter(item=>!item.profileId&&activePublished(item));
-      return campaignIndex(alias.name,items,canonicalOrigin+root+'p/'+encodeURIComponent(publicAlias));
+      return campaignIndex(alias.name,items,canonicalOrigin+root+'p/'+encodeURIComponent(publicAlias),insight.source(url.searchParams.get('canale')));
     }
     if (newsletter) {
       const [,publicId,newsletterAction]=newsletter;
@@ -408,7 +429,9 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
         const disclosure=bookingDisclosure(notice);
         const source=insight.source(url.searchParams.get('canale'));
         if(submitting)return booking(item,data.studio,await body(6000),source,variant?.id,disclosure,add,
-          {alert:workspaceInfo?.requestAlert,send:(to,subject,text)=>sendEmail(bindings,to,subject,text)});
+          {alert:workspaceInfo?.requestAlert,send:(to,subject,text)=>sendEmail(bindings,to,subject,text),
+            onCreated:()=>trackAnalytics('submissions',{studio:data.studio,campaignId:item.id,profileId:item.profileId??'',channel:source,variant:variant?.id??''})});
+        await trackAnalytics('views',{studio:data.studio,campaignId:item.id,profileId:item.profileId??'',channel:source,variant:variant?.id??''});
         return publicCampaign(item,source,variant,disclosure);
       }
       return bad('Operazione non disponibile.',404);
@@ -676,9 +699,31 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
         item.updatedAt,'La revisione è cambiata. Riapri la campagna.');
       return json(reviewRecord(unpack(saved),config,account.$id));
     }
+    if(part==='statistiche'){
+      if(!itemId&&request.method==='GET'){
+        const profileId=url.searchParams.get('profilo')??'';
+        if(profileId&&!validProfile(profileId))return bad('Profilo non disponibile.',404);
+        return json(await workspaceAnalyticsSummary(bindings?.DB,id,{profileId,allowedProfiles:scoped?assigned:null}));
+      }
+      if(!itemId)return bad('Metodo non consentito.',405);
+      if(request.method==='GET'){
+        const stored=await get('studio-campaigns',itemId);
+        const item=stored&&stored.studio===id?unpack(stored):null;
+        if(!item||!allowed(item.profileId))return bad('Campagna non trovata.',404);
+        return json(await campaignAnalyticsSummary(bindings?.DB,id,itemId));
+      }
+      if(request.method==='DELETE'){
+        if(!manager)return bad('Azzeramento riservato al titolare o all’amministratore.',403);
+        const stored=await get('studio-campaigns',itemId);
+        const item=stored&&stored.studio===id?unpack(stored):null;
+        if(!item)return bad('Campagna non trovata.',404);
+        const cleared=await clearCampaignAnalytics(bindings?.DB,id,itemId);
+        return json({cleared});
+      }
+      return bad('Metodo non consentito.',405);
+    }
     if(business.limited(access)&&!(
       access==='operator'&&['richieste','responsabili'].includes(part)))return bad('Permessi insufficienti.',403);
-
     if(part==='profili'&&itemId&&request.method==='PUT'){
       if(!manager)return bad('Profili riservati al titolare o all’amministratore.',403);
       const data=await body(113000);
@@ -1188,9 +1233,11 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       const profileId=url.searchParams.get('profilo');
       if(!validProfile(profileId))return bad('Profilo non disponibile.',404);
       const {items:campaigns,next}=await visibleRows('studio-campaigns',10,offset,false,matchesProfile(profileId));
+      const totals=bindings?.DB?await campaignTotalsMap(bindings.DB,id,scoped?assigned:null):null;
       const items=campaigns.map(item=>{
         const {title,status,updatedAt,id:campaign,input,legacy}=item;
-        return {id:campaign,title,status,updatedAt,profileId:item.profileId,profileName:item.profileName,reviewState:reviewState(item),channel:input?.channel??legacy?.channel??'',editorialDate:input?.editorialDate??legacy?.editorial_date??''};
+        const analytics=totals&&['published','archived'].includes(status)?totals[campaign]??{views:0,clicks:0,submissions:0,conversion:0}:undefined;
+        return {id:campaign,title,status,updatedAt,profileId:item.profileId,profileName:item.profileName,reviewState:reviewState(item),channel:input?.channel??legacy?.channel??'',editorialDate:input?.editorialDate??legacy?.editorial_date??'',...(analytics?{analytics}:{})};
       });
       return json(url.searchParams.get('pagina')==='1'?{items,next}:items);
     }
@@ -1338,19 +1385,21 @@ function publicCampaign(item,source,variant,disclosure) {
   const formAction=root+'campagna/'+item.id+'/richiesta'+(tags.size?'?'+escape(tags.toString()):'');
   const privacy=`<p id="request-privacy" class="hint">${escape(disclosure.text)}${disclosure.url?
     ` <a href="${escape(disclosure.url)}" target="_blank" rel="noopener noreferrer">Apri l’informativa sulla privacy</a>`:''}</p>`;
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title>${meta}<link rel="canonical" href="${escape(canonical)}"><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"${presentation}><main><p class="eyebrow">${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${formAction}"><h2>${escape(item.profileAction||heading)}</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>${escape(label)}<textarea name="note" maxlength="800" placeholder="${escape(placeholder)}"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div>${privacy}<input type="hidden" name="noticeVersion" value="${disclosure.version}"><label class="inline"><input name="consent" type="checkbox" aria-describedby="request-privacy" required> ${requestConsentLabel}</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
+  const tracking=` data-analytics-page="campagna" data-analytics-campaign="${escape(item.id)}" data-analytics-channel="${escape(source)}"${variant?` data-analytics-variant="${escape(variant.id)}"`:''}`;
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title>${meta}<link rel="canonical" href="${escape(canonical)}"><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"${presentation}${tracking}><main><p class="eyebrow">${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${formAction}"><h2>${escape(item.profileAction||heading)}</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>${escape(label)}<textarea name="note" maxlength="800" placeholder="${escape(placeholder)}"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div>${privacy}<input type="hidden" name="noticeVersion" value="${disclosure.version}"><label class="inline"><input name="consent" type="checkbox" aria-describedby="request-privacy" required> ${requestConsentLabel}</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form>`:''}</main><script src="${root}studio.js" defer></script></body></html>`,{headers:htmlHeaders});
 }
 
-function campaignIndex(name,items,canonical='') {
+function campaignIndex(name,items,canonical='',source='direct') {
   const title=name||'Campagne attive';
   const canonicalLink=canonical?`<link rel="canonical" href="${escape(canonical)}">`:'';
   const meta=socialMeta({title:title+' · Studio55',
     description:`Campagne e offerte attive di ${title}.`,url:canonical});
-  const cards=items.map(item=>`<article id="campagna-${escape(item.id)}" class="card"><h2><a href="${root}campagna/${escape(item.id)}">${escape(item.title)}</a></h2>${item.image?`<img src="${root}campagna/${escape(item.id)}/immagine.jpg" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p></article>`).join('');
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Studio55</title>${meta}${canonicalLink}<link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"><main><h1>${escape(title)}</h1>${cards||'<p>Nessuna campagna attiva.</p>'}</main></body></html>`,{headers:htmlHeaders});
+  const channel=source==='direct'?'':'canale='+encodeURIComponent(source);
+  const cards=items.map(item=>`<article id="campagna-${escape(item.id)}" class="card"><h2><a data-analytics-campaign="${escape(item.id)}" href="${root}campagna/${escape(item.id)}${channel?'?'+escape(channel):''}">${escape(item.title)}</a></h2>${item.image?`<img src="${root}campagna/${escape(item.id)}/immagine.jpg" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p></article>`).join('');
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Studio55</title>${meta}${canonicalLink}<link rel="stylesheet" href="${root}studio.css"><body class="public studio-app" data-analytics-page="alias" data-analytics-channel="${escape(source)}"><main><h1>${escape(title)}</h1>${cards||'<p>Nessuna campagna attiva.</p>'}</main><script src="${root}studio.js" defer></script></body></html>`,{headers:htmlHeaders});
 }
 
-function profileIndex(name,items,path,page,more,source,canonical='') {
+function profileIndex(name,items,path,page,more,source,canonical='',profileId='') {
   const channel=source==='direct'?'':'canale='+encodeURIComponent(source);
   const pageLink=number=>escape(path+'?pagina='+number+(channel?'&'+channel:''));
   const canonicalLink=canonical?`<link rel="canonical" href="${escape(canonical)}">`:'';
@@ -1359,12 +1408,12 @@ function profileIndex(name,items,path,page,more,source,canonical='') {
   const cards=items.map(item=>{
     const href=root+'campagna/'+escape(item.id);
     const teaser=clean(item.copy,190);
-    return `<article class="card"><h2><a href="${href}${channel?'?'+channel:''}">${escape(item.title)}</a></h2>${item.image?`<img src="${href}/immagine.jpg" loading="lazy" alt="">`:''}<p>${escape(teaser)}${teaser.length<(item.copy?.length??0)?'…':''}</p></article>`;
+    return `<article class="card"><h2><a data-analytics-campaign="${escape(item.id)}" href="${href}${channel?'?'+channel:''}">${escape(item.title)}</a></h2>${item.image?`<img src="${href}/immagine.jpg" loading="lazy" alt="">`:''}<p>${escape(teaser)}${teaser.length<(item.copy?.length??0)?'…':''}</p></article>`;
   });
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(name)} · Campagne</title>${meta}${canonicalLink}<link rel="stylesheet" href="${root}studio.css"><body class="public studio-app profile-index"><main><header><p class="eyebrow">Campagne e offerte</p><h1>${escape(name)}</h1></header>${cards.length?`<div class="profile-index-grid">${cards.join('')}</div>`:'<p>Nessuna campagna attiva in questa pagina.</p>'}${page>1||more?`<nav aria-label="Pagine delle campagne">${page>1?`<a href="${pageLink(page-1)}">Pagina precedente</a>`:''}${more?`<a href="${pageLink(page+1)}">Pagina successiva</a>`:''}</nav>`:''}</main></body></html>`,{headers:htmlHeaders});
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(name)} · Campagne</title>${meta}${canonicalLink}<link rel="stylesheet" href="${root}studio.css"><body class="public studio-app profile-index" data-analytics-page="profilo"${profileId?` data-analytics-profile="${escape(profileId)}"`:''} data-analytics-channel="${escape(source)}"><main><header><p class="eyebrow">Campagne e offerte</p><h1>${escape(name)}</h1></header>${cards.length?`<div class="profile-index-grid">${cards.join('')}</div>`:'<p>Nessuna campagna attiva in questa pagina.</p>'}${page>1||more?`<nav aria-label="Pagine delle campagne">${page>1?`<a href="${pageLink(page-1)}">Pagina precedente</a>`:''}${more?`<a href="${pageLink(page+1)}">Pagina successiva</a>`:''}</nav>`:''}</main><script src="${root}studio.js" defer></script></body></html>`,{headers:htmlHeaders});
 }
 
-async function booking(item,studio,data,source,variant,disclosure,add,{alert,send}={}) {
+async function booking(item,studio,data,source,variant,disclosure,add,{alert,send,onCreated}={}) {
   const name=clean(data.name,100);
   const email=clean(data.email,254).toLowerCase();
   const note=clean(data.note,800);
@@ -1386,6 +1435,7 @@ async function booking(item,studio,data,source,variant,disclosure,add,{alert,sen
   } catch (error) {
     if (error.status!==409) throw error;
   }
+  if(created&&typeof onCreated==='function')try{await onCreated();}catch{}
   if(created&&alert?.enabled===true&&typeof send==='function'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(alert.email??''))){
     try {
       const title=String(item.title??'').replace(/[\r\n]+/g,' ').trim().slice(0,120);
