@@ -77,7 +77,7 @@ test('the service worker caches the new revision and notifies clients when an ol
     ['/laboratorio/','/laboratorio/manifest.webmanifest','/laboratorio/studio.css','/laboratorio/studio.js']);
   assert.equal(update.messages.length,0);
   await dispatch(update,'activate');
-  assert.deepEqual(update.messages,[{type:'studio55-update-ready',revision:'revB',cache:'studio55-native-revB',previous:['studio55-native-revA']}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(update.messages)),[{type:'studio55-update-ready',revision:'revB',cache:'studio55-native-revB',previous:['studio55-native-revA']}]);
   assert.equal(update.cacheStore.has('studio55-native-revA'),true);
 
   const first=workerHarness();
