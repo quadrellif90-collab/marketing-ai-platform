@@ -452,6 +452,19 @@
               <p id="session-status" role="status"></p>
             </div>
           </details>
+          <details id="diagnostics-settings" hidden><summary>Diagnostica</summary>
+            <div class="flow">
+              <div class="section-title"><h4>Stato del servizio</h4><p id="diagnostics-service-status" role="status">Caricamento…</p></div>
+              <div class="actions"><button type="button" id="diagnostics-refresh" class="quiet">Aggiorna</button><button type="button" id="diagnostics-clear" class="quiet">Svuota registro</button></div>
+              <div id="diagnostics-filters" class="pair">
+                <label>Categoria<select id="diagnostics-category"><option value="">Tutte</option></select></label>
+                <label>Stato<select id="diagnostics-status-filter"><option value="">Tutti</option></select></label>
+                <label>Periodo<select id="diagnostics-period"><option value="1">Ultime 24 ore</option><option value="7">Ultimi 7 giorni</option><option value="30" selected>Ultimi 30 giorni</option></select></label>
+              </div>
+              <p id="diagnostics-summary" role="status"></p>
+              <div id="diagnostics-list"></div>
+            </div>
+          </details>
           <details><summary>Uso offline</summary>
             <p>La copia cifrata si apre per 7 giorni dall’ultima verifica dei permessi online. Le bozze in coda restano sul dispositivo fino alla sincronizzazione.</p>
             <label>Passphrase offline<input id="vault-passphrase" type="password" minlength="12" placeholder="Almeno 12 caratteri"></label>

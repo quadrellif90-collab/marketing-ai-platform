@@ -26,6 +26,7 @@ import { catalogImport } from './catalog-import.mjs';
 import { catalogImportBrowser } from './catalog-import-browser.mjs';
 import { catalogReaderAsset } from './catalog-readers.mjs';
 import { canonicalOrigin } from './canonical.mjs';
+import { clearDiagnostics, listDiagnostics } from './studio-diagnostics.mjs';
 
 const root='/laboratorio/';
 const insight=bookingInsights();
@@ -527,6 +528,19 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
         'Questo è un messaggio di prova per l’avviso delle nuove richieste di Studio55.\n\nApri Richieste: '+canonicalOrigin+root+'?pannello=richieste');
       return json({sent:Boolean(result.sent),...(!result.sent?{message:result.reason==='unconfigured'?
         'Resend non è configurato sul servizio.':'Invio di prova non riuscito. Controlla l’indirizzo o riprova.'}:{})});
+    }
+    if(part==='diagnostica'&&!itemId){
+      if(!manager)return bad('Impostazioni riservate al titolare o all’amministratore.',403);
+      const revision=/^[a-f0-9]{7,40}$/.test(bindings.APP_REVISION??'')?bindings.APP_REVISION:'local';
+      if(request.method==='DELETE'){
+        const cleared=bindings.DB?await clearDiagnostics(bindings.DB):0;
+        return json({cleared});
+      }
+      if(request.method==='GET'){
+        const entries=bindings.DB?await listDiagnostics(bindings.DB):[];
+        return json({status:'ok',revision,entries});
+      }
+      return bad('Metodo non consentito.',405);
     }
     if(part==='organizzazione' && request.method==='PUT'){
       if(!manager)return bad('Impostazioni riservate al titolare o all’amministratore.',403);

@@ -1,10 +1,15 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
 
 export const readinessPath='/_internal/readiness';
+export const diagnosticsKind='studio-diagnostics';
+export const diagnosticsRetentionDays=30;
+export const diagnosticsMaxEntries=200;
 const recent=[];
 const headers={'cache-control':'no-store','x-content-type-options':'nosniff'};
 const tokenFormat=/^[A-Za-z0-9_-]{43}$/;
 const revisionName=value=>/^[a-f0-9]{7,40}$/.test(value??'')?value:'local';
+const categories=new Set(['readiness','health','mcp','journal','auth','studio-api','public-request','public-campaign','shell','other']);
+const dependencies=new Set(['auth','tables','other']);
 const json=(value,status=200)=>Response.json(value,{status,headers});
 const limited=promise=>{
   let timer;
@@ -25,9 +30,49 @@ function routeGroup(path){
   return 'shell';
 }
 
-export function observeStudio(path,revision){
+export async function pruneDiagnostics(db){
+  const cutoff=new Date(Date.now()-diagnosticsRetentionDays*86400000).toISOString();
+  await db.prepare('DELETE FROM studio_rows WHERE kind = ? AND created_at < ?').bind(diagnosticsKind,cutoff).run();
+  await db.prepare('DELETE FROM studio_rows WHERE kind = ? AND id NOT IN (SELECT id FROM studio_rows WHERE kind = ? ORDER BY created_at DESC, id DESC LIMIT ?)')
+    .bind(diagnosticsKind,diagnosticsKind,diagnosticsMaxEntries).run();
+}
+
+export async function saveDiagnostic(db,incident){
+  const payload={reference:incident.id,when:incident.when,category:incident.category,status:incident.status,
+    revision:incident.revision,elapsedMs:incident.elapsedMs};
+  if(incident.dependency)payload.dependency=incident.dependency;
+  if(Number.isInteger(incident.upstreamStatus))payload.upstreamStatus=incident.upstreamStatus;
+  await db.prepare('INSERT INTO studio_rows (kind,id,studio,payload,created_at,updated_at) VALUES (?,?,?,?,?,?)')
+    .bind(diagnosticsKind,incident.id,null,JSON.stringify(payload),incident.when,incident.when).run();
+  await pruneDiagnostics(db);
+}
+
+export async function listDiagnostics(db){
+  await pruneDiagnostics(db);
+  const result=await db.prepare('SELECT id,payload,created_at FROM studio_rows WHERE kind = ? ORDER BY created_at DESC, id DESC LIMIT ?')
+    .bind(diagnosticsKind,diagnosticsMaxEntries).all();
+  return (result?.results??[]).map(row=>{
+    let payload={};
+    try{payload=JSON.parse(row.payload);}catch{payload={};}
+    const status=Number.isInteger(payload.status)&&payload.status>=400&&payload.status<=599?payload.status:500;
+    const elapsed=Number.isFinite(payload.elapsedMs)&&payload.elapsedMs>=0?Math.round(payload.elapsedMs):0;
+    const dependency=dependencies.has(payload.dependency)?payload.dependency:null;
+    const upstream=Number.isInteger(payload.upstreamStatus)&&payload.upstreamStatus>=400&&payload.upstreamStatus<=599?payload.upstreamStatus:null;
+    return {id:String(row.id),when:typeof payload.when==='string'?payload.when:row.created_at,
+      category:categories.has(payload.category)?payload.category:'shell',status,revision:revisionName(payload.revision),elapsedMs:elapsed,
+      ...(dependency?{dependency}:{}),...(upstream?{upstreamStatus}:{})};
+  });
+}
+
+export async function clearDiagnostics(db){
+  const result=await db.prepare('DELETE FROM studio_rows WHERE kind = ?').bind(diagnosticsKind).run();
+  return Number(result?.meta?.changes??0);
+}
+
+export function observeStudio(path,revision,{DB}={}){
   const started=performance.now();
-  let dependency,upstreamStatus;
+  let dependency,upstreamStatus,pending=Promise.resolve();
+  const category=routeGroup(path);
   return {
     dependencyFailure(resource,status){
       dependency=resource==='auth'?'auth':resource==='tables'?'tables':'other';
@@ -36,13 +81,17 @@ export function observeStudio(path,revision){
     complete(response){
       if(response.status<500&&response.status!==429)return response;
       const id=randomUUID();
-      recent.push({id,when:new Date().toISOString(),route:routeGroup(path),status:response.status,
-        revision:revisionName(revision),elapsedMs:Math.round(performance.now()-started),dependency,upstreamStatus});
+      const incident={id,when:new Date().toISOString(),route:category,category,status:response.status,
+        revision:revisionName(revision),elapsedMs:Math.round(performance.now()-started),
+        ...(dependency?{dependency}:{}),...(upstreamStatus!==undefined?{upstreamStatus}:{})};
+      recent.push(incident);
       if(recent.length>32)recent.shift();
+      if(DB)pending=pending.then(()=>saveDiagnostic(DB,incident)).catch(()=>{});
       const responseHeaders=new Headers(response.headers);
       responseHeaders.set('x-studio55-incident',id);
       return new Response(response.body,{status:response.status,headers:responseHeaders});
-    }
+    },
+    async settle(){await pending;}
   };
 }
 

@@ -256,6 +256,107 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     await loadSessions();
     notice(result.revoked?'Uscita dagli altri dispositivi completata.':'Nessun altro dispositivo collegato.');
   });
+  const diagnosticsSettings=get('diagnostics-settings');
+  const diagnosticLabels={readiness:'Controllo',health:'Salute',mcp:'MCP',journal:'Giornale',auth:'Accesso',
+    'studio-api':'API Studio','public-request':'Modulo pubblico','public-campaign':'Pagina pubblica',shell:'Guscio',other:'Altro'};
+  let diagnosticsEntries=[], diagnosticsVersion=0;
+  const diagnosticOption=(select,label,value)=>{const node=el('option',label,select);node.value=value;return node;};
+  function clearDiagnosticsView(){
+    diagnosticsVersion++;
+    diagnosticsEntries=[];
+    get('diagnostics-list').replaceChildren();
+    get('diagnostics-summary').textContent='';
+    get('diagnostics-service-status').textContent='';
+  }
+  function fillDiagnosticFilters(){
+    const categorySelect=get('diagnostics-category');
+    const categoryCurrent=categorySelect.value;
+    const categories=[...new Set(diagnosticsEntries.map(item=>item.category))].sort();
+    categorySelect.replaceChildren(diagnosticOption(categorySelect,'Tutte',''));
+    for(const category of categories)diagnosticOption(categorySelect,diagnosticLabels[category]??category,category);
+    categorySelect.value=categories.includes(categoryCurrent)?categoryCurrent:'';
+    const statusSelect=get('diagnostics-status-filter');
+    const statusCurrent=statusSelect.value;
+    const statuses=[...new Set(diagnosticsEntries.map(item=>String(item.status)))].sort((a,b)=>Number(a)-Number(b));
+    statusSelect.replaceChildren(diagnosticOption(statusSelect,'Tutti',''));
+    for(const status of statuses)diagnosticOption(statusSelect,status,status);
+    statusSelect.value=statuses.includes(statusCurrent)?statusCurrent:'';
+  }
+  function renderDiagnostics(){
+    const list=get('diagnostics-list');list.replaceChildren();
+    const category=get('diagnostics-category').value;
+    const status=get('diagnostics-status-filter').value;
+    const days=Number(get('diagnostics-period').value)||30;
+    const cutoff=Date.now()-days*86400000;
+    const filtered=diagnosticsEntries.filter(item=>
+      (!category||item.category===category)&&
+      (!status||String(item.status)===status)&&
+      (!Number.isFinite(Date.parse(item.when))||Date.parse(item.when)>=cutoff));
+    const total=diagnosticsEntries.length,shown=filtered.length;
+    get('diagnostics-summary').textContent=total?(shown===1?'1 errore visualizzato':shown+' errori visualizzati')+' su '+total:'';
+    if(!filtered.length){el('p','Nessun errore registrato.',list);return;}
+    for(const item of filtered){
+      const entry=el('details',undefined,list);entry.className='diagnostics-entry';
+      const head=el('summary',undefined,entry);
+      el('strong',String(item.status)+' · '+(diagnosticLabels[item.category]??item.category),head);
+      el('span',(iso(item.when)||item.when||'—')+' · #'+String(item.id??'').slice(0,8)+' · '+String(item.elapsedMs??0)+' ms',head);
+      const detail=el('div',undefined,entry);detail.className='diagnostic-detail';
+      const fields=[
+        ['Riferimento',item.id??'—'],
+        ['Data e ora',iso(item.when)||item.when||'—'],
+        ['Categoria',diagnosticLabels[item.category]??item.category??'—'],
+        ['Stato',item.status??'—'],
+        ['Revisione',item.revision??'—'],
+        ['Durata',String(item.elapsedMs??0)+' ms'],
+        ['Dipendenza',item.dependency??'—'],
+        ['Stato a monte',item.upstreamStatus??'—']
+      ];
+      for(const [label,value] of fields)el('p',label+': '+value,detail);
+    }
+  }
+  async function loadDiagnostics(){
+    const company=studio;
+    if(!business.managers.includes(company?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    const version=++diagnosticsVersion;
+    get('diagnostics-service-status').textContent='Caricamento…';
+    try{
+      const data=await api('aziende/'+company.id+'/diagnostica');
+      if(studio!==company||version!==diagnosticsVersion||!diagnosticsSettings.open)return;
+      diagnosticsEntries=Array.isArray(data.entries)?data.entries:[];
+      get('diagnostics-service-status').textContent='Servizio operativo'+(data.revision?' · revisione '+String(data.revision).slice(0,12):'');
+      fillDiagnosticFilters();
+      renderDiagnostics();
+    }catch(error){
+      if(studio===company&&version===diagnosticsVersion){
+        diagnosticsEntries=[];
+        get('diagnostics-service-status').textContent='Stato del servizio non disponibile.';
+        get('diagnostics-summary').textContent='';
+        get('diagnostics-list').replaceChildren(el('p','Nessun errore registrato.'));
+      }
+      throw error;
+    }
+  }
+  function displayDiagnostics(){
+    const editable=business.managers.includes(studio?.role)&&!offlineSnapshot();
+    diagnosticsSettings.hidden=!editable;
+    clearDiagnosticsView();
+    if(editable&&diagnosticsSettings.open)loadDiagnostics().catch(error=>notice(error.message,true));
+  }
+  diagnosticsSettings.addEventListener('toggle',()=>{
+    if(diagnosticsSettings.open)loadDiagnostics().catch(error=>notice(error.message,true));
+  });
+  for(const id of ['diagnostics-category','diagnostics-status-filter','diagnostics-period'])
+    get(id).addEventListener('change',renderDiagnostics);
+  bind(get('diagnostics-refresh'),'click',loadDiagnostics);
+  bind(get('diagnostics-clear'),'click',async()=>{
+    if(!confirm('Svuotare il registro degli errori di servizio?'))return;
+    const company=studio;
+    if(!business.managers.includes(company?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    const result=await api('aziende/'+company.id+'/diagnostica','DELETE');
+    if(studio!==company)return;
+    await loadDiagnostics();
+    notice(result.cleared?'Registro svuotato: '+result.cleared+' voci rimosse.':'Registro già vuoto.');
+  });
   const sourceSettings=sourceBrowser({get,el,bind,button,api,workspace:()=>studio,
     manages:()=>business.managers.includes(studio?.role),online:()=>!offlineSnapshot(),sources,
     async save(){
@@ -1521,7 +1622,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(!offline)await api('auth/logout','POST',{});
     showRegistration(false);
     workspaceVersion++;historyVersion++;requestVersion++;accessibleCompanies=[];studio=null;vault=null;account=null;offline=false;
-    workspaceVerifiedAt=0;clearTimeout(offlineTimer);ai.reset();reset();visible(false);clearSessions();await displayBrand();
+    workspaceVerifiedAt=0;clearTimeout(offlineTimer);ai.reset();reset();visible(false);clearSessions();clearDiagnosticsView();await displayBrand();
   });
   bind(get('new-workspace'),'click',()=>{get('workspace-form').hidden=false;get('workspace-form').elements.name.focus();});
   bind(get('cancel-workspace'),'click',()=>{get('workspace-form').hidden=true;});
@@ -1657,7 +1758,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       section.tabIndex=-1;
       section.focus();
     }
-    if(panel==='prefs'){sourceSettings.load();displayRequestNotice();displayRequestAlert();displaySecurity();renderSync();await ai.loadModels();}
+    if(panel==='prefs'){sourceSettings.load();displayRequestNotice();displayRequestAlert();displaySecurity();displayDiagnostics();renderSync();await ai.loadModels();}
     if(panel==='portfolio')await teamUI.portfolio();else if(panel==='approvals')await teamUI.approvals();else if(panel==='today')renderToday();else if(panel==='assistant'){await ai.load().catch(()=>{});await assistant.load();}else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   for(const name of ['startsDate','endsDate'])brief.elements[name].addEventListener('change',()=>{scheduleEdited=true;});

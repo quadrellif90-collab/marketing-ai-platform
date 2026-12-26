@@ -22,33 +22,37 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const revision = env.APP_REVISION ?? 'local';
-    const diagnostics = observeStudio(url.pathname, revision);
-    const done = response => diagnostics.complete(response);
+    const diagnostics = observeStudio(url.pathname, revision, { DB: env.DB });
+    const done = async response => {
+      const completed = diagnostics.complete(response);
+      await diagnostics.settle();
+      return completed;
+    };
     try {
       if (url.pathname === '/health' && ['GET', 'HEAD'].includes(request.method)) {
-        return done(Response.json({ status: 'ok', version: releaseVersion, revision }, { headers: noStore }));
+        return await done(Response.json({ status: 'ok', version: releaseVersion, revision }, { headers: noStore }));
       }
-      if (url.pathname === readinessPath) return done(await studioReadiness(request, env));
+      if (url.pathname === readinessPath) return await done(await studioReadiness(request, env));
       if (url.pathname === '/mcp') {
-        return done(await nativeMcp(request,
+        return await done(await nativeMcp(request,
           (path, token) => nativeStudio(new Request(url.origin + '/laboratorio/api/' + path), env, undefined, token, diagnostics),
           { tokenPattern: mcpToken }));
       }
       if (['GET', 'HEAD'].includes(request.method) && ['/icon-192.png', '/icon-512.png', '/manifest.webmanifest'].includes(url.pathname)) {
         const asset = pwaAsset(url.pathname, revision);
-        if (asset) return done(asset);
+        if (asset) return await done(asset);
       }
       const handoff = studioHandoff(request, canonicalOrigin);
-      if (handoff) return done(handoff);
+      if (handoff) return await done(handoff);
       const result = await nativeStudio(request, env, undefined, undefined, diagnostics);
-      if (result) return result;
+      if (result) return await done(result);
       if (env.ASSETS) {
         const asset = await env.ASSETS.fetch(request);
         if (asset && asset.status !== 404) return asset;
       }
-      return done(Response.json({ error: 'Pagina non trovata.' }, { status: 404, headers: noStore }));
+      return await done(Response.json({ error: 'Pagina non trovata.' }, { status: 404, headers: noStore }));
     } catch {
-      return done(Response.json({ error: 'Servizio temporaneamente non disponibile. Riprova tra poco.' }, { status: 503, headers: noStore }));
+      return await done(Response.json({ error: 'Servizio temporaneamente non disponibile. Riprova tra poco.' }, { status: 503, headers: noStore }));
     }
   }
 };

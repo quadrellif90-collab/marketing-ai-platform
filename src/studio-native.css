@@ -403,3 +403,18 @@
 @media (max-width: 860px) {
   .studio-app:has(#workspace-panels:not([hidden])) .update-banner { bottom: calc(9rem + env(safe-area-inset-bottom)); }
 }
+.studio-app .diagnostics-entry {
+  padding: .55rem 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.studio-app .diagnostics-entry summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .3rem .75rem;
+  align-items: baseline;
+  cursor: pointer;
+}
+.studio-app .diagnostics-entry summary span { color: var(--muted); font-size: .88rem; }
+.studio-app .diagnostic-detail { padding: .35rem 0 .6rem; }
+.studio-app .diagnostic-detail p { margin: .2rem 0; color: var(--muted); }
