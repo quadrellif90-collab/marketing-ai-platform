@@ -13,14 +13,14 @@ export async function checkStudioReadiness(origin,token,revision){
   const result=await response.json().catch(()=>({}));
   if((revision&&revision!==result.revision)||!response.ok||result.status!=='ready'||result.auth!=='reachable'||result.tables!=='reachable'){
     const status=value=>value==='reachable'?value:'unavailable';
-    throw Error('Studio55 readiness failed (HTTP '+response.status+', Auth '+status(result.auth)+', TablesDB '+status(result.tables)+').');
+    throw Error('Studio55 readiness failed (HTTP '+response.status+', Auth '+status(result.auth)+', Database '+status(result.tables)+').');
   }
   return result;
 }
 
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
   try {
-    const result=await checkStudioReadiness(process.env.APPWRITE_STUDIO_ORIGIN??'https://studio55.fra.appwrite.run',
+    const result=await checkStudioReadiness(process.env.STUDIO55_ORIGIN??process.env.APPWRITE_STUDIO_ORIGIN??'https://studio55-cloud.quadrellif90.workers.dev',
       process.env.STUDIO55_MONITOR_TOKEN,process.argv[2]);
     console.log(JSON.stringify(result,null,2));
   }catch(error){console.error(error.message);process.exitCode=1;}

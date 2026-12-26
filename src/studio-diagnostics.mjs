@@ -6,6 +6,12 @@ const headers={'cache-control':'no-store','x-content-type-options':'nosniff'};
 const tokenFormat=/^[A-Za-z0-9_-]{43}$/;
 const revisionName=value=>/^[a-f0-9]{7,40}$/.test(value??'')?value:'local';
 const json=(value,status=200)=>Response.json(value,{status,headers});
+const limited=promise=>{
+  let timer;
+  return Promise.race([promise,new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(Error('Dependency timeout')),3500);
+  })]).finally(()=>clearTimeout(timer));
+};
 
 function routeGroup(path){
   if(path===readinessPath)return 'readiness';
@@ -49,7 +55,18 @@ export async function studioReadiness(request,bindings,runtimeKey){
   const endpoint=bindings.APPWRITE_FUNCTION_API_ENDPOINT?.replace(/\/$/,'');
   const project=bindings.APPWRITE_FUNCTION_PROJECT_ID;
   let auth='unavailable',tables='unavailable';
-  if(endpoint&&project){
+  if(bindings.DB){
+    const probe=async(sql,value)=>{
+      const statement=bindings.DB.prepare(sql);
+      if(!statement||typeof statement.bind!=='function')return 'unavailable';
+      const result=await limited(statement.bind(value).all());
+      return result&&Array.isArray(result.results)?'reachable':'unavailable';
+    };
+    [auth,tables]=await Promise.all([
+      probe('SELECT id FROM studio_users WHERE id = ? LIMIT 1','studio55-readiness-probe').catch(()=>'unavailable'),
+      probe("SELECT id FROM studio_rows WHERE kind = 'studio-workspaces' AND id = ? LIMIT 1",'studio55-readiness-probe').catch(()=>'unavailable')
+    ]);
+  } else if(endpoint&&project){
     const backendHeaders={'X-Appwrite-Project':project};
     const options={headers:backendHeaders,redirect:'error',signal:AbortSignal.timeout(3500)};
     const probeAuth=async()=>{

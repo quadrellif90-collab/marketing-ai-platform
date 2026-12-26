@@ -8,12 +8,12 @@ const tools=[
 ];
 const validID=value=>typeof value==='string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,35}$/.test(value);
 
-export async function nativeMcp(request,studio) {
+export async function nativeMcp(request,studio,{tokenPattern=/^[\w-]+\.[\w-]+\.[\w-]+$/}={}) {
   const origin=request.headers.get('origin');
   if (origin && origin!==new URL(request.url).origin) return new Response(null,{status:403,headers});
   if (request.method!=='POST') return new Response(null,{status:405,headers:{...headers,allow:'POST'}});
-  const jwt=/^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/.exec(request.headers.get('authorization')??'')?.[1];
-  if (!jwt || jwt.length>4096) return new Response(null,{status:401,headers:{...headers,'www-authenticate':'Bearer'}});
+  const token=/^Bearer ([A-Za-z0-9._~-]{1,4096})$/.exec(request.headers.get('authorization')??'')?.[1];
+  if (!token || !tokenPattern.test(token)) return new Response(null,{status:401,headers:{...headers,'www-authenticate':'Bearer'}});
   const raw=await boundedText(request,16000);
   if (raw===null) return new Response(null,{status:413,headers});
   const json=value=>Response.json(value,{headers});
@@ -37,7 +37,7 @@ export async function nativeMcp(request,studio) {
       path='aziende/'+parameters.workspace_id+'/campagne'+(params.size?'?'+params:'');
     } else return fail(id,-32602,'Unknown tool or invalid workspace');
   }
-  const result=await studio(path,jwt);
+  const result=await studio(path,token);
   if (result.status===401) return new Response(null,{status:401,headers:{...headers,'www-authenticate':'Bearer'}});
   if (!result.ok && path==='me') return new Response(null,{status:result.status,headers});
   if (id===null) return new Response(null,{status:202,headers});

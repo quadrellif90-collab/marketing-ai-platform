@@ -2,8 +2,9 @@ import html from './src/studio-native.html';
 import css from './src/studio-native.css';
 import { readerAssets } from './cloud-assets/catalog-reader-assets.generated.mjs';
 import { nativeStudio, setStudioAssets } from './src/studio-native.mjs';
+import { nativeMcp } from './src/native-mcp.mjs';
 import { setCatalogReaderAssets } from './src/catalog-readers.mjs';
-import { observeStudio } from './src/studio-diagnostics.mjs';
+import { observeStudio, readinessPath, studioReadiness } from './src/studio-diagnostics.mjs';
 import { studioHandoff } from './src/studio-handoff.mjs';
 import { pwaAsset } from './src/presentation.mjs';
 
@@ -12,6 +13,7 @@ setCatalogReaderAssets(readerAssets);
 
 const releaseVersion = '0.6.0';
 const noStore = { 'cache-control': 'no-store' };
+const mcpToken = /^[0-9a-f]{64}$/;
 
 // Cloudflare Worker for Studio55: static assets come from the ASSETS binding,
 // everything under /laboratorio/ and /health is handled here.
@@ -24,6 +26,12 @@ export default {
     try {
       if (url.pathname === '/health' && ['GET', 'HEAD'].includes(request.method)) {
         return done(Response.json({ status: 'ok', version: releaseVersion, revision }, { headers: noStore }));
+      }
+      if (url.pathname === readinessPath) return done(await studioReadiness(request, env));
+      if (url.pathname === '/mcp') {
+        return done(await nativeMcp(request,
+          (path, token) => nativeStudio(new Request(url.origin + '/laboratorio/api/' + path), env, undefined, token, diagnostics),
+          { tokenPattern: mcpToken }));
       }
       if (['GET', 'HEAD'].includes(request.method) && ['/icon-192.png', '/icon-512.png', '/manifest.webmanifest'].includes(url.pathname)) {
         const asset = pwaAsset(url.pathname, revision);

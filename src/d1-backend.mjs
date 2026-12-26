@@ -480,7 +480,8 @@ export function d1Backend(bindings, { session, jwt, diagnostics } = {}) {
       return await route(path, method, data, missing);
     } catch (error) {
       if (error instanceof NativeError) throw error;
-      diagnostics?.dependencyFailure?.('tables');
+      const dependency=path==='/account'||path.startsWith('/account/')||path.startsWith('/teams')?'auth':'tables';
+      diagnostics?.dependencyFailure?.(dependency);
       throw fail(503, 'Servizio Studio55 temporaneamente non disponibile.' + (error?.message ? ' (' + String(error.message).slice(0, 140) + ')' : ''));
     }
   };
