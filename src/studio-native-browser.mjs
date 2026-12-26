@@ -1586,7 +1586,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   const publicLink=channel=>{
     if(get('visit-campaign').hidden)return '';
     const url=new URL(get('visit-campaign').getAttribute('href'),
-      location.hostname==='127.0.0.1'?'https://studio55.fra.appwrite.run':location.origin);
+      location.hostname==='127.0.0.1'?'https://studio55-cloud.quadrellif90.workers.dev':location.origin);
     if(channel&&Object.hasOwn(channels,channel))url.searchParams.set('canale',channel);
     return url.href;
   };

@@ -2,7 +2,7 @@
 
 **Marketing AI Platform**
 
-Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bellaria. L’applicazione gira sul Worker Cloudflare `studio55-cloud` con database Cloudflare D1 `studio55` (piano gratuito) per accesso, aziende, campagne e hosting. Appwrite resta l’archivio di lettura dei dati esportati.
+Piattaforma commerciale per più aziende. Il primo workspace è Spiaggia 55 Bellaria. L’applicazione gira sul Worker Cloudflare `studio55-cloud` con database Cloudflare D1 `studio55` (piano gratuito) per accesso, aziende, campagne e hosting. Appwrite resta l’archivio in sola lettura con i dati esportati. L’indirizzo canonico è `https://studio55-cloud.quadrellif90.workers.dev`: le vecchie rotte `/`, `/studio`, `/laboratorio` senza barra finale, `/p/:azienda`, `/media/campagne/:id.jpg` e `/media/campaigns/:id.jpg` reindirizzano al corrispondente `/laboratorio/...` del nuovo servizio; i link delle campagne pubblicate e quelli di condivisione usano questo indirizzo.
 
 - [Apri Studio55](https://studio55-cloud.quadrellif90.workers.dev/laboratorio/)
 - [Release ufficiali](https://github.com/quadrellif90-collab/marketing-ai-platform/releases)
@@ -87,7 +87,7 @@ Per provare il collegamento AI e il modello selezionato, usa **Prova motore test
 
 Su Windows x64, lo script [install-studio55-ai-windows.ps1](scripts/install-studio55-ai-windows.ps1) prepara Stable Diffusion CPU con un modello locale, [OpenDesign](https://open-design.ai/) e Ollama. Verifica gli SHA256 prima di installare. Esegui lo script da PowerShell nella cartella del repository. L’opzione `-DownloadOnly` salva prima i pacchetti verificati. `-PullTextModel` scarica anche il modello locale Qwen3 4B per Ollama. Dopo l’installazione, apri `Avvia-Studio55-Immagini.cmd` dalla cartella `Studio55AI` in `%LOCALAPPDATA%`. Nell’Assistente scegli **Stable Diffusion locale**. OpenDesign è un’app separata per lavorare sulle creatività.
 
-GitHub conserva i sorgenti, la cronologia e le release. Il servizio è online sul Worker Cloudflare `studio55-cloud` con database D1 `studio55`; i Worker Cloudflare precedenti sono disattivati e il dominio Appwrite è congelato come archivio di lettura. Consulta la guida operativa per lo stato degli archivi legacy.
+GitHub conserva i sorgenti, la cronologia e le release. Il servizio è online sul Worker Cloudflare `studio55-cloud` con database D1 `studio55`; i Worker Cloudflare precedenti sono disattivati e il progetto Appwrite resta l’archivio in sola lettura con i dati esportati (dominio congelato). Consulta la guida operativa per lo stato degli archivi legacy.
 
 Per attivare un’azienda nel pilot commerciale, segui la [procedura di avvio e consegna](docs/pilot-commerciale.md). Nel CRM, titolari e amministratori possono esportare una singola richiesta in JSON dalla sua scheda e gestirne l’eliminazione.
 
@@ -112,7 +112,7 @@ Usa Git e Node.js 24. Esegui `npm ci` una prima volta con la rete disponibile. I
 npm run dev
 ```
 
-Apri [Studio55 locale](http://127.0.0.1:3000/laboratorio/). L’anteprima della schermata iniziale si avvia anche offline. Per usare i dati Appwrite esistenti, metti `STUDIO55_APPWRITE_PROXY=true` in `.env.local` e riavvia `npm run dev`. Poi accedi con lo stesso account di Studio55 online. Il server locale inoltra le richieste API della dashboard al sito Appwrite esistente e conserva la sessione del browser su loopback. Le modifiche operano sui dati reali dell’azienda selezionata. Usa un’azienda di prova per lo sviluppo. Il dominio Appwrite pubblico è congelato come archivio (HTTP 402 fino al 7 gennaio 2027): per il servizio attuale usa il Worker Cloudflare.
+Apri [Studio55 locale](http://127.0.0.1:3000/laboratorio/). L’anteprima della schermata iniziale si avvia anche offline. Per usare i dati Appwrite esistenti, metti `STUDIO55_APPWRITE_PROXY=true` in `.env.local` e riavvia `npm run dev`. Poi accedi con lo stesso account di Studio55 online. Il server locale inoltra le richieste API della dashboard al sito Appwrite esistente e conserva la sessione del browser su loopback. Le modifiche operano sui dati reali dell’azienda selezionata. Usa un’azienda di prova per lo sviluppo. Il progetto Appwrite resta l’archivio in sola lettura con i dati esportati (dominio congelato, HTTP 402 fino al 7 gennaio 2027): per il servizio attuale usa il Worker Cloudflare.
 
 Per il collegamento diretto alle API di un progetto Appwrite, copia `.env.example` in `.env.local` e configura endpoint, progetto e `APPWRITE_LOCAL_KEY`. Crea la chiave con gli scope `rows.read`, `rows.write` e `sessions.write`. La chiave resta sul PC. La PWA di produzione mantiene il suo flusso di bozze offline.
 

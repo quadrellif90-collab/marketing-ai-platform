@@ -56,12 +56,12 @@ $launcher = Join-Path $root 'Avvia-Studio55-Immagini.cmd'
 @"
 @echo off
 cd /d "$($server.DirectoryName)"
-"$($server.FullName)" --listen-ip 127.0.0.1 --listen-port 7860 --cors-origins "https://studio55.fra.appwrite.run,http://127.0.0.1:3000" --model "$model"
+"$($server.FullName)" --listen-ip 127.0.0.1 --listen-port 7860 --cors-origins "https://studio55-cloud.quadrellif90.workers.dev,http://127.0.0.1:3000" --model "$model"
 "@ | Set-Content -LiteralPath $launcher -Encoding ASCII
 
 if (-not $SkipDesktopApps) {
     $currentOrigins = [Environment]::GetEnvironmentVariable('OLLAMA_ORIGINS', 'User')
-    $origins = (@($currentOrigins -split ',') + @('https://studio55.fra.appwrite.run', 'http://127.0.0.1:3000') |
+    $origins = (@($currentOrigins -split ',') + @('https://studio55-cloud.quadrellif90.workers.dev', 'http://127.0.0.1:3000') |
         ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -Unique) -join ','
     [Environment]::SetEnvironmentVariable('OLLAMA_ORIGINS', $origins, 'User')
     $env:OLLAMA_ORIGINS = $origins

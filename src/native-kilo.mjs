@@ -1,7 +1,9 @@
+import { canonicalOrigin } from './canonical.mjs';
+
 const issuer='https://uts.kiloapps.io';
 const gateway='https://ai-gateway.kilo.ai';
 const root='/laboratorio/';
-const origins=['https://studio55.fra.appwrite.run','https://studio55-cloud.quadrellif90.workers.dev'];
+const origins=[canonicalOrigin];
 const localOrigin='http://127.0.0.1:3000';
 const webOrigin=origins[0];
 const clientIdFor=origin=>origin+root+'oauth/kilo-client.json';

@@ -6,6 +6,7 @@ import { nativeMcp } from './src/native-mcp.mjs';
 import { setCatalogReaderAssets } from './src/catalog-readers.mjs';
 import { observeStudio, readinessPath, studioReadiness } from './src/studio-diagnostics.mjs';
 import { studioHandoff } from './src/studio-handoff.mjs';
+import { canonicalOrigin } from './src/canonical.mjs';
 import { pwaAsset } from './src/presentation.mjs';
 
 setStudioAssets({ html, css });
@@ -37,7 +38,7 @@ export default {
         const asset = pwaAsset(url.pathname, revision);
         if (asset) return done(asset);
       }
-      const handoff = studioHandoff(request, url.origin);
+      const handoff = studioHandoff(request, canonicalOrigin);
       if (handoff) return done(handoff);
       const result = await nativeStudio(request, env, undefined, undefined, diagnostics);
       if (result) return result;

@@ -25,6 +25,7 @@ import { imageProviders } from './image-providers.mjs';
 import { catalogImport } from './catalog-import.mjs';
 import { catalogImportBrowser } from './catalog-import-browser.mjs';
 import { catalogReaderAsset } from './catalog-readers.mjs';
+import { canonicalOrigin } from './canonical.mjs';
 
 const root='/laboratorio/';
 const insight=bookingInsights();
@@ -300,7 +301,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       const {rows}=await system(row('studio-campaigns')+query({studio:[studio]},limit,null,true,(number-1)*limit));
       if(!rows.length&&number>1)return bad('Pagina non trovata.',404);
       const items=rows.map(unpack).filter(item=>item.profileId===profileId&&activePublished(item));
-      return profileIndex(profile.name,items,path,number,rows.length===limit&&number<99,insight.source(url.searchParams.get('canale')));
+      return profileIndex(profile.name,items,path,number,rows.length===limit&&number<99,insight.source(url.searchParams.get('canale')),canonicalOrigin+path);
     }
     if (publicAlias && request.method==='GET') {
       const row=await get('studio-workspaces','legacy-'+publicAlias);
@@ -308,7 +309,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       if (!alias || !safeID(alias.teamId)) return bad('Pagina non trovata.',404);
       const {rows}=await system(db+'studio-campaigns/rows'+query({studio:[alias.teamId]},100));
       const items=rows.map(unpack).filter(item=>!item.profileId&&activePublished(item));
-      return campaignIndex(alias.name,items);
+      return campaignIndex(alias.name,items,canonicalOrigin+root+'p/'+encodeURIComponent(publicAlias));
     }
     if (match) {
       const [,id,part]=match;
@@ -979,30 +980,33 @@ function publicCampaign(item,source,variant,disclosure) {
   const presentation=profile.creative?' data-industry="'+escape(item.industry)+'"':'';
   const price=item.input.price ? engine.build(item.input).price : null;
   const media=root+'campagna/'+item.id+'/immagine.jpg';
+  const canonical=canonicalOrigin+root+'campagna/'+encodeURIComponent(item.id);
   const tags=new URLSearchParams();
   if(source!=='direct')tags.set('canale',source);
   if(variant)tags.set('variante',variant.id);
   const formAction=root+'campagna/'+item.id+'/richiesta'+(tags.size?'?'+escape(tags.toString()):'');
   const privacy=`<p id="request-privacy" class="hint">${escape(disclosure.text)}${disclosure.url?
     ` <a href="${escape(disclosure.url)}" target="_blank" rel="noopener noreferrer">Apri l’informativa sulla privacy</a>`:''}</p>`;
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"${presentation}><main><p class="eyebrow">${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${formAction}"><h2>${escape(item.profileAction||heading)}</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>${escape(label)}<textarea name="note" maxlength="800" placeholder="${escape(placeholder)}"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div>${privacy}<input type="hidden" name="noticeVersion" value="${disclosure.version}"><label class="inline"><input name="consent" type="checkbox" aria-describedby="request-privacy" required> ${requestConsentLabel}</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(item.title)}</title><link rel="canonical" href="${escape(canonical)}"><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"${presentation}><main><p class="eyebrow">${escape(item.input.brand)}</p><h1>${escape(item.title)}</h1>${item.image?`<img src="${media}" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p>${price===null?'':`<p><strong>Prezzo totale ${escape(engine.euro(price))}</strong></p>`}<p>${escape(item.input.period)} ${escape(item.input.conditions)}</p>${item.booking?`<form id="request-form" action="${formAction}"><h2>${escape(item.profileAction||heading)}</h2><label>Nome<input name="name" required maxlength="100"></label><label>Email<input name="email" type="email" required maxlength="254"></label><label>${escape(label)}<textarea name="note" maxlength="800" placeholder="${escape(placeholder)}"></textarea></label><div hidden><input name="website" tabindex="-1" autocomplete="off"></div>${privacy}<input type="hidden" name="noticeVersion" value="${disclosure.version}"><label class="inline"><input name="consent" type="checkbox" aria-describedby="request-privacy" required> ${requestConsentLabel}</label><button>Invia richiesta</button><p id="public-status" role="status"></p></form><script src="${root}studio.js" defer></script>`:''}</main></body></html>`,{headers:htmlHeaders});
 }
 
-function campaignIndex(name,items) {
+function campaignIndex(name,items,canonical='') {
   const title=name||'Campagne attive';
+  const canonicalLink=canonical?`<link rel="canonical" href="${escape(canonical)}">`:'';
   const cards=items.map(item=>`<article id="campagna-${escape(item.id)}" class="card"><h2><a href="${root}campagna/${escape(item.id)}">${escape(item.title)}</a></h2>${item.image?`<img src="${root}campagna/${escape(item.id)}/immagine.jpg" alt="">`:''}<p class="campaign-copy">${escape(item.copy)}</p></article>`).join('');
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Studio55</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"><main><h1>${escape(title)}</h1>${cards||'<p>Nessuna campagna attiva.</p>'}</main></body></html>`,{headers:htmlHeaders});
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)} · Studio55</title>${canonicalLink}<link rel="stylesheet" href="${root}studio.css"><body class="public studio-app"><main><h1>${escape(title)}</h1>${cards||'<p>Nessuna campagna attiva.</p>'}</main></body></html>`,{headers:htmlHeaders});
 }
 
-function profileIndex(name,items,path,page,more,source) {
+function profileIndex(name,items,path,page,more,source,canonical='') {
   const channel=source==='direct'?'':'canale='+encodeURIComponent(source);
   const pageLink=number=>escape(path+'?pagina='+number+(channel?'&'+channel:''));
+  const canonicalLink=canonical?`<link rel="canonical" href="${escape(canonical)}">`:'';
   const cards=items.map(item=>{
     const href=root+'campagna/'+escape(item.id);
     const teaser=clean(item.copy,190);
     return `<article class="card"><h2><a href="${href}${channel?'?'+channel:''}">${escape(item.title)}</a></h2>${item.image?`<img src="${href}/immagine.jpg" loading="lazy" alt="">`:''}<p>${escape(teaser)}${teaser.length<(item.copy?.length??0)?'…':''}</p></article>`;
   });
-  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(name)} · Campagne</title><link rel="stylesheet" href="${root}studio.css"><body class="public studio-app profile-index"><main><header><p class="eyebrow">Campagne e offerte</p><h1>${escape(name)}</h1></header>${cards.length?`<div class="profile-index-grid">${cards.join('')}</div>`:'<p>Nessuna campagna attiva in questa pagina.</p>'}${page>1||more?`<nav aria-label="Pagine delle campagne">${page>1?`<a href="${pageLink(page-1)}">Pagina precedente</a>`:''}${more?`<a href="${pageLink(page+1)}">Pagina successiva</a>`:''}</nav>`:''}</main></body></html>`,{headers:htmlHeaders});
+  return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(name)} · Campagne</title>${canonicalLink}<link rel="stylesheet" href="${root}studio.css"><body class="public studio-app profile-index"><main><header><p class="eyebrow">Campagne e offerte</p><h1>${escape(name)}</h1></header>${cards.length?`<div class="profile-index-grid">${cards.join('')}</div>`:'<p>Nessuna campagna attiva in questa pagina.</p>'}${page>1||more?`<nav aria-label="Pagine delle campagne">${page>1?`<a href="${pageLink(page-1)}">Pagina precedente</a>`:''}${more?`<a href="${pageLink(page+1)}">Pagina successiva</a>`:''}</nav>`:''}</main></body></html>`,{headers:htmlHeaders});
 }
 
 async function booking(item,studio,data,source,variant,disclosure,add) {
