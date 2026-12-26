@@ -60,7 +60,7 @@ export async function listDiagnostics(db){
     const upstream=Number.isInteger(payload.upstreamStatus)&&payload.upstreamStatus>=400&&payload.upstreamStatus<=599?payload.upstreamStatus:null;
     return {id:String(row.id),when:typeof payload.when==='string'?payload.when:row.created_at,
       category:categories.has(payload.category)?payload.category:'shell',status,revision:revisionName(payload.revision),elapsedMs:elapsed,
-      ...(dependency?{dependency}:{}),...(upstream?{upstreamStatus}:{})};
+      ...(dependency?{dependency}:{}),...(upstream?{upstreamStatus:upstream}:{})};
   });
 }
 
