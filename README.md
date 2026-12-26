@@ -43,7 +43,7 @@ Nella campagna pubblicata, **Condividi per canale** genera link distinti per Ins
 
 In **Impostazioni → Richieste**, titolari e amministratori possono attivare un avviso email per ogni nuova richiesta proveniente dai moduli pubblici, scegliendo l’indirizzo dell’account e provandolo con **Invia prova**. L’avviso riporta solo campagna, canale, data e collegamento alle Richieste, senza il testo del messaggio né i dati di contatto; senza un dominio verificato Resend consegna solo all’indirizzo del titolare.
 
-In **Impostazioni → Uso offline** vedi il numero delle bozze in coda. Se la stessa campagna è cambiata online, confronta i due testi e salva la tua versione come nuova bozza, oppure scegli la versione online. La coda è cifrata sul dispositivo. Dopo la sincronizzazione la campagna è disponibile agli altri dispositivi autorizzati.
+In **Impostazioni → Uso offline** vedi il numero delle bozze in coda. Se la stessa campagna è cambiata online, confronta i due testi e salva la tua versione come nuova bozza, oppure scegli la versione online. La coda è cifrata sul dispositivo. Dopo la sincronizzazione la campagna è disponibile agli altri dispositivi autorizzati. Quando viene pubblicata una nuova versione, un avviso non bloccante **Nuova versione disponibile** offre **Aggiorna**: il tocco pulisce la cache vecchia e ricarica l’app mantenendo bozze e coda offline in IndexedDB.
 
 In **Impostazioni → Sicurezza** vedi le sessioni attive del tuo account con data di creazione, ultimo utilizzo e sessione attuale. **Esci dagli altri dispositivi** revoca tutte le altre sessioni; la schermata richiede una sessione valida e non mostra token.
 
