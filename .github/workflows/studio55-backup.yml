@@ -41,7 +41,7 @@ jobs:
         with:
           name: studio55-d1-backup-${{ github.run_number }}
           path: ${{ runner.temp }}/studio55-backup/*.studio55-d1-backup
-          retention-days: 180
+          retention-days: 90
       - name: Rimuovi la copia temporanea
         if: always()
         run: rm -rf "$RUNNER_TEMP/studio55-backup"

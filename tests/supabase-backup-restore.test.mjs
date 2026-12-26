@@ -149,7 +149,10 @@ test('Supabase backup encrypts, restores into an isolated project and repeats wi
     assert.equal(target.rows.length,5);
     assert.ok(!target.rows.some(row=>row.kind==='studio-ai-connections'));
     assert.deepEqual(target.memberships.find(member=>member.id==='membership-editor').roles,['editor','profile-scoped','s-abcdef']);
-    assert.equal(target.memberships.find(member=>member.id==='membership-editor').user_id,'target-user-2');
+    assert.equal(target.memberships.find(member=>member.id==='membership-editor').user_id,
+      target.users.find(user=>user.email==='editor@example.invalid').id);
+    assert.equal(target.memberships.find(member=>member.id==='membership-owner').user_id,
+      target.users.find(user=>user.email==='owner@example.invalid').id);
     assert.equal(JSON.parse(target.rows.find(row=>row.id==='request-qa').payload).name,'Contatto QA');
     const writes=target.writes;
     assert.deepEqual(JSON.parse((await cli('restore',file,'isolated-qa')).stdout).operations,{});
