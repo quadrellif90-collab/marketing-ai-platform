@@ -60,9 +60,17 @@ export async function sendEmail(bindings, to, subject, text) {
       redirect: 'manual',
       signal: AbortSignal.timeout(8000)
     });
-    return { sent: response.ok, status: response.status };
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const body = await response.json();
+        detail = String(body?.message ?? body?.error ?? '').slice(0, 240);
+      } catch {}
+      return { sent: false, status: response.status, reason: 'resend', ...(detail ? { detail } : {}) };
+    }
+    return { sent: true, status: response.status };
   } catch {
-    return { sent: false };
+    return { sent: false, reason: 'network' };
   }
 }
 

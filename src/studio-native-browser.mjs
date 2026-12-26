@@ -559,6 +559,149 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     await navigator.clipboard.writeText(contactsPublicUrl);
     notice('Link di iscrizione copiato.');
   });
+  const newsletterSettings=get('newsletter-settings');
+  const newsletterComposeForm=get('newsletter-compose-form');
+  const newsletterSubjectInput=newsletterComposeForm.elements.subject;
+  const newsletterTextInput=newsletterComposeForm.elements.text;
+  const newsletterSegmentSelect=newsletterComposeForm.elements.segment;
+  const newsletterHistory=get('newsletter-history');
+  const newsletterSegmentNames={tutti:'Tutti i contatti con consenso attivo',campagna:'Contatti da campagna con consenso attivo',
+    import:'Contatti importati con consenso attivo',richiesta:'Contatti da richieste con consenso attivo'};
+  let newsletterData=null,newsletterVersion=0;
+  function newsletterSegmentName(id){
+    return newsletterData?.segments?.find(segment=>segment.id===id)?.label??newsletterSegmentNames[id]??id;
+  }
+  function updateNewsletterPreview(){
+    const subject=newsletterSubjectInput.value.trim();
+    const text=newsletterTextInput.value.trim();
+    get('newsletter-preview-subject').textContent=subject||'Oggetto della newsletter';
+    const preview=get('newsletter-preview-text');
+    preview.textContent=text||'Scrivi il testo per vedere l’anteprima.';
+    preview.classList.toggle('hint',!text);
+    get('newsletter-preview-footer').textContent='Ogni messaggio termina con il link di disiscrizione del contatto.';
+    const segment=newsletterData?.segments?.find(item=>item.id===newsletterSegmentSelect.value);
+    get('newsletter-segment-status').textContent=segment?
+      segment.count+(segment.count===1?' destinatario con consenso attivo.':' destinatari con consenso attivo.'):'';
+  }
+  function clearNewsletterView(resetForm=false){
+    newsletterVersion++;newsletterData=null;
+    newsletterHistory.replaceChildren();
+    get('newsletter-history-status').textContent='';
+    get('newsletter-status').textContent='';
+    get('newsletter-domain-warning').hidden=true;get('newsletter-domain-warning').textContent='';
+    if(resetForm){
+      newsletterComposeForm.reset();
+      newsletterSegmentSelect.replaceChildren();
+      const fallback=el('option','Tutti i contatti con consenso attivo',newsletterSegmentSelect);fallback.value='tutti';
+      newsletterSegmentSelect.value='tutti';
+    }
+    updateNewsletterPreview();
+  }
+  function fillNewsletterSegments(segments){
+    const current=newsletterSegmentSelect.value||'tutti';
+    newsletterSegmentSelect.replaceChildren();
+    for(const segment of segments){
+      const option=el('option',segment.label+' ('+segment.count+')',newsletterSegmentSelect);
+      option.value=segment.id;
+    }
+    if(!newsletterSegmentSelect.options.length){
+      const fallback=el('option','Tutti i contatti con consenso attivo',newsletterSegmentSelect);fallback.value='tutti';
+    }
+    newsletterSegmentSelect.value=segments.some(segment=>segment.id===current)?current:'tutti';
+  }
+  function showNewsletterDomainWarning(data){
+    const warning=get('newsletter-domain-warning');
+    if(data?.domainUnverified===true){
+      warning.hidden=false;
+      warning.textContent='Attenzione: dominio del mittente non verificato'+
+        (data.from?' ('+data.from+')':'')+'. Resend consegna solo all’indirizzo del titolare finché non verifichi un dominio.';
+    }else{warning.hidden=true;warning.textContent='';}
+  }
+  function renderNewsletterHistory(){
+    newsletterHistory.replaceChildren();
+    const sends=Array.isArray(newsletterData?.sends)?newsletterData.sends:[];
+    get('newsletter-history-status').textContent=sends.length?(sends.length===1?'1 invio registrato':sends.length+' invii registrati'):'';
+    if(!sends.length){el('p','Nessun invio registrato.',newsletterHistory);return;}
+    for(const send of sends){
+      const card=el('article',undefined,newsletterHistory);card.className='record';
+      const info=el('div',undefined,card);
+      el('h4',send.subject||'Newsletter',info);
+      const meta=[iso(send.date)||send.date||'—',newsletterSegmentName(send.segment)].filter(Boolean).join(' · ');
+      el('small',meta,info).className='request-meta';
+      el('p','Destinatari: '+send.recipients+' · Consegnati: '+send.delivered+' · Errori: '+send.errors,info);
+      if(send.domainUnverified)el('p','Dominio del mittente non verificato: Resend consegna solo all’indirizzo del titolare.',info).className='hint';
+    }
+  }
+  async function loadNewsletter(){
+    const company=studio;
+    if(!business.managers.includes(company?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    const version=++newsletterVersion;
+    get('newsletter-history-status').textContent='Caricamento degli invii…';
+    try{
+      const data=await api('aziende/'+company.id+'/newsletter');
+      if(studio!==company||version!==newsletterVersion)return;
+      newsletterData=data;
+      fillNewsletterSegments(Array.isArray(data.segments)?data.segments:[]);
+      showNewsletterDomainWarning(data);
+      renderNewsletterHistory();
+      updateNewsletterPreview();
+    }catch(error){
+      if(studio===company&&version===newsletterVersion){
+        newsletterData=null;
+        get('newsletter-history-status').textContent='';
+        newsletterHistory.replaceChildren(el('p','Invii non disponibili.'));
+        get('newsletter-domain-warning').hidden=true;
+        updateNewsletterPreview();
+      }
+      throw error;
+    }
+  }
+  function displayNewsletter(){
+    const editable=business.managers.includes(studio?.role)&&!offlineSnapshot();
+    newsletterSettings.hidden=!editable;
+    clearNewsletterView(!editable);
+    if(editable&&newsletterSettings.open)loadNewsletter().catch(error=>notice(error.message,true));
+  }
+  function newsletterDraft(){
+    const subject=newsletterSubjectInput.value.replace(/[\r\n]+/g,' ').trim();
+    const text=newsletterTextInput.value.trim();
+    if(!subject)throw Error('Scrivi l’oggetto della newsletter.');
+    if(!text)throw Error('Scrivi il testo della newsletter.');
+    return {subject,text,segment:newsletterSegmentSelect.value||'tutti'};
+  }
+  newsletterSettings.addEventListener('toggle',()=>{
+    if(!newsletterSettings.open)return;
+    if(!business.managers.includes(studio?.role)||offlineSnapshot())return;
+    loadNewsletter().catch(error=>notice(error.message,true));
+  });
+  for(const field of [newsletterSubjectInput,newsletterTextInput,newsletterSegmentSelect])
+    field.addEventListener(field===newsletterSegmentSelect?'change':'input',updateNewsletterPreview);
+  bind(get('newsletter-test'),'click',async()=>{
+    const company=studio;
+    if(!business.managers.includes(company?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    const draft=newsletterDraft();
+    const status=get('newsletter-status');
+    status.textContent='Invio prova in corso…';
+    const result=await api('aziende/'+company.id+'/newsletter/prova','POST',{subject:draft.subject,text:draft.text});
+    if(studio!==company)return;
+    if(result.domainUnverified)showNewsletterDomainWarning({domainUnverified:true,from:newsletterData?.from});
+    status.textContent=result.sent?'Prova inviata a '+result.to+'.':(result.message||'Invio di prova non riuscito.');
+  });
+  bind(newsletterComposeForm,'submit',async()=>{
+    const company=studio;
+    if(!business.managers.includes(company?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    const draft=newsletterDraft();
+    const status=get('newsletter-status');
+    status.textContent='Invio in corso…';
+    const record=await api('aziende/'+company.id+'/newsletter/invia','POST',draft);
+    if(studio!==company)return;
+    if(record.domainUnverified)showNewsletterDomainWarning({domainUnverified:true,from:newsletterData?.from});
+    status.textContent=record.status==='sending'?
+      'Invio già in corso o registrato: ricarica tra poco per aggiornare i conteggi.':
+      'Invio registrato: '+record.recipients+' destinatari, '+record.delivered+' consegnati, '+record.errors+' errori.'+
+        (record.domainUnverified?' Dominio del mittente non verificato.':'');
+    await loadNewsletter().catch(error=>notice(error.message,true));
+  });
   const sourceSettings=sourceBrowser({get,el,bind,button,api,workspace:()=>studio,
     manages:()=>business.managers.includes(studio?.role),online:()=>!offlineSnapshot(),sources,
     async save(){
@@ -1665,7 +1808,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   async function loadWorkspace(id,confirmed) {
     resetBackup();
     const version=++workspaceVersion;historyVersion++;requestVersion++;
-    clearContactsView();
+    clearContactsView();clearNewsletterView(true);
     get('campaigns').replaceChildren();
     get('campaign-search-status').textContent='';
     if (!id) {workspaceVerifiedAt=0;studio=null;get('workspace-panels').hidden=true;return;}
@@ -1825,7 +1968,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(!offline)await api('auth/logout','POST',{});
     showRegistration(false);
     workspaceVersion++;historyVersion++;requestVersion++;accessibleCompanies=[];studio=null;vault=null;account=null;offline=false;
-    workspaceVerifiedAt=0;clearTimeout(offlineTimer);ai.reset();reset();visible(false);clearSessions();clearDiagnosticsView();clearContactsView();await displayBrand();
+    workspaceVerifiedAt=0;clearTimeout(offlineTimer);ai.reset();reset();visible(false);clearSessions();clearDiagnosticsView();clearContactsView();clearNewsletterView(true);await displayBrand();
   });
   bind(get('new-workspace'),'click',()=>{get('workspace-form').hidden=false;get('workspace-form').elements.name.focus();});
   bind(get('cancel-workspace'),'click',()=>{get('workspace-form').hidden=true;});
@@ -1961,7 +2104,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       section.tabIndex=-1;
       section.focus();
     }
-    if(panel==='prefs'){sourceSettings.load();displayRequestNotice();displayRequestAlert();displaySecurity();displayDiagnostics();displayContacts();renderSync();await ai.loadModels();}
+    if(panel==='prefs'){sourceSettings.load();displayRequestNotice();displayRequestAlert();displaySecurity();displayDiagnostics();displayContacts();displayNewsletter();renderSync();await ai.loadModels();}
     if(panel==='portfolio')await teamUI.portfolio();else if(panel==='approvals')await teamUI.approvals();else if(panel==='today')renderToday();else if(panel==='assistant'){await ai.load().catch(()=>{});await assistant.load();}else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   for(const name of ['startsDate','endsDate'])brief.elements[name].addEventListener('change',()=>{scheduleEdited=true;});

@@ -492,6 +492,31 @@
               </details>
             </div>
           </details>
+          <details id="newsletter-settings" hidden><summary>Newsletter</summary>
+            <div class="flow">
+              <div class="section-title"><h4>Componi newsletter</h4><p class="hint">Scrivi oggetto e testo, scegli il segmento con consenso attivo e controlla l’anteprima. Ogni invio include il link di disiscrizione e salta i contatti revocati o in attesa.</p></div>
+              <form id="newsletter-compose-form" class="flow">
+                <label>Oggetto<input name="subject" maxlength="160" required autocomplete="off"></label>
+                <label>Testo<textarea name="text" rows="8" maxlength="12000" required></textarea></label>
+                <label>Segmento<select name="segment"><option value="tutti">Tutti i contatti con consenso attivo</option></select></label>
+                <p id="newsletter-segment-status" class="hint" role="status"></p>
+                <div id="newsletter-preview" class="card flow" aria-label="Anteprima newsletter">
+                  <p class="hint">Anteprima</p>
+                  <h4 id="newsletter-preview-subject"></h4>
+                  <p id="newsletter-preview-text" class="newsletter-preview-text"></p>
+                  <p id="newsletter-preview-footer" class="hint"></p>
+                </div>
+                <p id="newsletter-domain-warning" class="hint" role="status" hidden></p>
+                <div class="actions"><button type="button" id="newsletter-test">Invia prova</button><button type="submit" id="newsletter-send">Invia</button></div>
+                <p id="newsletter-status" role="status" aria-live="polite"></p>
+              </form>
+              <section aria-labelledby="newsletter-history-title">
+                <div class="section-title"><h4 id="newsletter-history-title">Invii</h4><p class="hint">Data, destinatari, consegnati ed errori degli invii registrati.</p></div>
+                <p id="newsletter-history-status" role="status"></p>
+                <div id="newsletter-history" class="flow"></div>
+              </section>
+            </div>
+          </details>
           <details><summary>Uso offline</summary>
             <p>La copia cifrata si apre per 7 giorni dall’ultima verifica dei permessi online. Le bozze in coda restano sul dispositivo fino alla sincronizzazione.</p>
             <label>Passphrase offline<input id="vault-passphrase" type="password" minlength="12" placeholder="Almeno 12 caratteri"></label>

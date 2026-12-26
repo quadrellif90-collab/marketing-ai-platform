@@ -428,3 +428,4 @@
 .studio-app .contact-card { align-items: start; gap: 1rem; }
 .studio-app .contact-card > div { min-width: 0; flex: 1 1 16rem; overflow-wrap: anywhere; }
 .studio-app .contact-card .request-meta { display: block; margin-block: .2rem .35rem; }
+.studio-app .newsletter-preview-text { white-space: pre-wrap; overflow-wrap: anywhere; }

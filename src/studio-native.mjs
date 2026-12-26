@@ -980,6 +980,109 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       }
       return bad('Metodo non consentito.',405);
     }
+    if (part==='newsletter') {
+      if(!manager)return bad('Newsletter riservata al titolare o all’amministratore.',403);
+      if(!itemId&&request.method==='GET'){
+        const storedRows=await workspaceRows('studio-contacts');
+        const active=newsletterRecipients(storedRows,'tutti');
+        const segments=newsletterSegments.map(segment=>({id:segment.id,label:segment.label,
+          count:segment.id==='tutti'?active.length:active.filter(entry=>entry.contact.source===segment.id).length}));
+        const sendRows=await workspaceRows('studio-newsletters');
+        const sends=sendRows.map(parseNewsletterRow).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,100);
+        return json({segments,sends,from:senderFrom(bindings),domainUnverified:senderUnverified(bindings)});
+      }
+      if(!itemId)return bad('Metodo non consentito.',405);
+      if(itemId==='prova'&&request.method==='POST'){
+        const data=await body(30000);
+        const subject=newsletterSubject(data.subject);
+        const text=newsletterText(data.text);
+        if(!subject)return bad('Scrivi l’oggetto della newsletter.');
+        if(!text)return bad('Scrivi il testo della newsletter.');
+        const to=contactEmail(account.email);
+        if(!to||!validContactEmail(to))return bad('L’account non ha un indirizzo email valido.');
+        let contactId=contactID(id,to);
+        let token=randomBytes(32).toString('hex');
+        const storedRows=await workspaceRows('studio-contacts');
+        const match=storedRows.find(row=>{
+          const contact=parseContactRow(row);
+          return !contact.deleted&&contact.email===to;
+        });
+        if(match){
+          contactId=match.$id;
+          const contact=parseContactRow(match);
+          if(/^[a-f0-9]{64}$/.test(contact.token))token=contact.token;
+          else {
+            const raw=parseContactPayload(match);
+            raw.token=token;
+            try { await saveContactRow(id,match.$id,raw); } catch {}
+          }
+        }
+        const result=await sendEmail(bindings,to,subject,newsletterEmailText(id,text,contactId,token));
+        const domainUnverified=senderUnverified(bindings)||resendUnverified(result);
+        const sent=Boolean(result.sent);
+        return json({sent,to,domainUnverified,...(!sent?{message:result.reason==='unconfigured'?
+          'Resend non è configurato sul servizio.':domainUnverified?
+          'Il dominio del mittente non è verificato: Resend consegna solo all’indirizzo del titolare.':
+          'Invio di prova non riuscito. Riprova o controlla l’indirizzo.'}:{})});
+      }
+      if(itemId==='invia'&&request.method==='POST'){
+        const data=await body(30000);
+        const subject=newsletterSubject(data.subject);
+        const text=newsletterText(data.text);
+        if(!subject)return bad('Scrivi l’oggetto della newsletter.');
+        if(!text)return bad('Scrivi il testo della newsletter.');
+        if(data.segment!==undefined&&data.segment!==''&&!newsletterSegmentIDs.includes(data.segment))
+          return bad('Segmento non valido.');
+        const segment=typeof data.segment==='string'&&newsletterSegmentIDs.includes(data.segment)?data.segment:'tutti';
+        const sendId=newsletterSendID(id,segment,subject,text);
+        const existing=await get('studio-newsletters',sendId);
+        if(existing&&existing.studio===id)return json(parseNewsletterRow(existing),200);
+        const storedRows=await workspaceRows('studio-contacts');
+        const targets=newsletterRecipients(storedRows,segment);
+        if(!targets.length)return bad('Nessun contatto con consenso attivo nel segmento selezionato.');
+        const baseRecord={date:new Date().toISOString(),subject,segment,recipients:targets.length,
+          delivered:0,errors:0,status:'sending',domainUnverified:senderUnverified(bindings)};
+        try { await add('studio-newsletters',sendId,{studio:id,payload:JSON.stringify(baseRecord)}); }
+        catch(error) {
+          if(error.status!==409)throw error;
+          const saved=await get('studio-newsletters',sendId);
+          if(saved&&saved.studio===id)return json(parseNewsletterRow(saved),200);
+          throw error;
+        }
+        let delivered=0,errors=0,domainUnverified=baseRecord.domainUnverified,unexpected;
+        const finalize=async ()=>{
+          const status=delivered+errors===targets.length&&errors===0?'completed':
+            delivered===0?'failed':'partial';
+          const record={...baseRecord,delivered,errors,status,domainUnverified,
+            completedAt:new Date().toISOString()};
+          try { await system(row('studio-newsletters',sendId),{method:'PATCH',data:{data:{payload:JSON.stringify(record)}}}); } catch {}
+          return record;
+        };
+        try {
+          for(const {row:contactRow,contact} of targets){
+            let token=contact.token;
+            try {
+              if(!/^[a-f0-9]{64}$/.test(token)){
+                token=randomBytes(32).toString('hex');
+                const raw=parseContactPayload(contactRow);
+                raw.token=token;
+                await saveContactRow(id,contactRow.$id,raw);
+              }
+              const result=await sendEmail(bindings,contact.email,subject,newsletterEmailText(id,text,contactRow.$id,token));
+              if(result.sent)delivered++;
+              else {
+                errors++;
+                if(resendUnverified(result))domainUnverified=true;
+              }
+            } catch { errors++; }
+          }
+        } catch (error) { unexpected=error; }
+        const record=await finalize();
+        if(unexpected)throw unexpected;
+        return json(record,201);
+      }
+      return bad('Metodo non consentito.',405);
+    }
     if(part==='responsabili' && request.method==='GET'){
       if(!business.operators.includes(access))return bad('Permessi insufficienti.',403);
       const {memberships}=await client('/teams/'+id+'/memberships'+query({},50));
@@ -1302,6 +1405,59 @@ const validContactEmail=email=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const contactName=value=>typeof value==='string'?value.replace(/\s+/g,' ').trim().slice(0,100):'';
 const contactID=(studio,email)=>createHash('sha256').update(studio+':'+contactEmail(email)).digest('hex').slice(0,32);
 const contactCompany=info=>String(info?.name||'Studio55').replace(/[\r\n]+/g,' ').trim().slice(0,80)||'Studio55';
+const newsletterSegments=[
+  {id:'tutti',label:'Tutti i contatti con consenso attivo'},
+  {id:'campagna',label:'Contatti da campagna con consenso attivo'},
+  {id:'import',label:'Contatti importati con consenso attivo'},
+  {id:'richiesta',label:'Contatti da richieste con consenso attivo'}
+];
+const newsletterSegmentIDs=newsletterSegments.map(segment=>segment.id);
+const newsletterSubject=value=>typeof value==='string'?value.replace(/[\r\n]+/g,' ').trim().slice(0,160):'';
+const newsletterText=value=>typeof value==='string'?value.replace(/\r\n?/g,'\n').trim().slice(0,12000):'';
+const senderFrom=bindings=>String(bindings?.STUDIO55_EMAIL_FROM||'Studio55 <onboarding@resend.dev>').replace(/[\r\n]+/g,' ').trim().slice(0,200);
+const senderUnverified=bindings=>/@(?:[a-z0-9-]+\.)*resend\.dev\b/i.test(senderFrom(bindings));
+function resendUnverified(result){
+  if(!result||result.sent||![401,403,422].includes(result.status))return false;
+  return /verif|domain|testing|resend\.dev|own email/i.test(String(result.detail??''));
+}
+const unsubscribeLink=(studioId,contactId,token)=>canonicalOrigin+root+'iscrizione/'+encodeURIComponent(studioId)+
+  '/disiscrizione?c='+encodeURIComponent(contactId)+'&t='+encodeURIComponent(token);
+const newsletterEmailText=(studioId,text,contactId,token)=>text+
+  '\n\n—\nPer disiscriverti da questa newsletter: '+unsubscribeLink(studioId,contactId,token);
+function parseContactPayload(row){
+  try {
+    const value=JSON.parse(row?.payload??'{}');
+    return value&&typeof value==='object'&&!Array.isArray(value)?value:{};
+  } catch { return {}; }
+}
+function newsletterRecipients(storedRows,segment){
+  const seen=new Set(),items=[];
+  for(const row of storedRows){
+    const contact=parseContactRow(row);
+    if(contact.deleted||contact.status!=='concesso'||!validContactEmail(contact.email)||seen.has(contact.email))continue;
+    if(segment!=='tutti'&&contact.source!==segment)continue;
+    seen.add(contact.email);
+    items.push({row,contact});
+  }
+  return items;
+}
+const newsletterSendID=(studio,segment,subject,text)=>createHash('sha256')
+  .update('newsletter:'+studio+':'+segment+'\n'+subject+'\n'+text).digest('hex').slice(0,32);
+function parseNewsletterRow(row){
+  const payload=parseContactPayload(row);
+  const count=value=>Number.isInteger(value)&&value>=0?value:0;
+  return {
+    id:typeof row?.$id==='string'?row.$id:'',
+    date:typeof payload.date==='string'?payload.date:(row?.$createdAt??row?.$updatedAt??''),
+    subject:typeof payload.subject==='string'?payload.subject:'',
+    segment:newsletterSegmentIDs.includes(payload.segment)?payload.segment:'tutti',
+    recipients:count(payload.recipients),
+    delivered:count(payload.delivered),
+    errors:count(payload.errors),
+    status:['sending','completed','partial','failed'].includes(payload.status)?payload.status:'completed',
+    domainUnverified:payload.domainUnverified===true
+  };
+}
 function parseContactRow(row){
   let payload={};
   try{payload=JSON.parse(row?.payload??'{}');}catch{payload={};}
