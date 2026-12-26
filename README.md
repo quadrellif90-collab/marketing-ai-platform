@@ -49,6 +49,8 @@ In **Impostazioni → Sicurezza** vedi le sessioni attive del tuo account con da
 
 In **Impostazioni → Diagnostica**, titolari e amministratori vedono lo stato del servizio e il registro degli errori di servizio degli ultimi 30 giorni, con filtri per categoria, stato e periodo, dettaglio espandibile e **Svuota registro** dopo conferma.
 
+In **Impostazioni → Contatti**, titolari e amministratori trovano la rubrica dell’azienda: i contatti delle richieste compaiono come proposte senza duplicati e si possono cercare, esportare in JSON o eliminare. **Importa CSV** mostra un’anteprima modificabile con nome, email e consenso prima di salvare. La pagina pubblica di iscrizione newsletter (`/laboratorio/iscrizione/:azienda`) invia un’email di conferma con doppio consenso e ogni messaggio include un link di disiscrizione che aggiorna subito la lista di soppressione. I dati di contatto restano online e non entrano nei log né nella copia offline.
+
 ### Backup e ripristino
 
 In **Impostazioni → Backup e ripristino**, titolari e amministratori possono scaricare un file cifrato con listino, campagne, grafiche, archivio editoriale e impostazioni aziendali. Conserva la passphrase separatamente. Per ripristinarlo, apri l’azienda di destinazione, verifica il file e controlla i conteggi prima di confermare. Puoi selezionare identità visiva, regole e modelli oppure fonti web e ispirazione. Il ripristino conserva le sezioni già configurate nella destinazione. Le campagne recuperate restano in bozza. Puoi riaprire lo stesso file per riprendere un trasferimento interrotto.
