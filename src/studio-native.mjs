@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { NativeError } from './native-error.mjs';
 import { supabaseBackend } from './supabase-backend.mjs';
-import { d1Backend } from './d1-backend.mjs';
+import { d1Backend, sendEmail } from './d1-backend.mjs';
 import { protectedHTML } from './studio-csp.mjs';
 import { boundedText } from './request-body.mjs';
 import { businessBrowser } from './business-browser.mjs';
@@ -327,10 +327,12 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       }
       if(submitting||!part&&request.method==='GET'){
         const workspace=item.booking&&await get('studio-workspaces',data.studio);
-        const notice=workspace&&unpack(workspace).requestNotice;
+        const workspaceInfo=workspace&&unpack(workspace);
+        const notice=workspaceInfo?.requestNotice;
         const disclosure=bookingDisclosure(notice);
         const source=insight.source(url.searchParams.get('canale'));
-        if(submitting)return booking(item,data.studio,await body(6000),source,variant?.id,disclosure,add);
+        if(submitting)return booking(item,data.studio,await body(6000),source,variant?.id,disclosure,add,
+          {alert:workspaceInfo?.requestAlert,send:(to,subject,text)=>sendEmail(bindings,to,subject,text)});
         return publicCampaign(item,source,variant,disclosure);
       }
       return bad('Operazione non disponibile.',404);
@@ -426,15 +428,16 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
     const matchesProfile=profileId=>profileId?item=>item.profileId===profileId:undefined;
     const validProfile=profileId=>!profileId||(allowed(profileId)&&profiles.find(info,profileId));
     function visibleWorkspace(value){
-      const {id,name,sector,updatedAt}=value;
-      const options=value.profiles?.filter(item=>allowed(item.id))??[];
+      const {requestAlert,...rest}=value;
+      const {id,name,sector,updatedAt}=rest;
+      const options=rest.profiles?.filter(item=>allowed(item.id))??[];
       const scope=scoped?{scoped:true,profiles:options}:{};
       if(business.limited(access))return {id,name,sector,role:access,catalog:[],business:{states:config.states},
         ...(scoped?{scoped:true,profiles:options.map(({id,name})=>({id,name}))}:{})};
-      if(!scoped)return {...value,role:access};
-      return {id,name,sector,updatedAt,role:access,...scope,brand:value.brand,inspiration:value.inspiration,
-        catalog:options.some(item=>!Array.isArray(item.catalog))?value.catalog:[],
-        business:{...value.business,recipes:[]}};
+      if(!scoped)return {...rest,role:access,...(manager&&requestAlert?{requestAlert}:{})};
+      return {id,name,sector,updatedAt,role:access,...scope,brand:rest.brand,inspiration:rest.inspiration,
+        catalog:options.some(item=>!Array.isArray(item.catalog))?rest.catalog:[],
+        business:{...rest.business,recipes:[]}};
     }
     async function visibleRows(table,limit,after,latest,accept){
       const items=[];
@@ -490,6 +493,27 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
       catch(error){return bad(error.message);}
       const updated=await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...JSON.parse(workspace.payload),requestNotice})},data.version,'L’azienda è cambiata. Riaprila prima di salvare.');
       return json({requestNotice,updatedAt:updated.$updatedAt});
+    }
+    if(part==='avvisi-richieste'&&!itemId&&request.method==='PUT'){
+      if(!manager)return bad('Impostazioni riservate al titolare o all’amministratore.',403);
+      const data=await body(3000);
+      if(data.version!==workspace.$updatedAt)return bad('L’azienda è cambiata. Riaprila prima di salvare.',409);
+      let requestAlert;
+      try {requestAlert=normalizeRequestAlert(data.alert);}
+      catch(error){return bad(error.message);}
+      if(!accountEmails(account).includes(requestAlert.email))return bad('Scegli l’indirizzo email dell’account.');
+      const updated=await updateVersioned('studio-workspaces',id,{payload:JSON.stringify({...JSON.parse(workspace.payload),requestAlert})},data.version,'L’azienda è cambiata. Riaprila prima di salvare.');
+      return json({requestAlert,updatedAt:updated.$updatedAt});
+    }
+    if(part==='avvisi-richieste'&&itemId==='prova'&&request.method==='POST'){
+      if(!manager)return bad('Impostazioni riservate al titolare o all’amministratore.',403);
+      const data=await body(1000);
+      const email=clean(data.email,254).toLowerCase();
+      if(!accountEmails(account).includes(email))return bad('Scegli l’indirizzo email dell’account.');
+      const result=await sendEmail(bindings,email,'Studio55 · prova avviso richieste',
+        'Questo è un messaggio di prova per l’avviso delle nuove richieste di Studio55.\n\nApri Richieste: '+canonicalOrigin+root+'?pannello=richieste');
+      return json({sent:Boolean(result.sent),...(!result.sent?{message:result.reason==='unconfigured'?
+        'Resend non è configurato sul servizio.':'Invio di prova non riuscito. Controlla l’indirizzo o riprova.'}:{})});
     }
     if(part==='organizzazione' && request.method==='PUT'){
       if(!manager)return bad('Impostazioni riservate al titolare o all’amministratore.',403);
@@ -963,6 +987,16 @@ function normalizeRequestNotice(value){
   }
   return {text,url};
 }
+const accountEmails=account=>[account?.email].filter(value=>typeof value==='string'&&value)
+  .map(value=>value.trim().toLowerCase());
+function normalizeRequestAlert(value){
+  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Controlla l’avviso email.');
+  const enabled=value.enabled===true;
+  const email=clean(value.email,254).toLowerCase();
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Scegli l’indirizzo email dell’account.');
+  if(enabled&&!email)throw Error('Scegli l’indirizzo email dell’account.');
+  return {enabled,email};
+}
 function bookingDisclosure(notice){
   let configured;
   try {configured=normalizeRequestNotice(notice);} catch {configured={text:'',url:''};}
@@ -1009,7 +1043,7 @@ function profileIndex(name,items,path,page,more,source,canonical='') {
   return new Response(`<!doctype html><html lang="it"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(name)} · Campagne</title>${canonicalLink}<link rel="stylesheet" href="${root}studio.css"><body class="public studio-app profile-index"><main><header><p class="eyebrow">Campagne e offerte</p><h1>${escape(name)}</h1></header>${cards.length?`<div class="profile-index-grid">${cards.join('')}</div>`:'<p>Nessuna campagna attiva in questa pagina.</p>'}${page>1||more?`<nav aria-label="Pagine delle campagne">${page>1?`<a href="${pageLink(page-1)}">Pagina precedente</a>`:''}${more?`<a href="${pageLink(page+1)}">Pagina successiva</a>`:''}</nav>`:''}</main></body></html>`,{headers:htmlHeaders});
 }
 
-async function booking(item,studio,data,source,variant,disclosure,add) {
+async function booking(item,studio,data,source,variant,disclosure,add,{alert,send}={}) {
   const name=clean(data.name,100);
   const email=clean(data.email,254).toLowerCase();
   const note=clean(data.note,800);
@@ -1024,10 +1058,21 @@ async function booking(item,studio,data,source,variant,disclosure,add) {
   const identity=JSON.stringify([item.id,email,name,note,source,variant??null,date.slice(0,10),...(verified?[disclosure.version]:[])]);
   const id=createHash('sha256').update(identity).digest('hex').slice(0,36);
   const consentEvidence=verified?{version:disclosure.version,text:disclosure.text,url:disclosure.url,label:requestConsentLabel,acceptedAt:date}:undefined;
+  let created=false;
   try {
     await add('studio-requests',id,{studio,payload:JSON.stringify({campaign:item.title,campaignId:item.id,...(item.profileId?{profileId:item.profileId,profileName:item.profileName}:{}),source,...(variant?{variant}:{}),name,email,note,date,status:'new',consent:true,consentEvidence})});
+    created=true;
   } catch (error) {
     if (error.status!==409) throw error;
+  }
+  if(created&&alert?.enabled===true&&typeof send==='function'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(alert.email??''))){
+    try {
+      const title=String(item.title??'').replace(/[\r\n]+/g,' ').trim().slice(0,120);
+      const channel=insight.sources[insight.source(source)]??insight.sources.direct;
+      await send(alert.email,'Studio55 · nuova richiesta · '+title,
+        'Nuova richiesta da un modulo pubblico.\n\nCampagna: '+title+'\nCanale: '+channel+'\nData: '+date+
+        '\n\nApri Richieste: '+canonicalOrigin+root+'?pannello=richieste');
+    } catch {}
   }
   return json({message:'Richiesta ricevuta. L’azienda ti risponderà via email.'},201);
 }

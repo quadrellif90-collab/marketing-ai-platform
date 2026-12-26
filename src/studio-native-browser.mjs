@@ -170,6 +170,45 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(studio!==company)return;
     Object.assign(company,saved);displayRequestNotice();notice('Informativa salvata.');
   });
+  const requestAlertForm=get('request-alert-form');
+  function displayRequestAlert(){
+    const editable=business.managers.includes(studio?.role)&&!offlineSnapshot();
+    get('request-alert-settings').hidden=!editable;
+    requestAlertForm.reset();
+    get('request-alert-status').textContent='';
+    if(!editable)return;
+    const emails=[account?.email].filter(value=>typeof value==='string'&&value);
+    const select=requestAlertForm.elements.email;
+    select.replaceChildren();
+    for(const email of emails){const option=el('option',email,select);option.value=email;}
+    const configured=studio.requestAlert;
+    requestAlertForm.elements.enabled.checked=configured?.enabled===true;
+    select.value=emails.includes(configured?.email)?configured.email:emails[0]??'';
+    get('test-request-alert').disabled=!emails.length;
+  }
+  bind(requestAlertForm,'submit',async()=>{
+    const company=studio;
+    if(!business.managers.includes(company?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    const alert={enabled:requestAlertForm.elements.enabled.checked,email:requestAlertForm.elements.email.value};
+    const saved=await api('aziende/'+company.id+'/avvisi-richieste','PUT',{version:company.updatedAt,alert});
+    if(studio!==company)return;
+    Object.assign(company,saved);displayRequestAlert();notice(alert.enabled?'Avviso email attivato.':'Avviso email disattivato.');
+  });
+  bind(get('test-request-alert'),'click',async()=>{
+    const company=studio;
+    if(!business.managers.includes(company?.role)||offlineSnapshot())throw Error('Serve un accesso online da amministratore o titolare.');
+    const email=requestAlertForm.elements.email.value;
+    const status=get('request-alert-status');
+    status.textContent='Invio prova in corso…';
+    try {
+      const result=await api('aziende/'+company.id+'/avvisi-richieste/prova','POST',{email});
+      if(studio!==company)return;
+      status.textContent=result.sent?'Email di prova inviata a '+email+'.':(result.message||'Invio di prova non riuscito.');
+    } catch(error) {
+      if(studio===company)status.textContent='';
+      throw error;
+    }
+  });
   const sourceSettings=sourceBrowser({get,el,bind,button,api,workspace:()=>studio,
     manages:()=>business.managers.includes(studio?.role),online:()=>!offlineSnapshot(),sources,
     async save(){
@@ -1308,6 +1347,17 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(id)options.value=id;
     visible(true);get('workspace-form').hidden=Boolean(id);
     await loadWorkspace(id);
+    await openRequestLink();
+  }
+  async function openRequestLink() {
+    const params=new URLSearchParams(location.search);
+    if(params.get('pannello')!=='richieste')return;
+    params.delete('pannello');
+    history.replaceState(null,'',location.pathname+(params.size?'?'+params:''));
+    if(!studio)return;
+    if(document.querySelector('.tabs [aria-current]')?.dataset.panel==='inbox')return;
+    showPanel('inbox');
+    await inbox();
   }
   async function allCampaigns(workspace=studio.id,limit=500,profileId='') {
     const all=[];
@@ -1560,7 +1610,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       section.tabIndex=-1;
       section.focus();
     }
-    if(panel==='prefs'){sourceSettings.load();displayRequestNotice();renderSync();await ai.loadModels();}
+    if(panel==='prefs'){sourceSettings.load();displayRequestNotice();displayRequestAlert();renderSync();await ai.loadModels();}
     if(panel==='portfolio')await teamUI.portfolio();else if(panel==='approvals')await teamUI.approvals();else if(panel==='today')renderToday();else if(panel==='assistant'){await ai.load().catch(()=>{});await assistant.load();}else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   for(const name of ['startsDate','endsDate'])brief.elements[name].addEventListener('change',()=>{scheduleEdited=true;});

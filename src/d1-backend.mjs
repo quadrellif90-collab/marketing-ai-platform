@@ -44,7 +44,7 @@ export async function verifyPassword(password, stored) {
 
 const quoteList = values => values.map(() => '?').join(',');
 
-async function sendEmail(bindings, to, subject, text) {
+export async function sendEmail(bindings, to, subject, text) {
   const key = bindings.RESEND_API_KEY;
   if (!key) return { sent: false, reason: 'unconfigured' };
   try {
