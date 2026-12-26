@@ -388,7 +388,12 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
     }
     const ai=aiProfiles(system,account.$id,bindings.STUDIO55_AI_VAULT_KEY);
     if (group==='ai' && !part) return await aiSettings(request,id,ai,body,json,bad);
-    if (group==='me' && request.method==='GET') return json({id:account.$id,name:account.name,email:account.email});
+    if (group==='me' && id==='sessioni' && !part) {
+      if (request.method==='GET') return json(await client('/account/sessions'));
+      if (request.method==='DELETE') return json(await client('/account/sessions/others',{method:'DELETE'}));
+      return bad('Metodo non consentito.',405);
+    }
+    if (group==='me' && request.method==='GET' && !id) return json({id:account.$id,name:account.name,email:account.email});
     if (group!=='aziende' || (id && !safeID(id)) || (itemId && !safeID(itemId))) return bad('Pagina non trovata.',404);
     if (!id && request.method==='GET') {
       const {teams}=await client('/teams'+query({},50));

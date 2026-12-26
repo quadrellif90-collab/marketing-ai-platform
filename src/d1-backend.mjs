@@ -87,8 +87,10 @@ export function d1Backend(bindings, { session, jwt, diagnostics } = {}) {
   async function sessionUser() {
     const token = session ?? jwt;
     if (!token) throw fail(401);
-    const row = await one('SELECT user_id, email, name FROM studio_sessions WHERE token_hash = ? AND expires_at > ?', [await digestHex(token), now()]);
+    const tokenHash = await digestHex(token);
+    const row = await one('SELECT user_id, email, name FROM studio_sessions WHERE token_hash = ? AND expires_at > ?', [tokenHash, now()]);
     if (!row) throw fail(401);
+    await run('UPDATE studio_sessions SET last_used_at = ? WHERE token_hash = ?', [now(), tokenHash]);
     return { $id: row.user_id, name: row.name ?? '', email: row.email };
   }
   async function requireUser() {
@@ -124,15 +126,35 @@ export function d1Backend(bindings, { session, jwt, diagnostics } = {}) {
     const user = await one('SELECT * FROM studio_users WHERE email = ?', [email]);
     if (!user || !(await verifyPassword(data.password, user.password))) throw fail(401);
     const secret = randomToken();
+    const stamp = now();
     const expire = new Date(Date.now() + sessionDays * 86400000).toISOString();
-    await run('INSERT INTO studio_sessions (token_hash, user_id, email, name, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [await digestHex(secret), user.id, user.email, user.name ?? '', now(), expire]);
+    await run('INSERT INTO studio_sessions (token_hash, user_id, email, name, created_at, last_used_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [await digestHex(secret), user.id, user.email, user.name ?? '', stamp, stamp, expire]);
     return { secret, expire };
   }
 
   async function logout() {
     if (session) await run('DELETE FROM studio_sessions WHERE token_hash = ?', [await digestHex(session)]);
     return null;
+  }
+
+  async function listSessions() {
+    const me = await requireUser();
+    const currentHash = await digestHex(session ?? jwt ?? '');
+    const rows = await all('SELECT token_hash, created_at, last_used_at, expires_at FROM studio_sessions WHERE user_id = ? AND expires_at > ? ORDER BY COALESCE(last_used_at, created_at) DESC, created_at DESC', [me.$id, now()]);
+    return { total: rows.length, sessions: rows.map(row => ({
+      createdAt: row.created_at,
+      lastUsedAt: row.last_used_at ?? row.created_at,
+      expiresAt: row.expires_at,
+      current: row.token_hash === currentHash
+    })) };
+  }
+
+  async function revokeOtherSessions() {
+    const me = await requireUser();
+    const currentHash = await digestHex(session ?? jwt ?? '');
+    const result = await run('DELETE FROM studio_sessions WHERE user_id = ? AND token_hash <> ?', [me.$id, currentHash]);
+    return { revoked: Number(result.meta?.changes ?? 0) };
   }
 
   async function recovery(data, method) {
@@ -495,6 +517,8 @@ export function d1Backend(bindings, { session, jwt, diagnostics } = {}) {
       throw fail(404);
     }
     if (pathname === '/account/sessions/email' && method === 'POST') return signIn(data ?? {});
+    if (pathname === '/account/sessions' && method === 'GET') return listSessions();
+    if (pathname === '/account/sessions/others' && method === 'DELETE') return revokeOtherSessions();
     if (pathname === '/account/sessions/current' && method === 'DELETE') return logout();
     if (pathname === '/account/recovery') return recovery(data, method);
     if (pathname === '/teams') {

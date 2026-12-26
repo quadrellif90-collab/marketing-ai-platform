@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS studio_sessions (
   email TEXT NOT NULL,
   name TEXT,
   created_at TEXT NOT NULL,
-  expires_at TEXT NOT NULL
+  expires_at TEXT NOT NULL,
+  last_used_at TEXT
 );
 
 CREATE TABLE IF NOT EXISTS studio_users (

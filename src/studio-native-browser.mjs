@@ -209,6 +209,52 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       throw error;
     }
   });
+  const securitySettings=get('security-settings');
+  const sessionList=get('session-list');
+  let sessionVersion=0;
+  function clearSessions(){
+    sessionVersion++;
+    sessionList.replaceChildren();
+    get('session-status').textContent='';
+  }
+  async function loadSessions(){
+    const version=++sessionVersion;
+    sessionList.replaceChildren();
+    if(offlineSnapshot()){
+      get('session-status').textContent='Serve una connessione per vedere le sessioni attive.';
+      return;
+    }
+    get('session-status').textContent='Caricamento delle sessioni…';
+    const data=await api('me/sessioni');
+    if(version!==sessionVersion||!securitySettings.open)return;
+    const sessions=Array.isArray(data?.sessions)?data.sessions:[];
+    sessionList.replaceChildren();
+    get('session-status').textContent=sessions.length===1?'1 sessione attiva.':sessions.length+' sessioni attive.';
+    for(const item of sessions){
+      const entry=el('article',undefined,sessionList);entry.className='record';
+      const info=el('div',undefined,entry);
+      el('strong',item.current?'Sessione attuale':'Altro accesso',info);
+      el('p','Creata: '+(iso(item.createdAt)||'—'),info);
+      el('p','Ultimo utilizzo: '+(iso(item.lastUsedAt)||'—'),info);
+    }
+  }
+  function displaySecurity(){
+    clearSessions();
+    if(securitySettings.open)loadSessions().catch(error=>{
+      if(securitySettings.open)get('session-status').textContent=error.message||'Sessioni non disponibili.';
+    });
+  }
+  securitySettings.addEventListener('toggle',()=>{
+    if(securitySettings.open)loadSessions().catch(error=>{
+      if(securitySettings.open)get('session-status').textContent=error.message||'Sessioni non disponibili.';
+    });
+  });
+  bind(get('revoke-other-sessions'),'click',async()=>{
+    if(offlineSnapshot())throw Error('Serve una connessione per revocare le altre sessioni.');
+    const result=await api('me/sessioni','DELETE');
+    await loadSessions();
+    notice(result.revoked?'Uscita dagli altri dispositivi completata.':'Nessun altro dispositivo collegato.');
+  });
   const sourceSettings=sourceBrowser({get,el,bind,button,api,workspace:()=>studio,
     manages:()=>business.managers.includes(studio?.role),online:()=>!offlineSnapshot(),sources,
     async save(){
@@ -1474,7 +1520,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(!offline)await api('auth/logout','POST',{});
     showRegistration(false);
     workspaceVersion++;historyVersion++;requestVersion++;accessibleCompanies=[];studio=null;vault=null;account=null;offline=false;
-    workspaceVerifiedAt=0;clearTimeout(offlineTimer);ai.reset();reset();visible(false);await displayBrand();
+    workspaceVerifiedAt=0;clearTimeout(offlineTimer);ai.reset();reset();visible(false);clearSessions();await displayBrand();
   });
   bind(get('new-workspace'),'click',()=>{get('workspace-form').hidden=false;get('workspace-form').elements.name.focus();});
   bind(get('cancel-workspace'),'click',()=>{get('workspace-form').hidden=true;});
@@ -1610,7 +1656,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       section.tabIndex=-1;
       section.focus();
     }
-    if(panel==='prefs'){sourceSettings.load();displayRequestNotice();displayRequestAlert();renderSync();await ai.loadModels();}
+    if(panel==='prefs'){sourceSettings.load();displayRequestNotice();displayRequestAlert();displaySecurity();renderSync();await ai.loadModels();}
     if(panel==='portfolio')await teamUI.portfolio();else if(panel==='approvals')await teamUI.approvals();else if(panel==='today')renderToday();else if(panel==='assistant'){await ai.load().catch(()=>{});await assistant.load();}else if(panel==='history')await history();else if(panel==='calendar')await renderCalendar();else if(panel==='catalog')renderCatalog();else if(panel==='inbox')await inbox();else if(panel==='library')renderArchive();
   });
   for(const name of ['startsDate','endsDate'])brief.elements[name].addEventListener('change',()=>{scheduleEdited=true;});

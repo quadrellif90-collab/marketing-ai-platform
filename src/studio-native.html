@@ -444,6 +444,14 @@
               <p id="request-alert-status" role="status"></p>
             </form>
           </details>
+          <details id="security-settings"><summary>Sicurezza</summary>
+            <div class="flow">
+              <p>Sessioni attive del tuo account. Ogni sessione resta valida per 30 giorni dall’accesso.</p>
+              <div id="session-list"></div>
+              <div class="actions"><button type="button" id="revoke-other-sessions" class="quiet">Esci dagli altri dispositivi</button></div>
+              <p id="session-status" role="status"></p>
+            </div>
+          </details>
           <details><summary>Uso offline</summary>
             <p>La copia cifrata si apre per 7 giorni dall’ultima verifica dei permessi online. Le bozze in coda restano sul dispositivo fino alla sincronizzazione.</p>
             <label>Passphrase offline<input id="vault-passphrase" type="password" minlength="12" placeholder="Almeno 12 caratteri"></label>
