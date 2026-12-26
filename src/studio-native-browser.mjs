@@ -1353,7 +1353,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     const params=new URLSearchParams(location.search);
     if(params.get('pannello')!=='richieste')return;
     params.delete('pannello');
-    history.replaceState(null,'',location.pathname+(params.size?'?'+params:''));
+    window.history.replaceState(null,'',location.pathname+(params.size?'?'+params:''));
     if(!studio)return;
     if(document.querySelector('.tabs [aria-current]')?.dataset.panel==='inbox')return;
     showPanel('inbox');
