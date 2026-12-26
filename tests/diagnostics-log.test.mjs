@@ -56,7 +56,7 @@ async function login(binding,email,password){
 }
 
 const call=(binding,path,{cookie,method='GET'}={})=>nativeStudio(new Request(origin+'/laboratorio/api/'+path,{
-  method,headers:{origin,...(cookie?{cookie:'__Host-studio55='+cookie}:{})}
+  method,headers:{origin,'x-studio55-debug':'1',...(cookie?{cookie:'__Host-studio55='+cookie}:{})}
 }),{DB:binding,APP_REVISION:'abc1234'});
 
 test('service failures are stored sanitized in D1 and only for error statuses',async()=>{
@@ -118,7 +118,7 @@ test('only owners and admins can read or clear the diagnostic log without exposi
   const admin=await login(binding,'admin-diag@example.invalid','password admin diag');
   const editor=await login(binding,'editor-diag@example.invalid','password editor diag');
   const response=await call(binding,'aziende/team-qa/diagnostica',{cookie:owner});
-  assert.equal(response.status,200);
+  assert.equal(response.status,200,await response.clone().text());
   const data=await response.json();
   assert.deepEqual([data.status,data.revision],['ok','abc1234']);
   assert.equal(data.entries.length,1);
