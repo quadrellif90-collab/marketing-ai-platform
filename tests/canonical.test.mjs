@@ -31,9 +31,12 @@ function database(){
   db.prepare('INSERT INTO studio_teams (id,name,created_at) VALUES (?,?,?)').run('team-qa','Azienda QA',stamp);
   row('studio-workspaces','team-qa',null,{name:'Azienda QA',profiles:[{id:'profilo-qa',name:'Profilo QA',publicPage:true}]});
   row('studio-workspaces','legacy-alias-qa',null,{name:'Alias QA',teamId:'team-qa'});
-  const input={brand:'Azienda QA',offer:'Offerta QA',price:'20',period:'Giugno',conditions:'Condizioni QA'};
-  row('studio-campaigns','alias-campaign','team-qa',{status:'published',title:'Campagna Alias',copy:'Testo alias',input,startsAt:past,endsAt:future});
-  row('studio-campaigns','profile-campaign','team-qa',{status:'published',profileId:'profilo-qa',title:'Campagna Profilo',copy:'Testo profilo',input,startsAt:past,endsAt:future});
+  const input={brand:'Azienda QA',offer:'Offerta QA',price:'20',period:'Giugno',conditions:'Condizioni QA',
+    custom:[{label:'Campo interno',value:'Valore riservato QA'}]};
+  row('studio-campaigns','alias-campaign','team-qa',{status:'published',title:'Campagna Alias',copy:'Testo "alias" & <b> prova',
+    image:'/9j/2Q==',internalNote:'Nota interna riservata',input,startsAt:past,endsAt:future});
+  row('studio-campaigns','profile-campaign','team-qa',{status:'published',profileId:'profilo-qa',title:'Campagna Profilo',
+    copy:'Parola '.repeat(50),input,startsAt:past,endsAt:future});
   return binding;
 }
 
@@ -78,14 +81,46 @@ test('public pages and the Kilo client use the canonical new address',async()=>{
 
   const campaign=await page('/laboratorio/campagna/alias-campaign');
   assert.match(campaign,new RegExp('rel="canonical" href="'+canonicalOrigin.replaceAll('.','\\.')+'/laboratorio/campagna/alias-campaign"'));
+  const meta=(html,key)=>html.match(new RegExp('<meta (?:property|name)="'+key+'" content="([^"]*)"'))?.[1];
+  const campaignUrl=canonicalOrigin+'/laboratorio/campagna/alias-campaign';
+  assert.equal(meta(campaign,'og:title'),'Campagna Alias');
+  assert.equal(meta(campaign,'og:description'),'Testo &quot;alias&quot; &amp; &lt;b&gt; prova');
+  assert.equal(meta(campaign,'og:url'),campaignUrl);
+  assert.equal(meta(campaign,'og:image'),campaignUrl+'/immagine.jpg');
+  assert.equal(meta(campaign,'twitter:card'),'summary_large_image');
+  assert.equal(meta(campaign,'twitter:title'),'Campagna Alias');
+  assert.equal(meta(campaign,'twitter:description'),'Testo &quot;alias&quot; &amp; &lt;b&gt; prova');
+  assert.equal(meta(campaign,'twitter:image'),campaignUrl+'/immagine.jpg');
+  assert.equal(meta(campaign,'og:type'),'website');
+  assert.doesNotMatch(campaign,/Valore riservato QA|Nota interna riservata/);
+
+  const longCampaign=await page('/laboratorio/campagna/profile-campaign');
+  const longDescription=meta(longCampaign,'og:description');
+  assert.ok(longDescription.length<=160);
+  assert.ok(longDescription.endsWith('…'));
+  assert.equal(meta(longCampaign,'og:image'),undefined);
+  assert.equal(meta(longCampaign,'twitter:image'),undefined);
+  assert.equal(meta(longCampaign,'twitter:card'),'summary');
 
   const alias=await page('/laboratorio/p/alias-qa');
   assert.match(alias,new RegExp('rel="canonical" href="'+canonicalOrigin.replaceAll('.','\\.')+'/laboratorio/p/alias-qa"'));
   assert.match(alias,/href="\/laboratorio\/campagna\/alias-campaign"/);
+  assert.equal(meta(alias,'og:title'),'Alias QA · Studio55');
+  assert.equal(meta(alias,'og:description'),'Campagne e offerte attive di Alias QA.');
+  assert.equal(meta(alias,'og:url'),canonicalOrigin+'/laboratorio/p/alias-qa');
+  assert.equal(meta(alias,'twitter:card'),'summary');
+  assert.equal(meta(alias,'og:image'),undefined);
+  assert.equal(meta(alias,'twitter:image'),undefined);
 
   const profile=await page('/laboratorio/sede/team-qa/profilo-qa');
   assert.match(profile,new RegExp('rel="canonical" href="'+canonicalOrigin.replaceAll('.','\\.')+'/laboratorio/sede/team-qa/profilo-qa"'));
   assert.match(profile,/href="\/laboratorio\/campagna\/profile-campaign"/);
+  assert.equal(meta(profile,'og:title'),'Profilo QA · Campagne');
+  assert.equal(meta(profile,'og:description'),'Campagne e offerte attive di Profilo QA.');
+  assert.equal(meta(profile,'og:url'),canonicalOrigin+'/laboratorio/sede/team-qa/profilo-qa');
+  assert.equal(meta(profile,'twitter:card'),'summary');
+  assert.equal(meta(profile,'og:image'),undefined);
+  assert.equal(meta(profile,'twitter:image'),undefined);
 
   const manifest=kiloClientDocument();
   assert.equal(manifest.client_id,canonicalOrigin+'/laboratorio/oauth/kilo-client.json');
