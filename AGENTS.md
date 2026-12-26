@@ -123,4 +123,6 @@ Il ripristino nativo usa `scripts/restore-appwrite.mjs` solo in un progetto Appw
 
 L’informativa dei moduli pubblici è configurata per azienda e modificabile da titolari e amministratori. Se il modulo invia la versione, accetta solo quella che il server ricava dal testo e dal link correnti. Conserva nel CRM il testo presentato, la versione e la data di acquisizione. Mantieni i dati di contatto e la prova fuori dalle pagine pubbliche, dai prompt, dai riepiloghi aggregati esportati e dalla copia offline.
 
+Gli avvisi email delle richieste sono configurati per azienda nel workspace (`requestAlert`) da titolare o amministratore con l’indirizzo dell’account, e usano Resend. Invia al massimo un avviso per richiesta, con campagna, canale, data e collegamento alle Richieste, senza messaggio né dati di contatto; un errore di invio non deve bloccare il salvataggio della richiesta.
+
 Mantieni `/health` leggero e usa `/_internal/readiness` con il segreto dedicato quando controlli le dipendenze in produzione. Nei riferimenti diagnostici conserva solo categorie predefinite e stati. Escludi percorsi reali, query, credenziali, brief e contatti. I log nativi Appwrite possono conservare il percorso delle richieste.
