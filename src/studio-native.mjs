@@ -1040,7 +1040,7 @@ export async function nativeStudio(request,bindings,runtimeKey,jwt,diagnostics) 
         const storedRows=await workspaceRows('studio-contacts');
         const targets=newsletterRecipients(storedRows,segment);
         if(!targets.length)return bad('Nessun contatto con consenso attivo nel segmento selezionato.');
-        const baseRecord={date:new Date().toISOString(),subject,segment,recipients:targets.length,
+        const baseRecord={id:sendId,date:new Date().toISOString(),subject,segment,recipients:targets.length,
           delivered:0,errors:0,status:'sending',domainUnverified:senderUnverified(bindings)};
         try { await add('studio-newsletters',sendId,{studio:id,payload:JSON.stringify(baseRecord)}); }
         catch(error) {
