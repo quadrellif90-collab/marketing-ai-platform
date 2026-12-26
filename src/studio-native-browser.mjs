@@ -1,5 +1,6 @@
 export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowser,planner,imageProviders,aiBrowser,generateLocalAI,insight,business,businessBrowser,workspaceBackup,sources,sourceBrowser,campaignProfiles,catalogParser,catalogImportBrowser) {
   const root='/laboratorio/';
+  const loadedRevision='__STUDIO55_REVISION__';
   const get=id=>document.getElementById(id);
   async function send(path,method='GET',data) {
     const response=await fetch(path,{method,headers:{'content-type':'application/json'},
@@ -2076,7 +2077,62 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       target.textContent='Collegamento e modello verificati.';
     }catch(error){target.textContent=error.message||'Motore non disponibile.';}
   });
-  if ('serviceWorker' in navigator)navigator.serviceWorker.register(root+'sw.js').catch(()=>{});
+  const updateBanner=get('update-banner');
+  const updateButton=get('update-button');
+  let pendingUpdate=null, updateCheckPending=false, updateCheckRunning=false;
+  async function clearOldCaches(currentKey){
+    if(!currentKey||typeof caches==='undefined')return;
+    try{
+      const names=await caches.keys();
+      await Promise.all(names.filter(name=>name.startsWith('studio55-native-')&&name!==currentKey).map(name=>caches.delete(name)));
+    }catch{}
+  }
+  function showUpdate(revision,cache){
+    if(typeof revision!=='string'||!revision)return;
+    const cacheName=cache||('studio55-native-'+revision);
+    if(revision===loadedRevision){
+      pendingUpdate=null;
+      if(updateBanner)updateBanner.hidden=true;
+      clearOldCaches(cacheName);
+      return;
+    }
+    pendingUpdate={revision,cacheName};
+    if(updateBanner)updateBanner.hidden=false;
+  }
+  async function checkForUpdate(){
+    if(updateCheckRunning||pendingUpdate)return;
+    if(!navigator.onLine){updateCheckPending=true;return;}
+    updateCheckRunning=true;
+    try{
+      if('serviceWorker' in navigator){
+        const registration=await (navigator.serviceWorker.getRegistration(root)??navigator.serviceWorker.register(root+'sw.js'));
+        await registration.update();
+        updateCheckPending=false;
+      }else{
+        const response=await fetch('/health',{cache:'no-store'});
+        if(!response.ok)throw Error('unavailable');
+        const data=await response.json();
+        updateCheckPending=false;
+        if(typeof data?.revision==='string'&&data.revision)showUpdate(data.revision,'studio55-native-'+data.revision);
+      }
+    }catch{updateCheckPending=true;}
+    finally{updateCheckRunning=false;}
+  }
+  if(updateBanner&&updateButton){
+    if('serviceWorker' in navigator){
+      navigator.serviceWorker.addEventListener('message',event=>{
+        if(event.data?.type==='studio55-update-ready')showUpdate(event.data.revision,event.data.cache);
+      });
+    }
+    updateButton.addEventListener('click',async()=>{
+      if(pendingUpdate?.cacheName)await clearOldCaches(pendingUpdate.cacheName);
+      location.reload();
+    });
+    window.addEventListener('online',()=>{if(!pendingUpdate)checkForUpdate();});
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!pendingUpdate)checkForUpdate();});
+    checkForUpdate();
+    setInterval(()=>{if(!pendingUpdate)checkForUpdate();},300000);
+  }
   try {
     if(sessionStorage.getItem('studio55-recheck-offline')){
       sessionStorage.removeItem('studio55-recheck-offline');

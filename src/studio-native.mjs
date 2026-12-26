@@ -167,7 +167,7 @@ function appwrite(bindings,runtime,session,jwt,diagnostics) {
 function assets(path, revision, origin) {
   if (path===root+'oauth/kilo-client.json') return json(kiloClientDocument(origin),200,{'cache-control':'public, max-age=300'});
   if (path===root) return new Response(html,{headers:htmlHeaders});
-  if (path===root+'studio.js') return new Response(js,{headers:{...sharedHeaders,'content-type':'application/javascript; charset=utf-8'}});
+  if (path===root+'studio.js') return new Response(js.replace(/(['"])__STUDIO55_REVISION__\1/,JSON.stringify(String(revision))),{headers:{...sharedHeaders,'content-type':'application/javascript; charset=utf-8'}});
   if (path===root+'studio.css') return new Response(css,{headers:{...sharedHeaders,'content-type':'text/css; charset=utf-8'}});
   if (path===root+'manifest.webmanifest') return json({
     name:'Studio55',short_name:'Studio55',description:'Marketing AI Platform',id:root,start_url:root,scope:root,
@@ -175,10 +175,18 @@ function assets(path, revision, origin) {
     icons:[{src:'/icon-192.png',sizes:'192x192',type:'image/png'},{src:'/icon-512.png',sizes:'512x512',type:'image/png'}]
   });
   if (path===root+'sw.js') return new Response(`
+const revision = ${JSON.stringify(revision)};
 const key = ${JSON.stringify('studio55-native-'+revision)};
 const files = ${JSON.stringify([root,root+'studio.js',root+'studio.css',root+'manifest.webmanifest'])};
 self.addEventListener('install', e=>e.waitUntil((async()=>{const cache=await caches.open(key);await cache.addAll(files);await self.skipWaiting();})()));
-self.addEventListener('activate', e=>e.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith('studio55-native-')&&name!==key)await caches.delete(name);await self.clients.claim();})()));
+self.addEventListener('activate', e=>e.waitUntil((async()=>{
+  await self.clients.claim();
+  const previous=(await caches.keys()).filter(name=>name.startsWith('studio55-native-')&&name!==key);
+  if(previous.length){
+    const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for(const client of clients)client.postMessage({type:'studio55-update-ready',revision,cache:key,previous});
+  }
+})()));
 self.addEventListener('fetch', e=>{const url=new URL(e.request.url);if(e.request.method==='GET'&&url.origin===self.location.origin&&!url.search&&files.includes(url.pathname))e.respondWith((async()=>{try{return await fetch(e.request);}catch{return (await caches.open(key)).match(url.pathname);}})());});
 `,{headers:{...sharedHeaders,'content-type':'application/javascript; charset=utf-8'}});
 }
