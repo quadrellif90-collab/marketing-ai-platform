@@ -1362,8 +1362,9 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
         if(studio?.id!==company||!analytics.isConnected)return;
         analytics.hidden=false;
         el('h3','Conversioni campagne',analytics);
-        renderAnalyticsSummary(analytics,data);
-        if(data.profileViews)el('p','Visualizzazioni pagine profilo: '+data.profileViews,analytics).className='hint';
+        const body=el('div',undefined,analytics);body.className='flow';
+        renderAnalyticsSummary(body,data);
+        if(data.profileViews)el('p','Visualizzazioni pagine profilo: '+data.profileViews,body).className='hint';
       }).catch(()=>{});
     }
   }
