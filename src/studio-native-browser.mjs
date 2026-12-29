@@ -1022,20 +1022,21 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
         recorder.addEventListener('stop',resolve,{once:true});
         recorder.addEventListener('error',event=>reject(event.error||Error('Registrazione interrotta.')),{once:true});
       });
-      const duration=motion.duration*1000,started=performance.now();
+      const captureMs=Math.min(motion.duration*1000,14500),started=performance.now();
+      const durationLabel=Number.isInteger(captureMs/1000)?String(captureMs/1000):(captureMs/1000).toLocaleString('it-IT',{maximumFractionDigits:1});
       recorder.start();
       graphics.motionFrame(motionCanvas,options,0);
       await new Promise((resolve,reject)=>{
         let ticker=0,cancel;
         cancel=motionLoop(now=>{
           if(!motionBusy){cancel?.();reject(Error('Esportazione annullata.'));return false;}
-          const elapsed=Math.min(duration,now-started),progress=elapsed/duration;
+          const elapsed=Math.min(captureMs,now-started),progress=elapsed/captureMs;
           graphics.motionFrame(motionCanvas,options,progress);
           if(now-ticker>=1000){
             ticker=now;
             motionStatus.textContent='Registrazione '+Math.min(motion.duration,Math.ceil(elapsed/1000))+' di '+motion.duration+' secondi…';
           }
-          if(elapsed>=duration){resolve();return false;}
+          if(elapsed>=captureMs){resolve();return false;}
           return true;
         });
       });
@@ -1054,7 +1055,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
         const url=URL.createObjectURL(blob);
         download(filename,url);
         setTimeout(()=>URL.revokeObjectURL(url),4000);
-        motionStatus.textContent='Video '+extension.toUpperCase()+' scaricato · '+motion.duration+' secondi.';
+        motionStatus.textContent='Video '+extension.toUpperCase()+' scaricato · '+durationLabel+' secondi.';
       }
     }catch(error){
       motionStatus.textContent='';
