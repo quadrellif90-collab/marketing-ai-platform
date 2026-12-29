@@ -33,6 +33,8 @@ Nel Laboratorio, **Composizione e taglio** offre copertina fotografica, pagina e
 
 **Manifesto** separa la fotografia dal testo e riprende i colori del marchio. Lo stile automatico lo propone per il risparmio su un’offerta dichiarata comparabile. Il prezzo e il risparmio sono leggibili separatamente. La variante orientata al valore privilegia il beneficio confermato. Puoi impostare Manifesto come composizione del profilo oppure sceglierlo per una singola campagna.
 
+Nel Laboratorio, **Reel e Storia animata** genera dalla campagna un video verticale di massimo 15 secondi con titolo, foto, prezzo e invito all’azione animati nei colori del marchio. L’anteprima è nel browser; **Esporta video** scarica un file WebM o MP4 e **Condividi video** usa il foglio di condivisione del dispositivo quando disponibile, senza servizi esterni. La bozza conserva template e durata e il JPG resta invariato.
+
 Su telefono la grafica viene prima dei campi di modifica quando c’è una proposta. **Post** e **Storia** cambiano l’anteprima. **Formato da salvare** controlla il JPG della bozza e della pagina pubblica. **Pagina pubblica** apre l’anteprima dello stesso contenuto che vedrà il cliente. La conferma è disponibile online solo a chi ha il permesso di pubblicare. Le pagine pubbliche includono titolo, descrizione breve, immagine quando è salvata e collegamento canonico per le anteprime dei link su WhatsApp e social.
 
 Con **Anteprima e pubblica** controlli la grafica, il testo, il prezzo, la visibilità e il modulo prima di confermare. In **Campagne** puoi cercare per titolo, filtrare per stato e usare **Duplica in bozza** per riutilizzare i contenuti. La copia riceve un nuovo collegamento al salvataggio e riparte senza le date della campagna di partenza.
