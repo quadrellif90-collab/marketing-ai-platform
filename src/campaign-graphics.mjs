@@ -430,7 +430,7 @@ export function campaignGraphics() {
       }
       let cursor=h-h*.10;
       const cta=ctaBox(cursor);const ctaBoxAt=cta.box;cursor=cta.cursor;
-      const price=priceBox(cursor,unit*.062,unit*.05);cursor=price.cursor;
+      const pricePart=priceBox(cursor,unit*.062,unit*.05);cursor=pricePart.cursor;
       const floor=card.top+card.height+unit*.055;
       const available=Math.max(unit*.16,cursor-floor);
       const titleBlock=fitTitle(title||brand||'',3,available,unit*.102,unit*.052);
@@ -438,7 +438,7 @@ export function campaignGraphics() {
       const titleTop=cursor-titleBlock.lines.length*titleStep;
       const titleVisible=ease(phase(.22,.46));
       drawTitle(titleBlock,titleTop,ink,titleVisible,(1-titleVisible)*unit*.04);
-      if(price.box)drawPrice(price.box,ease(phase(.42,.66)));
+      if(pricePart.box)drawPrice(pricePart.box,ease(phase(.42,.66)));
       if(ctaBoxAt)drawCta(ctaBoxAt,ease(phase(.6,.84)),unit*.045,ctaSize,ctaPadX,accent);
       return;
     }
@@ -469,14 +469,14 @@ export function campaignGraphics() {
     brandMark(ease(phase(0,.14)),pad,unit*.042,image?light:ink);
     let cursor=h-h*.125;
     const cta=ctaBox(cursor);const reelCta=cta.box;cursor=cta.cursor;
-    const price=priceBox(cursor,unit*.066,unit*.055);cursor=price.cursor;
+    const pricePart=priceBox(cursor,unit*.066,unit*.055);cursor=pricePart.cursor;
     const ceiling=Math.max(unit*.16,cursor-h*.12);
     const titleBlock=fitTitle(title||brand||'',3,ceiling,unit*.118,unit*.062);
     const titleStep=titleBlock.size*1.06;
     const titleTop=cursor-titleBlock.lines.length*titleStep;
     const titleVisible=ease(phase(.08,.38));
     drawTitle(titleBlock,titleTop,image?light:ink,titleVisible,(1-titleVisible)*unit*.05);
-    if(price.box)drawPrice(price.box,ease(phase(.34,.6)));
+    if(pricePart.box)drawPrice(pricePart.box,ease(phase(.34,.6)));
     if(reelCta)drawCta(reelCta,ease(phase(.56,.82)),unit*.045,ctaSize,ctaPadX,accent);
   }
 
