@@ -216,6 +216,17 @@
               <label>Titolo<input id="headline" maxlength="120"></label>
               <label>Testo della campagna<textarea id="copy" rows="5" maxlength="4000"></textarea></label>
               <div class="actions"><button id="download" type="button">Scarica post JPG</button><button id="download-story" type="button" class="quiet">Scarica storia JPG</button><button id="copy-whatsapp" type="button" class="quiet">Copia messaggio WhatsApp</button><button id="copy-text" type="button" class="quiet">Copia testo</button><button id="download-all" type="button" class="quiet">Scarica tutte le varianti</button></div>
+              <details id="motion-panel" class="flow" open>
+                <summary>Reel e Storia animata</summary>
+                <p class="hint">Video verticale di massimo 15 secondi con titolo, foto, prezzo e invito all’azione animati nei colori del marchio. Il JPG resta invariato.</p>
+                <div class="pair">
+                  <label>Template<select id="motion-template"><option value="reel">Reel</option><option value="story">Storia animata</option></select></label>
+                  <label>Durata (secondi)<input id="motion-duration" type="number" min="5" max="15" step="1" value="8" inputmode="numeric"></label>
+                </div>
+                <div class="motion-stage"><canvas id="motion-canvas" width="720" height="1280" role="img" aria-label="Anteprima animata della campagna"></canvas></div>
+                <p id="motion-status" class="hint" role="status">Anteprima pronta.</p>
+                <div class="actions"><button id="motion-play" type="button" class="quiet">Riproduci anteprima</button><button id="motion-export" type="button">Esporta video</button><button id="motion-share" type="button" class="quiet">Condividi video</button></div>
+              </details>
               <details id="ai-panel"><summary>Rielabora con l’AI</summary>
                 <div class="pair"><label>Motore<select id="local-ai"><option value="ollama">Ollama</option><option value="lmstudio">LM Studio</option></select></label><label>Modello<input id="model" placeholder="Es. llama3.2" maxlength="100"></label></div>
                 <button id="enhance" type="button" class="quiet">Genera con il modello locale</button>

@@ -728,6 +728,9 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   const savedFormat=get('format');
   const artLayout=get('art-layout'),artX=get('art-x'),artY=get('art-y');
   const artFit=get('art-fit'),artHeadline=get('art-headline');
+  const motionTemplate=get('motion-template'),motionDuration=get('motion-duration'),motionCanvas=get('motion-canvas');
+  const motionPlay=get('motion-play'),motionExport=get('motion-export'),motionShare=get('motion-share'),motionStatus=get('motion-status');
+  let motionRevision=0,motionPlaying=0,motionBusy=false,motionCache=null;
   function artSettings() {
     return graphics.normalize({layout:artLayout.value,format:get('format').value,x:Number(artX.value),y:Number(artY.value),fit:artFit.value,headline:artHeadline.value,source:sourceJPEG});
   }
@@ -821,7 +824,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     brief.reset();if(studio){studio.selectedMode=null;brief.elements.goal.value=sector().profile.goal;}savedFormat.value='feed';setPreviewFormat('feed');get('photo').value='';get('headline').value='';get('copy').value='';
     get('booking').checked=false;get('compare-campaign').checked=false;get('compare-links').hidden=true;get('recipe-checks').textContent='';get('output').hidden=true;get('blank').hidden=false;
     get('offer-rate-search').value='';get('offer-rate').value='';
-    get('metrics').textContent='';get('visit-campaign').hidden=true;get('copy-campaign-link').hidden=true;get('campaign-sharing').hidden=true;get('campaign-sharing').open=false;get('campaign-requests').hidden=true;clearCampaignAnalytics();
+    get('metrics').textContent='';get('visit-campaign').hidden=true;get('copy-campaign-link').hidden=true;get('campaign-sharing').hidden=true;get('campaign-sharing').open=false;get('campaign-requests').hidden=true;clearCampaignAnalytics();resetMotionView();
   }
   const input=()=>{
     const fields={...Object.fromEntries(new FormData(brief)),brand:studio.opened?.profileName||identity().name,comparable:brief.elements.comparable.checked};
@@ -862,6 +865,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       const ratio=Math.min(width/bitmap.width,height/bitmap.height);
       const w=bitmap.width*ratio,h=bitmap.height*ratio;
       ctx.drawImage(bitmap,(width-w)/2,(height-h)/2,w,h);
+      if(canvas===get('art')&&variant?.id===active?.id&&format===previewFormat)refreshMotion();
       return;
     }
     const fields=input();
@@ -878,6 +882,181 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       mode:variant.id,image:picture||brandPhoto,identity:artIdentity(),logo:logoBitmap,direction:campaignProfile().creative,
       benefit:fields.benefit?.trim()||fields.custom?.find(field=>field.value)?.value,
       period:fields.period?.trim(),callToAction,...amounts});
+    if(canvas===get('art')&&variant?.id===active?.id&&format===previewFormat)refreshMotion();
+  }
+  function motionSettings(){
+    return graphics.motion({template:motionTemplate.value,duration:motionDuration.value});
+  }
+  function motionOptions(){
+    if(!active)return null;
+    const fields=input();
+    let amounts={};
+    try{
+      const offer=engine.build(fields,campaignProfile());
+      amounts=graphics.amounts(offer,'savings',engine.euro);
+    }catch{ /* The brief may still be incomplete while typing. */ }
+    const current=result?.variants.find(item=>item.id===active.id);
+    const headline=edited().headline||active.headline;
+    const graphicHeadline=graphics.headline(artHeadline.value.trim(),headline,fields.offer,current?.headline,active.id);
+    const callToAction=get('booking').checked?bookingLabel():active.cta?.replace(/\.$/,'');
+    return {width:720,height:1280,template:motionSettings().template,title:graphicHeadline,brand:fields.brand,
+      image:picture||brandPhoto,identity:artIdentity(),logo:logoBitmap,direction:campaignProfile().creative,callToAction,...amounts};
+  }
+  function drawMotion(progress=1){
+    const options=motionOptions();
+    if(!options)return null;
+    graphics.motionFrame(motionCanvas,options,progress);
+    if(progress>=1)motionCanvas.setAttribute('aria-label','Anteprima '+(options.template==='story'?'Storia animata':'Reel')+' · '+(options.title||options.brand||'campagna'));
+    return options;
+  }
+  function stopMotionPreview(){
+    motionPlaying++;
+    motionPlay.dataset.playing='';
+    motionPlay.textContent='Riproduci anteprima';
+  }
+  function refreshMotion(){
+    if(motionBusy)return;
+    stopMotionPreview();
+    motionRevision++;
+    motionCache=null;
+    drawMotion(1);
+  }
+  function resetMotionView(){
+    stopMotionPreview();
+    motionRevision++;motionCache=null;motionBusy=false;
+    motionTemplate.value='reel';motionDuration.value='8';
+    motionStatus.textContent='Anteprima pronta.';
+    for(const node of [motionPlay,motionExport,motionShare])node.disabled=false;
+    const ctx=motionCanvas.getContext('2d');
+    if(ctx)ctx.clearRect(0,0,motionCanvas.width,motionCanvas.height);
+  }
+  function playMotionPreview(){
+    if(motionBusy||!active)return;
+    if(motionPlay.dataset.playing==='1'){
+      stopMotionPreview();drawMotion(1);motionStatus.textContent='Anteprima pronta.';return;
+    }
+    const options=motionOptions();
+    if(!options)return;
+    const duration=motionSettings().duration*1000;
+    const token=++motionPlaying;
+    motionPlay.dataset.playing='1';motionPlay.textContent='Ferma anteprima';
+    motionStatus.textContent='Anteprima in riproduzione…';
+    const started=performance.now();
+    const frame=now=>{
+      if(token!==motionPlaying||!active){
+        if(token===motionPlaying){motionPlay.dataset.playing='';motionPlay.textContent='Riproduci anteprima';}
+        return;
+      }
+      const progress=Math.min(1,(now-started)/duration);
+      drawMotion(progress);
+      if(progress<1){requestAnimationFrame(frame);return;}
+      motionPlay.dataset.playing='';motionPlay.textContent='Riproduci anteprima';
+      motionStatus.textContent='Anteprima pronta.';
+      drawMotion(1);
+    };
+    requestAnimationFrame(frame);
+  }
+  function motionRecorderFormat(){
+    if(typeof MediaRecorder==='undefined'||typeof motionCanvas.captureStream!=='function')return null;
+    const candidates=[['video/mp4','mp4'],['video/webm;codecs=vp9','webm'],['video/webm;codecs=vp8','webm'],['video/webm','webm']];
+    for(const [type,extension] of candidates)
+      if(typeof MediaRecorder.isTypeSupported!=='function'||MediaRecorder.isTypeSupported(type))return {type,extension};
+    return {type:'',extension:'webm'};
+  }
+  async function shareMotionBlob(){
+    if(!motionCache)throw Error('Esporta prima il video.');
+    const file=new File([motionCache.blob],motionCache.filename,{type:motionCache.type||motionCache.blob.type||'video/webm'});
+    let canShare=false;
+    try{canShare=Boolean(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]})));}catch{canShare=Boolean(navigator.share);}
+    if(canShare){
+      try{
+        await navigator.share({files:[file],title:motionCache.title||'Video campagna'});
+        motionStatus.textContent='Video condiviso.';
+        return true;
+      }catch(error){
+        if(error?.name==='AbortError'){motionStatus.textContent='Condivisione annullata.';return false;}
+        if(error?.name==='NotAllowedError'){
+          motionStatus.textContent='Video pronto. Tocca di nuovo Condividi video per aprire il foglio di condivisione.';
+          return false;
+        }
+        throw error;
+      }
+    }
+    const url=URL.createObjectURL(file);
+    download(motionCache.filename,url);
+    setTimeout(()=>URL.revokeObjectURL(url),4000);
+    motionStatus.textContent='Video scaricato. Condividilo dal foglio di condivisione del dispositivo.';
+    return false;
+  }
+  async function recordMotion(share=false){
+    if(motionBusy||!active)throw Error('Genera prima una proposta.');
+    const options=motionOptions(),motion=motionSettings();
+    const format=motionRecorderFormat();
+    if(!format)throw Error('Questo browser non supporta l’esportazione video. Prova da Safari o Chrome aggiornati.');
+    stopMotionPreview();
+    motionCache=null;
+    motionBusy=true;
+    motionPlay.disabled=true;motionExport.disabled=true;motionShare.disabled=true;
+    motionStatus.textContent='Preparazione del video…';
+    const revision=motionRevision;
+    try{
+      let recorder;
+      try{recorder=new MediaRecorder(motionCanvas.captureStream(30),format.type?{mimeType:format.type}:undefined);}
+      catch{throw Error('Questo browser non supporta l’esportazione video. Prova da Safari o Chrome aggiornati.');}
+      const chunks=[];
+      recorder.addEventListener('dataavailable',event=>{if(event.data&&event.data.size)chunks.push(event.data);});
+      const stopped=new Promise((resolve,reject)=>{
+        recorder.addEventListener('stop',resolve,{once:true});
+        recorder.addEventListener('error',event=>reject(event.error||Error('Registrazione interrotta.')),{once:true});
+      });
+      const duration=motion.duration*1000,started=performance.now();
+      recorder.start();
+      graphics.motionFrame(motionCanvas,options,0);
+      await new Promise((resolve,reject)=>{
+        let ticker=0;
+        const frame=now=>{
+          if(!motionBusy){reject(Error('Esportazione annullata.'));return;}
+          const elapsed=Math.min(duration,now-started),progress=elapsed/duration;
+          graphics.motionFrame(motionCanvas,options,progress);
+          if(now-ticker>=1000){
+            ticker=now;
+            motionStatus.textContent='Registrazione '+Math.min(motion.duration,Math.ceil(elapsed/1000))+' di '+motion.duration+' secondi…';
+          }
+          if(elapsed>=duration){resolve();return;}
+          requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+      });
+      recorder.stop();
+      await stopped;
+      const mime=recorder.mimeType||format.type||chunks[0]?.type||'video/webm';
+      const extension=mime.includes('mp4')?'mp4':'webm';
+      const type=mime.split(';')[0]||('video/'+extension);
+      const blob=new Blob(chunks,{type});
+      if(!blob.size)throw Error('Esportazione video non riuscita. Riprova.');
+      const filename='studio55-'+(motion.template==='story'?'storia-animata':'reel')+'.'+extension;
+      motionCache={revision,blob,filename,type:blob.type||type,title:options.title||options.brand||'Video campagna'};
+      if(share){
+        await shareMotionBlob();
+      }else{
+        const url=URL.createObjectURL(blob);
+        download(filename,url);
+        setTimeout(()=>URL.revokeObjectURL(url),4000);
+        motionStatus.textContent='Video '+extension.toUpperCase()+' scaricato · '+motion.duration+' secondi.';
+      }
+    }catch(error){
+      motionStatus.textContent='';
+      throw error;
+    }finally{
+      motionBusy=false;
+      motionPlay.disabled=false;motionExport.disabled=false;motionShare.disabled=false;
+      drawMotion(1);
+    }
+  }
+  async function shareMotionVideo(){
+    if(!active)throw Error('Genera prima una proposta.');
+    if(motionCache&&motionCache.revision===motionRevision){await shareMotionBlob();return;}
+    await recordMotion(true);
   }
   function select(mode) {
     const changed=active&&active.id!==mode;
@@ -1027,7 +1206,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     const launch=launchData();
     return {workspace:studio.id,id:studio.opened?.id??currentDraftId,offer,industry:campaignIndustry(),
       launchList:launchList(fields),
-      payload:{input:fields,...(activeProfile?{profileId:activeProfile}:{}),mode:active.id,title,copy:copy.body||variant.body,image,...(creative?{creative}:{}),
+      payload:{input:fields,...(activeProfile?{profileId:activeProfile}:{}),mode:active.id,title,copy:copy.body||variant.body,image,...(creative?{creative}:{}),motion:motionSettings(),
         booking:get('booking').checked,...(compare?{compare:true}:{}),...(launch.checks.length||launch.confirmed.length?{launch}:{}),status,version:studio.opened?.updatedAt??null}};
   }
   const review=get('publish-review');
@@ -1152,6 +1331,11 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(studio?.id!==workspace)return;
     if(!duplicate||!activeProfile)activateProfile(data.profileId??'');
     reset();offerRates();
+    if(data.motion){
+      const motion=graphics.motion(data.motion);
+      motionTemplate.value=motion.template;
+      motionDuration.value=String(motion.duration);
+    }
     studio.opened=duplicate?null:data;studio.selectedMode=data.mode;
     await displayBrand();
     if(studio?.id!==workspace)return;
@@ -1983,7 +2167,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       const legacy=!row.input;
       const sourceInput=row.input??{offer:title,benefit:'',price:''};
       await api(path('/campagne/'+id),'PUT',{input:{...sourceInput,brand:studio.name},title,copy:row.copy??row.body,
-        mode:row.mode,image:legacy?'':row.image,...(!legacy&&row.creative?{creative:row.creative}:{}),status:'draft',version:null,imported:legacy});
+        mode:row.mode,image:legacy?'':row.image,...(!legacy&&row.creative?{creative:row.creative}:{}),...(row.motion?{motion:row.motion}:{}),status:'draft',version:null,imported:legacy});
       existing.add(id);count++;
     }
     let entries=0;
@@ -2239,6 +2423,25 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     await navigator.clipboard.writeText(url);notice('Link del canale copiato.');
   });
   bind(get('download-story'),'click',()=>download('studio55-storia.jpg',canvasJPEG('story')));
+  motionTemplate.addEventListener('change',()=>{
+    if(motionBusy)return;
+    refreshMotion();motionStatus.textContent='Anteprima pronta.';
+  });
+  motionDuration.addEventListener('input',()=>{
+    if(motionBusy)return;
+    refreshMotion();motionStatus.textContent='Anteprima pronta.';
+  });
+  motionDuration.addEventListener('change',()=>{
+    if(motionBusy)return;
+    motionDuration.value=String(motionSettings().duration);
+    refreshMotion();motionStatus.textContent='Anteprima pronta.';
+  });
+  motionPlay.addEventListener('click',()=>{
+    if(motionBusy)return;
+    try{playMotionPreview();}catch(error){notice(error.message,true);}
+  });
+  bind(motionExport,'click',()=>recordMotion(false));
+  bind(motionShare,'click',shareMotionVideo);
   bind(get('copy-whatsapp'),'click',async()=>{await navigator.clipboard.writeText(whatsapp());notice('Messaggio WhatsApp copiato.');});
   bind(get('copy-campaign-link'),'click',async()=>{await navigator.clipboard.writeText(publicLink());notice('Link pubblico copiato.');});
   bind(get('copy-text'),'click',async()=>{await navigator.clipboard.writeText(get('copy').value);notice('Testo copiato.');});
@@ -2502,7 +2705,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
         backupStatus('Ripristino in corso. Campagne elaborate: '+(count+skipped)+' di '+data.campaigns.length+'.');
         try {
           await context.request('/campagne/'+id,'PUT',{input,title:row.title,copy:row.copy,image:row.image,
-            mode:row.mode,booking:row.booking===true,compare:row.compare===true,launch:row.launch,...(row.creative?{creative:row.creative}:{}),...(row.profileId?{profileId:row.profileId}:{}),status:'draft',version:null});
+            mode:row.mode,booking:row.booking===true,compare:row.compare===true,launch:row.launch,...(row.creative?{creative:row.creative}:{}),...(row.motion?{motion:row.motion}:{}),...(row.profileId?{profileId:row.profileId}:{}),status:'draft',version:null});
           count++;
         } catch(error) {
           if(error.status!==409||!(await context.request('/campagne/'+id).catch(problem=>{

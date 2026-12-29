@@ -306,6 +306,9 @@
 #builder .lab-stage .creative-frame {background:#e8eefb;padding:.6rem;}
 #builder .lab-stage canvas {width:auto;max-height:min(480px,56dvh);}
 #builder .lab-stage .hint {margin:.45rem 0 0;}
+#builder .motion-stage {display:flex;justify-content:center;background:#e8eefb;border:1px solid #dfe8ff;padding:.6rem;border-radius:1rem;}
+#builder .motion-stage canvas {width:auto;max-width:100%;max-height:min(460px,52dvh);border-radius:.65rem;background:#17352f;}
+#builder #motion-status:empty {display:none;}
 #builder .lab-actions {align-items:stretch;}
 #builder .lab-actions button {max-width:100%;}
 #builder .lab-variants {border-top:1px solid var(--line);padding-top:.75rem;}
@@ -315,6 +318,7 @@
   #builder:has(#output:not([hidden])) > .lab-preview {order:-1;}
   .studio-app #builder .lab-preview {padding:.85rem;}
   #builder .lab-stage canvas {max-height:48dvh;}
+  #builder .motion-stage canvas {max-height:46dvh;}
   #builder .lab-views button {font-size:.84rem;}
 }
 .studio-app #sync-conflicts .record {align-items:start}

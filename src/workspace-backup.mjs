@@ -17,7 +17,9 @@ export function workspaceBackup(sourceConfig,profileConfig) {
         [row.validFrom,row.validUntil].every(value=>value===undefined||typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)))&&
       block(data.campaigns,500,row=>row&&safeId(row.id)&&text(row.title,120)&&row.title.trim()&&
         (!row.input||object(row.input))&&(!row.profileId||safeId(row.profileId))&&text(row.copy,20000)&&text(row.image,350000)&&
-        (!row.image||/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(row.image)))&&
+        (!row.image||/^\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(row.image))&&
+        (row.motion===undefined||object(row.motion)&&['reel','story'].includes(row.motion.template)&&
+          Number.isInteger(row.motion.duration)&&row.motion.duration>=5&&row.motion.duration<=15))&&
       object(data.archive)&&Object.entries(editorial).every(([kind,max])=>
         block(data.archive[kind],max,row=>row&&safeId(row.id)&&text(row.title,200)&&row.title.trim()&&text(row.body,20000)));
     if(!valid)throw Error('Il contenuto del backup non è compatibile con Studio55.');
@@ -83,9 +85,9 @@ export function workspaceBackup(sourceConfig,profileConfig) {
         ...(company.profiles?.length?{profiles:profileConfig(company.profiles)}:{})
       }}:{}),
       catalog:(company.catalog??[]).map(({name,price,conditions,validFrom,validUntil})=>({name,price,conditions,validFrom,validUntil})),
-      campaigns:campaigns.map(({id,title,input,copy,image,mode,legacy,booking,compare,launch,creative,profileId})=>({
+      campaigns:campaigns.map(({id,title,input,copy,image,mode,legacy,booking,compare,launch,creative,motion,profileId})=>({
         id,title,input,copy:copy??legacy?.body??'',image:image??'',mode,booking,compare,
-        ...(creative?{creative}:{}),...(profileId?{profileId}:{}),
+        ...(creative?{creative}:{}),...(motion?{motion}:{}),...(profileId?{profileId}:{}),
         ...(launch?.checks?.length?{launch:{checks:launch.checks}}:{})
       })),
       archive:Object.fromEntries(Object.keys(editorial).map(kind=>[kind,(company.archive?.[kind]??[]).map(row=>({

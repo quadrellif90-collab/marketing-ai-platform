@@ -229,6 +229,11 @@ function campaignInput(data,industry) {
     try {creative=graphics.normalize(data.creative);}
     catch(error){throw new NativeError(400,error.message);}
   }
+  let motion;
+  if(Object.hasOwn(data,'motion')){
+    if(!data.motion||typeof data.motion!=='object'||Array.isArray(data.motion))throw new NativeError(400,'Animazione non valida.');
+    motion=graphics.motion(data.motion);
+  }
   const schedule=Object.hasOwn(data.input??{},'startsDate') || Object.hasOwn(data.input??{},'endsDate');
   const dates=schedule?{
     startsAt:input.startsDate?new Date(input.startsDate).toISOString():null,
@@ -239,7 +244,7 @@ function campaignInput(data,industry) {
   const checks=business.selectChecks(data.launch?.checks);
   const confirmed=business.selectChecks(data.launch?.confirmed);
   const launch=checks.length||confirmed.length?{checks,confirmed}:null;
-  return {input,mode:selection.id,title,copy,image,...(creative?{creative}:{}),booking:data.booking===true,
+  return {input,mode:selection.id,title,copy,image,...(creative?{creative}:{}),...(motion?{motion}:{}),booking:data.booking===true,
     ...(data.compare===true?{compare:true}:{}),...(launch?{launch}:{}),...dates};
 }
 
