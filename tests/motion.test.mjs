@@ -98,15 +98,16 @@ test('reel and animated story frames draw title, photo, price and call to action
     assert.equal(canvas.width,720);
     assert.equal(canvas.height,1280);
     assert.equal(start.calls.text.length,0);
-    assert.ok(start.calls.images.some(args=>args[0]===options.image));
 
     const middle=mockContext();
     graphics.motionFrame({width:0,height:0,getContext:()=>middle.ctx},{...options,template},.45);
     const middleText=middle.calls.text.map(item=>item.text).join(' ');
     assert.doesNotMatch(middleText,/Prenota ora/);
+    assert.ok(middle.calls.images.some(args=>args[0]===options.image));
 
     const end=mockContext();
     graphics.motionFrame({width:0,height:0,getContext:()=>end.ctx},{...options,template},1);
+    assert.ok(end.calls.images.some(args=>args[0]===options.image));
     const text=end.calls.text.map(item=>item.text);
     const joined=text.join(' ');
     assert.match(joined,/Settimana al mare/);
