@@ -730,7 +730,7 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
   const artFit=get('art-fit'),artHeadline=get('art-headline');
   const motionTemplate=get('motion-template'),motionDuration=get('motion-duration'),motionCanvas=get('motion-canvas');
   const motionPlay=get('motion-play'),motionExport=get('motion-export'),motionShare=get('motion-share'),motionStatus=get('motion-status');
-  let motionRevision=0,motionPlaying=0,motionBusy=false,motionCache=null;
+  let motionRevision=0,motionPlaying=0,motionBusy=false,motionCache=null,motionPreviewCancel=null;
   function artSettings() {
     return graphics.normalize({layout:artLayout.value,format:get('format').value,x:Number(artX.value),y:Number(artY.value),fit:artFit.value,headline:artHeadline.value,source:sourceJPEG});
   }
@@ -909,7 +909,22 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     if(progress>=1)motionCanvas.setAttribute('aria-label','Anteprima '+(options.template==='story'?'Storia animata':'Reel')+' · '+(options.title||options.brand||'campagna'));
     return options;
   }
+  function motionLoop(step){
+    let stopped=false,raf=0,timer=0;
+    const cancel=()=>{stopped=true;cancelAnimationFrame(raf);clearTimeout(timer);};
+    const run=now=>{
+      if(stopped)return;
+      cancelAnimationFrame(raf);clearTimeout(timer);
+      if(step(now)===false){stopped=true;return;}
+      const next=()=>{if(!stopped)run(performance.now());};
+      raf=requestAnimationFrame(next);
+      timer=setTimeout(next,33);
+    };
+    run(performance.now());
+    return cancel;
+  }
   function stopMotionPreview(){
+    if(motionPreviewCancel){motionPreviewCancel();motionPreviewCancel=null;}
     motionPlaying++;
     motionPlay.dataset.playing='';
     motionPlay.textContent='Riproduci anteprima';
@@ -938,23 +953,21 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
     const options=motionOptions();
     if(!options)return;
     const duration=motionSettings().duration*1000;
+    stopMotionPreview();
     const token=++motionPlaying;
     motionPlay.dataset.playing='1';motionPlay.textContent='Ferma anteprima';
     motionStatus.textContent='Anteprima in riproduzione…';
     const started=performance.now();
-    const frame=now=>{
-      if(token!==motionPlaying||!active){
-        if(token===motionPlaying){motionPlay.dataset.playing='';motionPlay.textContent='Riproduci anteprima';}
-        return;
-      }
+    motionPreviewCancel=motionLoop(now=>{
+      if(token!==motionPlaying||!active){motionPreviewCancel=null;return false;}
       const progress=Math.min(1,(now-started)/duration);
       drawMotion(progress);
-      if(progress<1){requestAnimationFrame(frame);return;}
+      if(progress<1)return true;
       motionPlay.dataset.playing='';motionPlay.textContent='Riproduci anteprima';
       motionStatus.textContent='Anteprima pronta.';
-      drawMotion(1);
-    };
-    requestAnimationFrame(frame);
+      drawMotion(1);motionPreviewCancel=null;
+      return false;
+    });
   }
   function motionRecorderFormat(){
     if(typeof MediaRecorder==='undefined'||typeof motionCanvas.captureStream!=='function')return null;
@@ -1013,19 +1026,18 @@ export function nativeBrowser(offerEngine,graphics,offlineStudio,marketingBrowse
       recorder.start();
       graphics.motionFrame(motionCanvas,options,0);
       await new Promise((resolve,reject)=>{
-        let ticker=0;
-        const frame=now=>{
-          if(!motionBusy){reject(Error('Esportazione annullata.'));return;}
+        let ticker=0,cancel;
+        cancel=motionLoop(now=>{
+          if(!motionBusy){cancel?.();reject(Error('Esportazione annullata.'));return false;}
           const elapsed=Math.min(duration,now-started),progress=elapsed/duration;
           graphics.motionFrame(motionCanvas,options,progress);
           if(now-ticker>=1000){
             ticker=now;
             motionStatus.textContent='Registrazione '+Math.min(motion.duration,Math.ceil(elapsed/1000))+' di '+motion.duration+' secondi…';
           }
-          if(elapsed>=duration){resolve();return;}
-          requestAnimationFrame(frame);
-        };
-        requestAnimationFrame(frame);
+          if(elapsed>=duration){resolve();return false;}
+          return true;
+        });
       });
       recorder.stop();
       await stopped;
